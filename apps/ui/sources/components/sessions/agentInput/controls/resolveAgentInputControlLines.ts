@@ -3,8 +3,17 @@ import type { AgentInputActionBarLayout } from '@/components/sessions/agentInput
 import { AGENT_INPUT_CONTROL_REGISTRY, findAgentInputControlDescriptor } from './agentInputControlRegistry';
 import type { AgentInputControlId, AgentInputResolvedControlLines } from './agentInputControlTypes';
 
-/** Controls the collapsed composer keeps visible, in display order. Everything else lives in its menu. */
+/** Controls the collapsed composer keeps visible, in display order. */
 const COLLAPSED_INLINE_CONTROL_IDS: readonly AgentInputControlId[] = ['engine', 'attachments', 'goal', 'actionMenu'];
+
+/** Where to run leads the collapsed menu: it is the one choice the model picker does not make. */
+const COLLAPSED_LEADING_MENU_CONTROL_IDS: readonly AgentInputControlId[] = ['machine', 'path'];
+
+/**
+ * Left out of the collapsed composer. Choosing a model already selects its profile and environment;
+ * the relay and MCP servers live in Settings, and files are linked by typing `@`.
+ */
+const COLLAPSED_OMITTED_CONTROL_IDS: readonly AgentInputControlId[] = ['profile', 'env', 'server', 'mcp', 'linkedFiles'];
 
 function sortControlIdsInRegistryOrder(controlIds: readonly AgentInputControlId[]): AgentInputControlId[] {
     const requested = new Set(controlIds);
@@ -24,7 +33,14 @@ export function resolveAgentInputControlLines(params: Readonly<{
             layout: params.layout,
             primary: COLLAPSED_INLINE_CONTROL_IDS.filter((controlId) => orderedControlIds.includes(controlId)),
             secondary: [],
-            collapsed: orderedControlIds.filter((controlId) => !COLLAPSED_INLINE_CONTROL_IDS.includes(controlId)),
+            collapsed: [
+                ...COLLAPSED_LEADING_MENU_CONTROL_IDS.filter((controlId) => orderedControlIds.includes(controlId)),
+                ...orderedControlIds.filter((controlId) => ![
+                    ...COLLAPSED_INLINE_CONTROL_IDS,
+                    ...COLLAPSED_LEADING_MENU_CONTROL_IDS,
+                    ...COLLAPSED_OMITTED_CONTROL_IDS,
+                ].includes(controlId)),
+            ],
         };
     }
 

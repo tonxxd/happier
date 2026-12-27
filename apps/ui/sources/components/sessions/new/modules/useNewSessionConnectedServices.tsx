@@ -34,6 +34,8 @@ import { stableJsonStringify } from '@/utils/json/stableJsonStringify';
 export type NewSessionConnectedServicesResult = Readonly<{
   connectedServicesBindingsPayload: ConnectedServiceBindingsV1 | null;
   connectedServicesAuthChip: AgentInputExtraActionChip | null;
+  /** The session runs on a connected account or pool instead of the machine's own login. */
+  usesConnectedAccount: boolean;
 }>;
 
 function resolveDefaultAuthWarningLabel(warningCode: ConnectedServicesAuthWarningCode | undefined): string | undefined {
@@ -266,5 +268,5 @@ export function useNewSessionConnectedServices(params: Readonly<{
       supportedConnectedServiceIds,
     ]);
 
-  return { connectedServicesBindingsPayload, connectedServicesAuthChip };
+  return { connectedServicesBindingsPayload, connectedServicesAuthChip, usesConnectedAccount: authLabel.connectedCount > 0 };
 }

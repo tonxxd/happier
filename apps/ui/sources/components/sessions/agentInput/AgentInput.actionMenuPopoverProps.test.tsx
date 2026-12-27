@@ -735,16 +735,16 @@ describe('AgentInput (action menu popover props)', () => {
                     agentType={"codex" as any}
                     onAgentClick={() => {}}
                     extraActionChips={[{
-                        key: 'new-session-mcp',
-                        controlId: 'mcp',
+                        key: 'new-session-connected-services',
+                        controlId: 'connectedServices',
                         collapsedContentPopover: {
-                            title: 'newSession.mcpChipLabel',
+                            title: 'connectedServices.title',
                             boundaryRef: null,
                             maxHeightCap: 520,
                             maxWidthCap: 480,
-                            renderContent: () => React.createElement('View', { testID: 'mcp-content' }),
+                            renderContent: () => React.createElement('View', { testID: 'connected-services-content' }),
                         },
-                        render: () => React.createElement('View', { testID: 'agent-input-mcp-chip' }),
+                        render: () => React.createElement('View', { testID: 'agent-input-connected-services-chip' }),
                     }]}
                     onMachineClick={() => {}}
                     machineName="Builder"
@@ -760,11 +760,11 @@ describe('AgentInput (action menu popover props)', () => {
         await screen.pressByTestIdAsync('agent-input-action-menu-button');
 
         const actionMenuActions = getCapturedActionMenuActions();
-        const mcpAction = actionMenuActions.find((action: { id?: string }) => action.id === 'mcp');
-        expect(mcpAction).toBeTruthy();
+        const connectedServicesAction = actionMenuActions.find((action: { id?: string }) => action.id === 'connectedServices');
+        expect(connectedServicesAction).toBeTruthy();
 
         act(() => {
-            mcpAction?.onPress?.();
+            connectedServicesAction?.onPress?.();
         });
 
         const contentPopoverProps = captured.last as (Record<string, unknown> & {

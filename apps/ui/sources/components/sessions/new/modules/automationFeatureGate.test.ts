@@ -4,6 +4,7 @@ import {
     resolveEffectiveAutomationDraft,
     shouldShowAutomationActionChips,
 } from '@/components/sessions/new/modules/automationFeatureGate';
+import { DEFAULT_NEW_SESSION_AUTOMATION_DRAFT } from '@/sync/domains/automations/automationDraft';
 
 describe('automationFeatureGate', () => {
     it('disables automation draft execution when server support is unavailable', () => {
@@ -34,7 +35,12 @@ describe('automationFeatureGate', () => {
             timezone: null,
         };
         expect(resolveEffectiveAutomationDraft({ draft, automationsEnabled: true })).toEqual(draft);
-        expect(shouldShowAutomationActionChips({ automationsEnabled: true })).toBe(true);
-        expect(shouldShowAutomationActionChips({ automationsEnabled: false })).toBe(false);
+        const visible = (automationsEnabled: boolean, enabled: boolean) => (
+            shouldShowAutomationActionChips({ automationsEnabled, draft: { ...DEFAULT_NEW_SESSION_AUTOMATION_DRAFT, enabled } })
+        );
+        expect(visible(true, true)).toBe(true);
+        expect(visible(false, true)).toBe(false);
+        // An ordinary new session does not offer to become an automation.
+        expect(visible(true, false)).toBe(false);
     });
 });

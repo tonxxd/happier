@@ -26,7 +26,7 @@ describe('resolveAgentInputControlLines', () => {
         expect(lines.collapsed).toEqual([]);
     });
 
-    it('keeps only model, attachments, goal and the menu inline in collapsed layout, with every other control in the menu', () => {
+    it('keeps only model, attachments, goal and the menu inline in collapsed layout', () => {
         const lines = resolveAgentInputControlLines({
             layout: 'collapsed',
             controlIds: AGENT_INPUT_CONTROL_REGISTRY.map((control) => control.id),
@@ -34,10 +34,12 @@ describe('resolveAgentInputControlLines', () => {
 
         expect(lines.primary).toEqual(['engine', 'attachments', 'goal', 'actionMenu']);
         expect(lines.secondary).toEqual([]);
-        expect([...lines.primary, ...lines.collapsed].sort()).toEqual(
-            AGENT_INPUT_CONTROL_REGISTRY.map((control) => control.id).sort(),
-        );
-        expect(lines.collapsed).toEqual(expect.arrayContaining(['permission', 'profile', 'machine', 'path', 'mcp', 'stop']));
+        // Where to run comes first; what the model choice already decides is not offered again.
+        expect(lines.collapsed.slice(0, 2)).toEqual(['machine', 'path']);
+        expect(lines.collapsed).toEqual(expect.arrayContaining(['permission', 'mode', 'checkout', 'stop', 'resume']));
+        for (const hidden of ['profile', 'env', 'server', 'mcp', 'linkedFiles']) {
+            expect(lines.collapsed).not.toContain(hidden);
+        }
     });
 
     it('keeps connected services on the primary line ahead of secondary machine/path controls', () => {

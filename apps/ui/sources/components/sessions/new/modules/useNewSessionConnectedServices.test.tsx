@@ -377,6 +377,7 @@ describe('useNewSessionConnectedServices', () => {
         });
         expect(requireCollapsedContentPopover(hook.getCurrent().connectedServicesAuthChip).label)
             .toBe('connectedServices.serviceNames.anthropic: Work');
+        expect(hook.getCurrent().usesConnectedAccount).toBe(true);
 
         await hook.unmount();
     });
@@ -416,6 +417,7 @@ describe('useNewSessionConnectedServices', () => {
         expect(requireCollapsedContentPopover(hook.getCurrent().connectedServicesAuthChip).label)
             .toBe('connectedServices.authChip.nativeLabel');
 
+        expect(hook.getCurrent().usesConnectedAccount).toBe(false);
         await hook.unmount();
     });
 

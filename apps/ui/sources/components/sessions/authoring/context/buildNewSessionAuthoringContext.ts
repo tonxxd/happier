@@ -61,6 +61,7 @@ export function buildNewSessionAuthoringContext(params: Readonly<{
         effectiveAutomationDraft,
         showAutomationActionChips: shouldShowAutomationActionChips({
             automationsEnabled: params.automationFeatureEnabled,
+            draft: params.automationDraft,
         }),
         canSubmit: canCreateNewSession({
             selectedMachineId: params.selectedMachineId,

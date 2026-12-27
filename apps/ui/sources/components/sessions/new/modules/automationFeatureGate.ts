@@ -16,6 +16,10 @@ export function resolveEffectiveAutomationDraft(params: {
     };
 }
 
-export function shouldShowAutomationActionChips(params: { automationsEnabled: boolean }): boolean {
-    return params.automationsEnabled;
+/** Automations start from their own screen; an ordinary new session does not offer to become one. */
+export function shouldShowAutomationActionChips(params: {
+    automationsEnabled: boolean;
+    draft: NewSessionAutomationDraft;
+}): boolean {
+    return params.automationsEnabled && params.draft.enabled;
 }

@@ -794,7 +794,7 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         });
     }, [backendTarget, selectedBackendTargetKey]);
 
-    const { connectedServicesBindingsPayload, connectedServicesAuthChip } = useNewSessionConnectedServices({
+    const { connectedServicesBindingsPayload, connectedServicesAuthChip, usesConnectedAccount } = useNewSessionConnectedServices({
         agentCore,
         agentOptionState,
         settings,
@@ -1938,7 +1938,8 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         agentType,
         agentOptionState,
         setAgentOptionStateForCurrentAgent,
-        connectedServicesAuthChip,
+        // A profile or connected account already signs the model in; only the machine's own login needs attention.
+        connectedServicesAuthChip: selectedProfileId !== null || usesConnectedAccount ? null : connectedServicesAuthChip,
         showAutomationActionChips: newSessionAuthoringContext.showAutomationActionChips,
         showServerPickerChip,
         targetServerId,

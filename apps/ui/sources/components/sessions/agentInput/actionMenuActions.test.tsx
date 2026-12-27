@@ -53,7 +53,7 @@ describe('buildAgentInputActionMenuActions', () => {
         expect(path?.label).toBe('newSession.selectPathTitle');
     });
 
-    it('keeps stop ahead of machine and path in the collapsed control menu order', () => {
+    it('keeps stop after machine and path in the collapsed control menu order', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -74,13 +74,13 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'stop',
             'machine',
             'path',
+            'stop',
         ]);
     });
 
-    it('includes recipient and delivery extra controls in the collapsed control menu ahead of machine and path', () => {
+    it('includes recipient and delivery extra controls in the collapsed control menu after machine and path', () => {
         const opts = {
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -117,11 +117,11 @@ describe('buildAgentInputActionMenuActions', () => {
         const actions = buildAgentInputActionMenuActions(opts);
 
         expect(actions.map((action) => action.id)).toEqual([
+            'machine',
+            'path',
             'stop',
             'recipient',
             'delivery',
-            'machine',
-            'path',
         ]);
     });
 
@@ -154,13 +154,13 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'permission',
             'machine',
             'path',
+            'permission',
         ]);
     });
 
-    it('places files ahead of machine and path in the collapsed control menu order', () => {
+    it('places files after machine and path in the collapsed control menu order', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -181,13 +181,13 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'files',
             'machine',
             'path',
+            'files',
         ]);
     });
 
-    it('places linked files ahead of machine and path in the collapsed control menu order', () => {
+    it('leaves linked files out of the collapsed control menu', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -214,13 +214,12 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'linked-files',
             'machine',
             'path',
         ]);
     });
 
-    it('places review comments ahead of machine and path in the collapsed control menu order', () => {
+    it('places review comments after machine and path in the collapsed control menu order', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -247,13 +246,13 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'review-comments',
             'machine',
             'path',
+            'review-comments',
         ]);
     });
 
-    it('places connected services ahead of machine and path in the collapsed control menu order', () => {
+    it('places connected services after machine and path in the collapsed control menu order', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -280,13 +279,13 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'connected-services',
             'machine',
             'path',
+            'connected-services',
         ]);
     });
 
-    it('places storage ahead of machine and path in the collapsed control menu order', () => {
+    it('places storage after machine and path in the collapsed control menu order', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -313,13 +312,13 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'storage',
             'machine',
             'path',
+            'storage',
         ]);
     });
 
-    it('places grouped shortcut actions ahead of machine and path in the collapsed control menu order', () => {
+    it('places grouped shortcut actions after machine and path in the collapsed control menu order', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -354,14 +353,14 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'session-action:review.start',
-            'session-action:subagents.delegate.start',
             'machine',
             'path',
+            'session-action:review.start',
+            'session-action:subagents.delegate.start',
         ]);
     });
 
-    it('places mcp ahead of machine and path in the collapsed control menu order', () => {
+    it('leaves mcp out of the collapsed control menu', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -388,13 +387,12 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'new-session-mcp',
             'machine',
             'path',
         ]);
     });
 
-    it('places automation ahead of machine and path in the collapsed control menu order', () => {
+    it('places automation after machine and path in the collapsed control menu order', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -421,9 +419,9 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'new-session-automate',
             'machine',
             'path',
+            'new-session-automate',
         ]);
     });
 
