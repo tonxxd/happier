@@ -18,9 +18,13 @@ const useSessionImagePreviewSpy = vi.hoisted(() => vi.fn(() => ({
     svgXml: null,
     error: null,
 })));
+// Browser boundary: natural sizes are only known after the browser decoded the file.
+const imageGetSizeSpy = vi.hoisted(() => vi.fn((_uri: string, onSize: (width: number, height: number) => void) => onSize(1600, 900)));
 
 installSessionAttachmentCommonModuleMocks({
-    reactNative: installReactNativeWebMock(),
+    reactNative: installReactNativeWebMock({
+        Image: Object.assign((props: Record<string, unknown>) => React.createElement('Image', props), { getSize: imageGetSizeSpy }),
+    }),
     unistyles: installUnistylesMock({
         theme: { colors: { textSecondary: '#bbb', divider: '#222', surfaceHighest: '#111' } },
     }),
@@ -295,7 +299,7 @@ describe('SessionMediaInlineImages', () => {
         });
     });
 
-    it('sizes the tile from the browser load event, which carries the image element instead of a source', async () => {
+    it('sizes the tile on web, where the load event no longer carries the image element', async () => {
         const { SessionMediaInlineImages } = await import('./SessionMediaInlineImages');
         const media = { name: 'wide.png', path: 'renders/wide.png', mimeType: 'image/png' };
         const screen = await renderScreen(
@@ -304,7 +308,8 @@ describe('SessionMediaInlineImages', () => {
 
         await act(async () => {
             invokeTestInstanceHandler(screen.findByTestId(`message-session-media-inline-image-preview:${media.path}`), 'onLoad', {
-                nativeEvent: { target: { naturalWidth: 1600, naturalHeight: 900 } },
+                // Browsers clear the target of a detached image once the event has been dispatched.
+                nativeEvent: { target: null },
             });
         });
 

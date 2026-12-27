@@ -80,17 +80,6 @@ function resolveImageDimensions(value: Readonly<{ width?: number; height?: numbe
     return width && height ? { width, height } : null;
 }
 
-function readLoadedImageDimensions(event: ImageLoadEvent): ImageDimensions | null {
-    // React Native Web forwards the DOM load event, whose target is the image element.
-    const nativeEvent: Partial<ImageLoadEvent['nativeEvent']> & Readonly<{
-        target?: Readonly<{ naturalWidth?: number; naturalHeight?: number }> | null;
-    }> = event.nativeEvent;
-    return resolveImageDimensions(nativeEvent.source ?? {
-        width: nativeEvent.target?.naturalWidth,
-        height: nativeEvent.target?.naturalHeight,
-    });
-}
-
 function resolveThumbnailSize(dimensions: ImageDimensions | null): ImageDimensions {
     if (!dimensions) {
         return {
@@ -141,16 +130,6 @@ function SessionMediaInlineImagePreviewTile(props: Readonly<{
         setLoadedDimensions(null);
     }, [props.media.path, props.media.sha256]);
 
-    const handleImageLoad = React.useCallback((event: ImageLoadEvent) => {
-        const dimensions = readLoadedImageDimensions(event);
-        if (!dimensions) return;
-        setLoadedDimensions((current) => (
-            current?.width === dimensions.width && current.height === dimensions.height
-                ? current
-                : dimensions
-        ));
-    }, []);
-
     const preview = useSessionImagePreview({
         sessionId: props.sessionId,
         filePath: props.media.path,
@@ -159,6 +138,25 @@ function SessionMediaInlineImagePreviewTile(props: Readonly<{
         mimeType: props.mimeType,
         sizeBytes: props.media.sizeBytes,
     });
+    const previewUri = preview.uri;
+    const handleImageLoad = React.useCallback((event: ImageLoadEvent) => {
+        const applyDimensions = (dimensions: ImageDimensions | null) => {
+            if (!dimensions) return;
+            setLoadedDimensions((current) => (
+                current?.width === dimensions.width && current.height === dimensions.height
+                    ? current
+                    : dimensions
+            ));
+        };
+        // React Native Web forwards a DOM event without a source, after the browser cleared its target.
+        const source: ImageLoadEvent['nativeEvent']['source'] | undefined = event.nativeEvent.source;
+        if (source) {
+            applyDimensions(resolveImageDimensions(source));
+        } else if (previewUri) {
+            Image.getSize(previewUri, (width, height) => applyDimensions(resolveImageDimensions({ width, height })), () => {});
+        }
+    }, [previewUri]);
+
     // Text often names files that were moved, deleted or never written; the path itself stays readable.
     if (props.media.reference?.embedded === false && preview.status !== 'loaded') return null;
 
