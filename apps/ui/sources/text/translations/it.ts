@@ -9815,6 +9815,14 @@ settingsSession: {
     consoleSubtitle: "Apri la sessione in una finestra standard della console di Windows.",
   },
   settingsVoice: {
+    dictation: {
+      title: "Dettatura",
+      footer: "Il microfono accanto a Invia trasforma la voce in testo con questo server, qualunque sia il modello della chat.",
+      useSavedSecret: "Usa un segreto salvato come chiave API",
+      start: "Detta",
+      stop: "Interrompi dettatura",
+      transcribing: "Conversione della voce in testo",
+    },
     // Voice settings screen
     modeTitle: "Voce",
     modeDescription:

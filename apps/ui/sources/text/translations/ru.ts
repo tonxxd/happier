@@ -9467,6 +9467,14 @@ settingsSession: {
     consoleSubtitle: "Открывает сессию в стандартном окне консоли Windows.",
   },
   settingsVoice: {
+    dictation: {
+      title: "Диктовка",
+      footer: "Микрофон рядом с кнопкой «Отправить» превращает речь в текст через этот сервер, какую бы модель вы ни выбрали.",
+      useSavedSecret: "Использовать сохранённый секрет как ключ API",
+      start: "Диктовать",
+      stop: "Остановить диктовку",
+      transcribing: "Преобразование речи в текст",
+    },
     // Voice settings screen
     modeTitle: "Голос",
     modeDescription:

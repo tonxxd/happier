@@ -9488,6 +9488,14 @@ settingsSession: {
   },
 
   settingsVoice: {
+    dictation: {
+      title: "Dyktowanie",
+      footer: "Mikrofon obok przycisku Wyślij zamienia mowę na tekst przez ten serwer, niezależnie od modelu czatu.",
+      useSavedSecret: "Użyj zapisanego sekretu jako klucza API",
+      start: "Dyktuj",
+      stop: "Zakończ dyktowanie",
+      transcribing: "Zamienianie mowy na tekst",
+    },
     // Voice settings screen
     modeTitle: "Głos",
     modeDescription:

@@ -17,6 +17,8 @@ export class MissingSttBaseUrlError extends Error {
 export async function transcribeRecordedAudioWithHttpStt(params: {
   uri: string;
   settings: any;
+  /** Replaces the configured voice timeout, which is tuned for short conversation turns. */
+  timeoutMs?: number;
 }): Promise<string | null> {
   const { uri, settings } = params;
   const voice = settings?.voice ?? null;
@@ -26,7 +28,7 @@ export async function transcribeRecordedAudioWithHttpStt(params: {
       ? voice?.adapters?.local_direct
       : voice?.adapters?.local_conversation ?? voice?.adapters?.local_direct;
 
-  const networkTimeoutMs = resolveVoiceNetworkTimeoutMs(adapter?.networkTimeoutMs, 15_000);
+  const networkTimeoutMs = params.timeoutMs ?? resolveVoiceNetworkTimeoutMs(adapter?.networkTimeoutMs, 15_000);
   const stt = adapter?.stt ?? null;
   const openaiCompat = (stt?.openaiCompat ?? stt) as any;
 

@@ -8149,6 +8149,14 @@ settingsSession: {
         consoleSubtitle: '在標準的 Windows 主控台視窗中開啟工作階段。',
       },
     settingsVoice: {
+        dictation: {
+            title: "聽寫",
+            footer: "無論使用哪個聊天模型，「傳送」旁邊的麥克風都會透過此伺服器將語音轉換為文字。",
+            useSavedSecret: "使用已儲存的密鑰作為 API 金鑰",
+            start: "聽寫",
+            stop: "停止聽寫",
+            transcribing: "正在將語音轉換為文字",
+        },
         // Voice settings screen
         modeTitle: '語音',
         modeDescription: '設定語音功能。您可以完全關閉語音、使用 Happier Voice（需要訂閱），或使用您自己的 ElevenLabs 帳戶。',

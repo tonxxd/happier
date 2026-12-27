@@ -8979,6 +8979,14 @@ settingsSession: {
         consoleSubtitle: 'Obre la sessió en una finestra estàndard de consola de Windows.',
     },
     settingsVoice: {
+        dictation: {
+            title: "Dictat",
+            footer: "El micròfon al costat d’Enviar converteix la veu en text amb aquest servidor, sigui quin sigui el model del xat.",
+            useSavedSecret: "Utilitza un secret desat com a clau API",
+            start: "Dicta",
+            stop: "Atura el dictat",
+            transcribing: "S’està convertint la veu en text",
+        },
         // Voice settings screen
         modeTitle: 'Veu',
         modeDescription: 'Configura les funcions de veu. Pots desactivar la veu del tot, utilitzar Happier Voice (requereix subscripció) o utilitzar el teu compte d’ElevenLabs.',

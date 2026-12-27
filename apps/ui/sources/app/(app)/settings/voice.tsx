@@ -11,6 +11,7 @@ import { t } from '@/text';
 import { LANGUAGES } from '@/constants/Languages';
 
 import { useVoiceSettingsMutable } from '@/voice/settings/useVoiceSettingsMutable';
+import { DictationSection } from '@/voice/settings/panels/DictationSection';
 import { VoiceProviderSection } from '@/voice/settings/panels/VoiceProviderSection';
 import { VoicePrivacySection } from '@/voice/settings/panels/VoicePrivacySection';
 import { VoiceUiSection } from '@/voice/settings/panels/VoiceUiSection';
@@ -34,6 +35,7 @@ export default function VoiceSettingsScreen() {
   return (
     <View style={{ flex: 1 }} ref={popoverBoundaryRef}>
       <ItemList>
+        <DictationSection voice={voice} setVoice={setVoice} popoverBoundaryRef={popoverBoundaryRef} />
         <VoiceProviderSection voice={voice} setVoice={setVoice} happierVoiceSupported={happierVoiceSupported} />
 
         <ItemGroup title={t('settingsVoice.languageTitle')} footer={t('settingsVoice.languageDescription')}>

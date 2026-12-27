@@ -9016,6 +9016,14 @@ settingsSession: {
         consoleSubtitle: 'Ouvre la session dans une fenêtre de console Windows standard.',
     },
     settingsVoice: {
+        dictation: {
+            title: "Dictée",
+            footer: "Le micro à côté d’Envoyer transforme la voix en texte avec ce serveur, quel que soit le modèle utilisé.",
+            useSavedSecret: "Utiliser un secret enregistré comme clé API",
+            start: "Dicter",
+            stop: "Arrêter la dictée",
+            transcribing: "Conversion de la voix en texte",
+        },
         // Voice settings screen
         modeTitle: 'Voix',
         modeDescription:

@@ -9029,6 +9029,14 @@ settingsSession: {
         consoleSubtitle: 'Die Session in einem normalen Windows-Konsolenfenster öffnen.',
     },
     settingsVoice: {
+        dictation: {
+            title: "Diktat",
+            footer: "Das Mikrofon neben „Senden“ wandelt Sprache mit diesem Server in Text um, egal mit welchem Modell du chattest.",
+            useSavedSecret: "Gespeichertes Secret als API-Schlüssel verwenden",
+            start: "Diktieren",
+            stop: "Diktat beenden",
+            transcribing: "Sprache wird in Text umgewandelt",
+        },
         // Voice settings screen
         modeTitle: 'Voice',
         modeDescription:

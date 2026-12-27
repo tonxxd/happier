@@ -1,9 +1,7 @@
-import { AudioModule, RecordingPresets } from 'expo-audio';
-
-import { requestMicrophonePermission, showMicrophonePermissionDeniedAlert } from '@/utils/platform/microphonePermissions';
 import { fireAndForget } from '@/utils/system/fireAndForget';
 import { storage } from '@/sync/domains/state/storage';
 import { isRpcMethodNotAvailableError, isRpcMethodNotFoundError, type RpcErrorCarrier } from '@/sync/runtime/rpcErrors';
+import { startAudioRecording, type AudioRecording } from '@/voice/input/audioRecording';
 import { createDeviceSttController } from '@/voice/input/DeviceSttController';
 import { createSherpaStreamingSttController } from '@/voice/input/SherpaStreamingSttController';
 import { MissingGeminiApiKeyError, MissingSttBaseUrlError, transcribeRecordedAudioWithProvider } from '@/voice/input/transcribeRecordedAudioWithProvider';
@@ -41,7 +39,7 @@ import { insertVoiceTranscriptIntoComposer } from './voiceComposerDraft';
 export type { LocalVoiceState, LocalVoiceStatus } from './localVoiceState';
 export { getLocalVoiceState, useLocalVoiceStatus, subscribeLocalVoiceState } from './localVoiceState';
 
-let recorder: InstanceType<typeof AudioModule.AudioRecorder> | null = null;
+let recorder: AudioRecording | null = null;
 let inFlight: Promise<void> | null = null;
 // Input startup can be awaiting native permission/preparation before status becomes recording.
 let inputStartup: Promise<void> | null = null;
@@ -120,29 +118,12 @@ async function runVoiceTurnWithSendFailureHandling(
 }
 
 async function startRecording(sessionId: string): Promise<void> {
-  const permission = await requestMicrophonePermission();
-  if (!permission.granted) {
-    showMicrophonePermissionDeniedAlert(permission.canAskAgain);
-    return;
-  }
-
-  // Expo's types describe the native module; its web namespace exposes AudioRecorderWeb.
-  const audioModule = AudioModule as typeof AudioModule & {
-    AudioRecorderWeb?: typeof AudioModule.AudioRecorder;
-  };
-  const Recorder = audioModule.AudioRecorderWeb ?? audioModule.AudioRecorder;
-  const nextRecorder = new Recorder(RecordingPresets.HIGH_QUALITY);
   try {
-    await nextRecorder.prepareToRecordAsync();
-    nextRecorder.record();
+    const nextRecorder = await startAudioRecording();
+    if (!nextRecorder) return;
     recorder = nextRecorder;
     patchLocalVoiceState({ status: 'recording', sessionId, error: null });
   } catch (error) {
-    try {
-      await nextRecorder.stop?.();
-    } catch {
-      // best-effort
-    }
     recorder = null;
     patchLocalVoiceState({ status: 'idle', sessionId: null, error: 'recording_start_failed' });
     throw error;

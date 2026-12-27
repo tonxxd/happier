@@ -9060,6 +9060,14 @@ settingsSession: {
         consoleSubtitle: 'Open the session in a standard Windows console window.',
     },
     settingsVoice: {
+        dictation: {
+            title: "Dictation",
+            footer: "The microphone next to Send turns speech into text with this server, whichever model you chat with.",
+            useSavedSecret: "Use a saved secret as API key",
+            start: "Dictate",
+            stop: "Stop dictating",
+            transcribing: "Turning speech into text",
+        },
         // Voice settings screen
         modeTitle: 'Voice',
         modeDescription:

@@ -9209,6 +9209,14 @@ settingsSession: {
     consoleSubtitle: "在标准的 Windows 控制台窗口中打开会话。",
   },
   settingsVoice: {
+    dictation: {
+      title: "听写",
+      footer: "无论使用哪个聊天模型，“发送”旁边的麦克风都会通过此服务器将语音转换为文字。",
+      useSavedSecret: "使用已保存的密钥作为 API 密钥",
+      start: "听写",
+      stop: "停止听写",
+      transcribing: "正在将语音转换为文字",
+    },
     // Voice settings screen
     modeTitle: "语音",
     modeDescription:

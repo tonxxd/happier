@@ -9731,6 +9731,14 @@ settingsSession: {
     consoleSubtitle: "標準の Windows コンソールウィンドウでセッションを開きます。",
   },
   settingsVoice: {
+    dictation: {
+      title: "音声入力",
+      footer: "送信ボタンの横のマイクは、チャットのモデルに関係なく、このサーバーで音声をテキストに変換します。",
+      useSavedSecret: "保存済みシークレットを API キーに使う",
+      start: "音声入力",
+      stop: "音声入力を停止",
+      transcribing: "音声をテキストに変換中",
+    },
     // Voice settings screen
     modeTitle: "音声",
     modeDescription:

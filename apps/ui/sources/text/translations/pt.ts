@@ -9600,6 +9600,14 @@ settingsSession: {
     consoleSubtitle: "Abre a sessão em uma janela padrão do console do Windows.",
   },
   settingsVoice: {
+    dictation: {
+      title: "Ditado",
+      footer: "O microfone ao lado de Enviar converte voz em texto com este servidor, seja qual for o modelo do chat.",
+      useSavedSecret: "Usar um segredo guardado como chave de API",
+      start: "Ditar",
+      stop: "Parar ditado",
+      transcribing: "A converter voz em texto",
+    },
     // Voice settings screen
     modeTitle: "Voz",
     modeDescription:

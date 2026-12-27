@@ -160,6 +160,8 @@ import type { AgentInputChipPickerOption } from './components/AgentInputChipPick
 import { isMobileLayoutWidth } from '@/components/sessions/layout/isMobileLayoutWidth';
 import { useComposerKeyboardLayoutContext } from '@/components/sessions/keyboardAvoidance';
 import { insertTextAtSelection } from './insertTextAtSelection';
+import { AgentInputDictationButton } from './dictation/AgentInputDictationButton';
+import { insertDictatedText } from './dictation/insertDictatedText';
 import { subscribeToIosHardwareShiftEnter } from './subscribeToIosHardwareShiftEnter';
 import {
     buildStructuredInputMetaOverrides,
@@ -1784,6 +1786,11 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         };
     }, [enterToSendEnabled, isInputFocused, props.disabled]);
 
+    const handleDictatedText = React.useCallback((transcript: string) => {
+        const nextState = insertDictatedText(inputStateRef.current, transcript);
+        inputRef.current?.setTextAndSelection(nextState.text, nextState.selection);
+    }, []);
+
     const activeWord = activeWordState?.activeWord ?? null;
     const activeSuggestionQuery = isInputFocused && hasAutocompleteTextInteraction && !props.disabled ? activeWord : null;
     // Selection follows candidate identity, not an index (INV-6) — the hook owns that.
@@ -3175,6 +3182,11 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                             {renderedActionControlNodes as any}
                         </View>
                     )}
+                    <AgentInputDictationButton
+                        key={props.sessionId ?? 'new'}
+                        disabled={props.disabled}
+                        onTranscript={handleDictatedText}
+                    />
                     <AgentInputSubmitButton
                         testID={props.sessionId ? AGENT_INPUT_TEST_IDS.sessionSend : AGENT_INPUT_TEST_IDS.newSessionSend}
                         sessionId={props.sessionId}
