@@ -26,16 +26,16 @@ describe('resolveAgentInputControlLines', () => {
         expect(lines.collapsed).toEqual([]);
     });
 
-    it('keeps only model, attachments, goal and the menu inline in collapsed layout', () => {
+    it('keeps only the menu, model and goal inline in collapsed layout, menu first', () => {
         const lines = resolveAgentInputControlLines({
             layout: 'collapsed',
             controlIds: AGENT_INPUT_CONTROL_REGISTRY.map((control) => control.id),
         });
 
-        expect(lines.primary).toEqual(['engine', 'attachments', 'goal', 'actionMenu']);
+        expect(lines.primary).toEqual(['actionMenu', 'engine', 'goal']);
         expect(lines.secondary).toEqual([]);
-        // Where to run comes first; what the model choice already decides is not offered again.
-        expect(lines.collapsed.slice(0, 2)).toEqual(['machine', 'path']);
+        // Adding files comes first, then where to run; what the model choice already decides is not offered again.
+        expect(lines.collapsed.slice(0, 3)).toEqual(['attachments', 'machine', 'path']);
         expect(lines.collapsed).toEqual(expect.arrayContaining(['permission', 'mode', 'checkout', 'stop', 'resume']));
         for (const hidden of ['profile', 'env', 'server', 'mcp', 'linkedFiles']) {
             expect(lines.collapsed).not.toContain(hidden);

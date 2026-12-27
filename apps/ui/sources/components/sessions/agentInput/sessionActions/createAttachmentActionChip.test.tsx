@@ -186,6 +186,28 @@ describe('createAttachmentActionChip', () => {
         }
     });
 
+    it('on Android each way to attach is its own row in the composer menu', async () => {
+        const { createAttachmentActionChip } = await import('./createAttachmentActionChip');
+        const originalOs = Platform.OS;
+        (Platform as any).OS = 'android';
+
+        try {
+            const onTakePhoto = vi.fn();
+            const chip = createAttachmentActionChip({ onPickFile: vi.fn(), onPickImage: vi.fn(), onTakePhoto });
+            const dismiss = vi.fn();
+            const actions = chip.collapsedAction?.({ tint: '#000', dismiss, blurInput: vi.fn() });
+            if (!Array.isArray(actions)) throw new Error('expected one row per way to attach');
+
+            expect(actions.map((action) => action.id)).toEqual(['take-photo', 'add-image', 'add-file']);
+            actions[0].onPress();
+            expect(dismiss).toHaveBeenCalledTimes(1);
+            expect(onTakePhoto).not.toHaveBeenCalled();
+            await vi.waitFor(() => expect(onTakePhoto).toHaveBeenCalledTimes(1), { timeout: 5_000 });
+        } finally {
+            (Platform as any).OS = originalOs;
+        }
+    });
+
     // NOTE: a "JS-thread starvation fallback" case used to live here. It mocked
     // `InteractionManager.runAfterInteractions` to never invoke its task, which RN 0.81's
     // `InteractionManagerStub` cannot do (it always resolves on a microtask), and it asserted a

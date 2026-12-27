@@ -125,7 +125,7 @@ describe('buildAgentInputActionMenuActions', () => {
         ]);
     });
 
-    it('leaves the controls the toolbar keeps inline out of the collapsed menu and lists permission in it', () => {
+    it('leads the collapsed menu with attachments, leaves inline controls out and lists permission', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -154,6 +154,7 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
+            'attachments',
             'machine',
             'path',
             'permission',

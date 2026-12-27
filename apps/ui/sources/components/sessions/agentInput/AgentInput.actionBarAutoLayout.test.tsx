@@ -152,7 +152,7 @@ describe('AgentInput (action bar auto layout)', () => {
         expect(keyboardMockState.callCount).toBe(0);
     });
 
-    it('shows only model, attachments, goal and the menu in auto mode, on phones and on the web', async () => {
+    it('shows only the menu, model and goal in auto mode, menu first, on phones and on the web', async () => {
         for (const platform of ['ios', 'web'] as const) {
             layoutMockState.platform = platform;
             vi.resetModules();
@@ -188,7 +188,7 @@ describe('AgentInput (action bar auto layout)', () => {
                 .findAll((node: any) => typeof node.type === 'string' && typeof node.props?.testID === 'string')
                 .map((node: any) => node.props.testID as string)
                 .filter((id: string) => id.startsWith('chip-') || /^agent-input-(agent|action-menu|permission|profile|machine|path)-(chip|button)$/.test(id));
-            expect(ids).toEqual(['agent-input-agent-chip', 'chip-attachments', 'chip-goal', 'agent-input-action-menu-button']);
+            expect(ids).toEqual(['agent-input-action-menu-button', 'agent-input-agent-chip', 'chip-goal']);
             await screen.unmount();
         }
     });

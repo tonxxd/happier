@@ -7,26 +7,11 @@ import { normalizeNodeForView } from '@/components/ui/rendering/normalizeNodeFor
 import { ActionListSection } from '@/components/ui/lists/ActionListSection';
 import { t } from '@/text';
 import { blurActiveElementOnWeb } from '@/utils/platform/deferOnWeb';
-import { runAfterInteractionsWithFallback } from '@/utils/timing/runAfterInteractionsWithFallback';
-import { Icon, ICON_SIZE } from '@/components/ui/icons/Icon';
+import { Icon } from '@/components/ui/icons/Icon';
 import { AGENT_INPUT_CHIP_ICON_SIZE_PX, AGENT_INPUT_CHIP_ICON_STYLE, AGENT_INPUT_MENU_ICON_SIZE_PX } from '../definitions/agentInputChipIconMetrics';
+import { buildNativeAttachActions } from './nativeAttachActions';
 
 const WEB_PICKER_DOUBLE_OPEN_COOLDOWN_MS = 500;
-const NATIVE_PICKER_OPEN_AFTER_POPOVER_DISMISS_DELAY_MS = 250;
-
-function runAfterNativePopoverDismiss(action: () => void): void {
-    if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
-        action();
-        return;
-    }
-    // On RN 0.81 New Arch this is a microtask, not a real deferral (see the helper's doc comment):
-    // InteractionManager is the no-op stub, so nothing can starve it and nothing waits for the
-    // popover's exit animation. The bounded `setTimeout` below is what actually lets the popover
-    // dismiss before the OS picker takes over the screen.
-    runAfterInteractionsWithFallback(() => {
-        setTimeout(action, NATIVE_PICKER_OPEN_AFTER_POPOVER_DISMISS_DELAY_MS);
-    });
-}
 
 export function createAttachmentActionChip(params: Readonly<{
     onPickFile: () => void;
@@ -71,56 +56,17 @@ export function createAttachmentActionChip(params: Readonly<{
                 label: t('common.attach'),
                 icon: (tint: string) =>
                     normalizeNodeForView(<Icon name="paperclip" size={AGENT_INPUT_MENU_ICON_SIZE_PX} color={tint} />),
-                renderContent: ({ requestClose }) => {
-                    const pasteImage = params.onPasteImage;
-                    const takePhoto = params.onTakePhoto;
-                    return (
-                        <ActionListSection
-                            actions={[
-                                ...(pasteImage ? [{
-                                    id: 'paste-image',
-                                    testID: 'attachments-action-paste-image',
-                                    label: t('common.pasteImage'),
-                                    onPress: () => {
-                                        requestClose();
-                                        runAfterNativePopoverDismiss(pasteImage);
-                                    },
-                                }] : []),
-                                ...(takePhoto ? [{
-                                    id: 'take-photo',
-                                    testID: 'attachments-action-take-photo',
-                                    label: t('common.takePhoto'),
-                                    onPress: () => {
-                                        requestClose();
-                                        runAfterNativePopoverDismiss(takePhoto);
-                                    },
-                                }] : []),
-                                {
-                                    id: 'add-image',
-                                    testID: 'attachments-action-add-image',
-                                    label: t('common.addImage'),
-                                    onPress: () => {
-                                        requestClose();
-                                        runAfterNativePopoverDismiss(params.onPickImage);
-                                    },
-                                },
-                                {
-                                    id: 'add-file',
-                                    testID: 'attachments-action-add-file',
-                                    label: t('common.addFile'),
-                                    onPress: () => {
-                                        requestClose();
-                                        runAfterNativePopoverDismiss(params.onPickFile);
-                                    },
-                                },
-                            ]}
-                        />
-                    );
-                },
+                renderContent: ({ requestClose }) => (
+                    <ActionListSection actions={buildNativeAttachActions(params, requestClose)} />
+                ),
                 maxWidthCap: 360,
                 maxHeightCap: 260,
                 scrollEnabled: false,
             },
+            collapsedAction: ({ tint, dismiss, blurInput }) => buildNativeAttachActions(params, () => {
+                blurInput();
+                dismiss();
+            }, tint),
         } : {
             collapsedAction: ({ tint, dismiss, blurInput }) => ({
                 id: 'attachments',

@@ -26,7 +26,7 @@ Use attachments when you want to send things like:
 Happier supports several attachment flows depending on platform:
 
 - **All platforms:** pick files with the attachment/file-picker flow
-- **iOS and Android (next release):** open **Attach** and choose **Take photo**. Allow camera access when prompted. Your photo appears as a thumbnail in the composer.
+- **iOS and Android (next release):** open the **+** menu next to the model. It lists paste, camera, photos and files. **Take photo** asks for camera access the first time. Your photo appears as a thumbnail in the composer.
 - **Web:** drag and drop files into the composer
 - **Web:** paste clipboard files/images into the composer when the browser exposes them as files
 
@@ -69,17 +69,12 @@ This is especially useful when you send multiple files together, because you can
 
 ## Previewing images before sending
 
-Click an image thumbnail in the composer to open a larger preview.
+Open an image thumbnail in the composer to see it full screen on a black background.
 
-The preview modal is designed for quick confirmation before send:
-
-- the image takes the full modal body
-- the filename stays in the header
-- if multiple images are attached, you can move between them from the same modal
-
-On **web**, the previous/next controls appear when you hover the image.
-
-On **touch/native** surfaces, the navigation controls stay directly available because there is no hover state.
+- swipe left or right to move between images
+- pinch, or double-tap, to zoom; drag to look around a zoomed image
+- pull the image down, or use the close button, to go back
+- with a keyboard, use the arrow keys to move between images
 
 ## What happens when you send attachments
 
@@ -115,9 +110,9 @@ This makes transcripts easier to scan when you shared:
 - diagrams
 - exported charts
 
-### Shared image preview modal
+### Full-screen images
 
-Clicking an inline image in the transcript opens the same preview modal used by the composer.
+Opening an inline image in the transcript uses the same full-screen gallery as the composer.
 
 That gives you a consistent image-viewing flow before and after send.
 
@@ -163,7 +158,7 @@ session's machine, the app shows the image below the message. This works for:
 - paths in inline code, either absolute or relative to the session folder
 - absolute paths written as plain text
 
-Tap an image to open it larger. The app reads the file from the session's machine
+Tap an image to open it full screen. The app reads the file from the session's machine
 through the same transfer flow and size limit as other previews, so the machine must
 be reachable. If a file that is only linked or mentioned cannot be loaded, the message
 stays as plain text. An embedded image that cannot be loaded shows a warning tile.
