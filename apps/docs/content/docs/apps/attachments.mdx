@@ -153,6 +153,25 @@ The CLI keeps the tool's text and execution status if image persistence fails.
 A persisted unavailable-media item explains that the image could not be attached.
 Remote HTTP image URLs are not downloaded by this flow.
 
+## Images an Agent refers to by path
+
+In development source, when a finished Agent message points to an image file on the
+session's machine, the app shows the image below the message. This works for:
+
+- embedded images, such as `![Front view](/home/me/renders/front.png)`
+- links, such as `[Front view](renders/front.png)`
+- paths in inline code, either absolute or relative to the session folder
+- absolute paths written as plain text
+
+Tap an image to open it larger. The app reads the file from the session's machine
+through the same transfer flow and size limit as other previews, so the machine must
+be reachable. If a file that is only linked or mentioned cannot be loaded, the message
+stays as plain text. An embedded image that cannot be loaded shows a warning tile.
+
+Happier does not load images from web addresses or Windows network shares, and does
+not read paths inside code blocks. People viewing a public session link do not see
+these images.
+
 ## Attachment storage location
 
 You can control where Happier stores uploaded message attachments.

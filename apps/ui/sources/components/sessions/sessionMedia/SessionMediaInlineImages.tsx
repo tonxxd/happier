@@ -19,7 +19,7 @@ import * as FlashListCompat from '@/components/ui/lists/flashListCompat/FlashLis
 import { SafeNativeSvgXml } from '@/components/ui/media/SafeNativeSvgXml';
 import type { SessionMediaInlineImageSummary } from '@/sync/domains/sessionMedia/sessionMediaMessageMeta';
 
-import { resolveSessionMediaImageMimeType } from './sessionMediaPresentation';
+import { resolveSessionMediaCacheKey, resolveSessionMediaImageMimeType } from './sessionMediaPresentation';
 import { Icon } from '@/components/ui/icons/Icon';
 
 const FALLBACK_THUMBNAIL_SIZE = 84;
@@ -36,14 +36,15 @@ function useSessionMediaMappingHelper(): FlashListCompat.FlashListMappingHelper 
 }
 
 const stylesheet = StyleSheet.create((theme) => ({
+    // Tiles own the vertical spacing: a container whose tiles all stay hidden takes no space.
     container: {
-        marginTop: 2,
-        marginBottom: 7,
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 8,
+        columnGap: 8,
     },
     tile: {
+        marginTop: 2,
+        marginBottom: 6,
         borderRadius: 12,
         overflow: 'hidden',
         borderWidth: 1,
@@ -77,6 +78,17 @@ function resolveImageDimensions(value: Readonly<{ width?: number; height?: numbe
     const width = readPositiveDimension(value?.width);
     const height = readPositiveDimension(value?.height);
     return width && height ? { width, height } : null;
+}
+
+function readLoadedImageDimensions(event: ImageLoadEvent): ImageDimensions | null {
+    // React Native Web forwards the DOM load event, whose target is the image element.
+    const nativeEvent: Partial<ImageLoadEvent['nativeEvent']> & Readonly<{
+        target?: Readonly<{ naturalWidth?: number; naturalHeight?: number }> | null;
+    }> = event.nativeEvent;
+    return resolveImageDimensions(nativeEvent.source ?? {
+        width: nativeEvent.target?.naturalWidth,
+        height: nativeEvent.target?.naturalHeight,
+    });
 }
 
 function resolveThumbnailSize(dimensions: ImageDimensions | null): ImageDimensions {
@@ -118,7 +130,7 @@ function SessionMediaInlineImagePreviewTile(props: Readonly<{
     onOpenPreview: (index: number) => void;
     imageTestIDPrefix: string;
     previewTestIDPrefix: string;
-}>): React.ReactElement {
+}>): React.ReactElement | null {
     const { theme } = useUnistyles();
     const styles = stylesheet;
     const metadataDimensions = resolveImageDimensions(props.media);
@@ -130,7 +142,7 @@ function SessionMediaInlineImagePreviewTile(props: Readonly<{
     }, [props.media.path, props.media.sha256]);
 
     const handleImageLoad = React.useCallback((event: ImageLoadEvent) => {
-        const dimensions = resolveImageDimensions(event.nativeEvent.source);
+        const dimensions = readLoadedImageDimensions(event);
         if (!dimensions) return;
         setLoadedDimensions((current) => (
             current?.width === dimensions.width && current.height === dimensions.height
@@ -143,10 +155,13 @@ function SessionMediaInlineImagePreviewTile(props: Readonly<{
         sessionId: props.sessionId,
         filePath: props.media.path,
         enabled: true,
-        cacheKey: props.media.sha256 ?? null,
+        cacheKey: resolveSessionMediaCacheKey(props.media),
         mimeType: props.mimeType,
         sizeBytes: props.media.sizeBytes,
     });
+    // Text often names files that were moved, deleted or never written; the path itself stays readable.
+    if (props.media.reference?.embedded === false && preview.status !== 'loaded') return null;
+
     const accessibilityLabel = resolveSessionMediaAccessibilityLabel(props.media);
 
     return (
@@ -253,7 +268,7 @@ export const SessionMediaInlineImages = React.memo(function SessionMediaInlineIm
                     filePath: media.path,
                     mimeType,
                     sizeBytes: media.sizeBytes,
-                    cacheKey: media.sha256 ?? null,
+                    cacheKey: resolveSessionMediaCacheKey(media),
                 },
             });
         }

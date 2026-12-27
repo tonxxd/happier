@@ -142,6 +142,7 @@ export function useSessionImagePreview(input: Readonly<{
         clearTransientPreview();
         setState({ status: 'loading', uri: null, error: null });
 
+        // Only successes are cached: a machine that was offline can deliver the file on the next mount.
         void (async () => {
             try {
                 const res = await createSessionFilePreviewSource({
@@ -153,12 +154,6 @@ export function useSessionImagePreview(input: Readonly<{
                 if (!res.ok) {
                     if (cancelled) return;
                     const errorMessage = res.error.trim().length > 0 ? res.error : t('files.fileReadFailed');
-                    if (canCache) {
-                        imagePreviewCache.set(
-                            { sessionId, signature: cacheKey!, filePath },
-                            { status: 'error', error: errorMessage },
-                        );
-                    }
                     setState({ status: 'error', uri: null, error: errorMessage });
                     return;
                 }
@@ -187,12 +182,6 @@ export function useSessionImagePreview(input: Readonly<{
             } catch (err) {
                 if (cancelled) return;
                 const errorMessage = err instanceof Error ? err.message : t('files.fileReadFailed');
-                if (canCache) {
-                    imagePreviewCache.set(
-                        { sessionId, signature: cacheKey!, filePath },
-                        { status: 'error', error: errorMessage },
-                    );
-                }
                 setState({ status: 'error', uri: null, error: errorMessage });
             }
         })();

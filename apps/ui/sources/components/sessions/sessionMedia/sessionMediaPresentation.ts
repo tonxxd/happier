@@ -6,3 +6,7 @@ export function resolveSessionMediaImageMimeType(media: SessionMediaInlineImageS
     if (typeof media.mimeType === 'string' && media.mimeType.startsWith('image/')) return media.mimeType;
     return getImageMimeTypeFromPath(media.path) ?? getImageMimeTypeFromPath(media.name);
 }
+
+export function resolveSessionMediaCacheKey(media: SessionMediaInlineImageSummary): string | null {
+    return media.sha256 ?? media.reference?.cacheKey ?? null;
+}

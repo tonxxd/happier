@@ -102,4 +102,30 @@ describe('useSessionImagePreview', () => {
         await vi.waitFor(() => expect(hook.getCurrent()).toMatchObject({ status: 'loaded', uri: 'blob:happier-preview-2' }));
         expect(downloadDaemonSessionFileToDestination).toHaveBeenCalledTimes(2);
     });
+
+    it('loads again on the next mount after the machine could not deliver the file', async () => {
+        Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+        vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+        downloadDaemonSessionFileToDestination.mockResolvedValueOnce({ ok: false, error: 'Machine is offline' });
+        const input = {
+            sessionId: 'session-1',
+            filePath: '/shots/retry.png',
+            enabled: true,
+            cacheKey: 'retry-key',
+            mimeType: 'image/png',
+        } as const;
+
+        const offline = await renderHook(() => useSessionImagePreview(input));
+        await vi.waitFor(() => expect(offline.getCurrent().status).toBe('error'));
+        await offline.unmount();
+
+        downloadDaemonSessionFileToDestination.mockImplementation(async (params: DownloadMockParams) => {
+            await params.onInit?.({ name: 'retry.png', sizeBytes: 3 });
+            await params.destination.writeBytes(new Uint8Array([1, 2, 3]));
+            await params.destination.close();
+            return { ok: true, name: 'retry.png', sizeBytes: 3 };
+        });
+        const online = await renderHook(() => useSessionImagePreview(input));
+        await vi.waitFor(() => expect(online.getCurrent().status).toBe('loaded'));
+    });
 });

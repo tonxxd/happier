@@ -55,6 +55,8 @@ const IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
     svg: 'image/svg+xml',
 };
 
+const IMAGE_EXTENSION_IN_TEXT = new RegExp(`\\.(?:${Object.keys(IMAGE_MIME_BY_EXTENSION).join('|')})(?![a-z0-9])`, 'i');
+
 const VIDEO_MIME_BY_EXTENSION: Record<string, string> = {
     mp4: 'video/mp4',
     m4v: 'video/x-m4v',
@@ -107,4 +109,9 @@ export function isBinaryContent(content: string): boolean {
     }
 
     return false;
+}
+
+/** Cheap pre-check before parsing text for image paths. */
+export function containsKnownImageExtension(text: string): boolean {
+    return IMAGE_EXTENSION_IN_TEXT.test(text);
 }

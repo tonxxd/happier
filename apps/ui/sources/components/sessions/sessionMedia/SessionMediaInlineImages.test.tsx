@@ -295,6 +295,25 @@ describe('SessionMediaInlineImages', () => {
         });
     });
 
+    it('sizes the tile from the browser load event, which carries the image element instead of a source', async () => {
+        const { SessionMediaInlineImages } = await import('./SessionMediaInlineImages');
+        const media = { name: 'wide.png', path: 'renders/wide.png', mimeType: 'image/png' };
+        const screen = await renderScreen(
+            <SessionMediaInlineImages sessionId="s1" media={[media]} onOpenPath={() => {}} fileOpenEnabled mediaPreviewEnabled />,
+        );
+
+        await act(async () => {
+            invokeTestInstanceHandler(screen.findByTestId(`message-session-media-inline-image-preview:${media.path}`), 'onLoad', {
+                nativeEvent: { target: { naturalWidth: 1600, naturalHeight: 900 } },
+            });
+        });
+
+        expect(flattenStyle(screen.findByTestId(`message-session-media-inline-image:${media.path}`)?.props.style)).toMatchObject({
+            width: 220,
+            height: 124,
+        });
+    });
+
     it('renders public media as inert metadata without invoking the preview hook', async () => {
         const { SessionMediaInlineImages } = await import('./SessionMediaInlineImages');
         const media = {

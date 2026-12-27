@@ -17,13 +17,20 @@ export type SessionMediaInlineImageSummary = Readonly<{
     name: string;
     path: string;
     mimeType?: string;
-    sizeBytes: number;
+    /** Absent when the file is only known by its path. */
+    sizeBytes?: number;
     width?: number;
     height?: number;
     sha256?: string;
     description?: string;
     category?: 'attachment' | 'generated' | 'tool-artifact';
     role?: 'input' | 'output';
+    /** Set when the message text points at the file instead of delivering it as media. */
+    reference?: Readonly<{
+        cacheKey: string;
+        /** `![alt](path)`: the agent meant to show it, so a failure to load is reported. */
+        embedded: boolean;
+    }>;
 }>;
 
 export type SessionMediaUnavailableSummary = Readonly<{

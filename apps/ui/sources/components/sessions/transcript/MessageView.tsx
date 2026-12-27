@@ -39,6 +39,7 @@ import {
   type UnsupportedContentPresentation,
 } from '@/sync/domains/messages/unsupportedContentPresentation';
 import { SessionMessageMedia } from '@/components/sessions/sessionMedia/SessionMessageMedia';
+import { addReferencedLocalImages, readReferencedLocalImages } from '@/components/sessions/sessionMedia/referencedLocalImages';
 import { parseSessionMediaMessageMeta } from '@/sync/domains/sessionMedia/sessionMediaMessageMeta';
 import { canForkFromMessage } from '@/sync/domains/sessionFork/forkUiSupport';
 import { resolveForkFromMessageSemantics } from '@/sync/domains/sessionFork/forkFromMessageSemantics';
@@ -1235,6 +1236,19 @@ function AgentTextBlock(props: {
   const thinkingStreamingActive =
     props.message.isThinking === true && streamingSmoothingEligible && streaming.isStreaming;
   const shouldRenderStreamingPlain = shouldRenderActiveStreamSegmentPlain || (props.message.isThinking !== true && streaming.isStreaming);
+  // Paths are read once the text has settled; public viewers cannot reach the machine's files.
+  const showReferencedImages =
+    props.canPreviewMedia &&
+    props.message.isThinking !== true &&
+    !isStructuredOnly &&
+    !shouldRenderStreamingPlain;
+  const messageMedia = React.useMemo(() => (
+    showReferencedImages
+      ? addReferencedLocalImages(parsedSessionMediaMeta, readReferencedLocalImages({
+        markdown, workspacePath, messageId: props.message.id,
+      }))
+      : parsedSessionMediaMeta
+  ), [markdown, parsedSessionMediaMeta, props.message.id, showReferencedImages, workspacePath]);
   const shouldRenderStreamingMarkdown =
     shouldRenderStreamingPlain && transcriptStreamingMarkdownRenderingEnabled === true;
   // The pacer already meters reveal frequency, so the streaming Markdown path
@@ -1425,7 +1439,7 @@ function AgentTextBlock(props: {
         ) : null}
         <SessionMessageMedia
           sessionId={props.sessionId}
-          media={parsedSessionMediaMeta}
+          media={messageMedia}
           canOpenFiles={props.canOpenFiles}
           canPreviewMedia={props.canPreviewMedia}
         />
