@@ -84,12 +84,20 @@ describe('AttachmentImagePreviewModal', () => {
     }
 
     async function drag(screen: Awaited<ReturnType<typeof renderScreen>>, event: Readonly<{ translationX?: number; translationY?: number }>) {
-        const frame = { translationX: 0, translationY: 0, velocityX: 0, velocityY: 0, ...event };
+        const { translationX = 0, translationY = 0 } = event;
+        const at = (x: number, y: number, translation: Readonly<{ translationX: number; translationY: number }>) => ({
+            absoluteX: 300 + x, absoluteY: 300 + y, velocityX: 0, velocityY: 0, ...translation,
+        });
+        const still = { translationX: 0, translationY: 0 };
+        const slop = { x: Math.sign(translationX) * 8, y: Math.sign(translationY) * 8 };
+        const end = at(slop.x + translationX, slop.y + translationY, { translationX, translationY });
         await act(async () => {
-            const { onStart, onUpdate, onEnd } = findPan(screen).__handlers;
-            onStart?.(frame);
-            onUpdate?.(frame);
-            onEnd?.(frame, true);
+            const { onBegin, onStart, onUpdate, onEnd } = findPan(screen).__handlers;
+            onBegin?.(at(0, 0, still));
+            // The library restarts the translation once the finger has moved far enough to activate the pan.
+            onStart?.(at(slop.x, slop.y, still));
+            onUpdate?.(end);
+            onEnd?.(end, true);
         });
     }
 

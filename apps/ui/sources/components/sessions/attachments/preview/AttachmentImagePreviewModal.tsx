@@ -75,6 +75,8 @@ const stylesheet = StyleSheet.create(() => ({
         position: 'absolute',
         top: 0,
         bottom: 0,
+        // A mouse drag that starts on an <img> becomes the browser's own drag-and-drop and cancels the swipe.
+        ...Platform.select({ web: { pointerEvents: 'none' } as const }),
     },
     image: {
         width: '100%',
@@ -225,6 +227,8 @@ export const AttachmentImagePreviewModal = React.memo(function AttachmentImagePr
     const imageX = useSharedValue(0);
     const imageY = useSharedValue(0);
     const naturalSize = useSharedValue<GallerySize>(UNKNOWN_SIZE);
+    const touchDownX = useSharedValue(0);
+    const touchDownY = useSharedValue(0);
     const panStartX = useSharedValue(0);
     const panStartY = useSharedValue(0);
     const pageDrag = useSharedValue(0);
@@ -286,13 +290,19 @@ export const AttachmentImagePreviewModal = React.memo(function AttachmentImagePr
         const pan = Gesture.Pan()
             .maxPointers(1)
             .minDistance(8)
+            .onBegin((event) => {
+                'worklet';
+                touchDownX.value = event.absoluteX;
+                touchDownY.value = event.absoluteY;
+            })
             .onStart((event) => {
                 'worklet';
                 panStartX.value = imageX.value;
                 panStartY.value = imageY.value;
                 pageDrag.value = 0;
+                // The translation restarts at zero on activation, so the direction is read from the touch itself.
                 panIsPull.value = scale.value <= MIN_IMAGE_SCALE
-                    && Math.abs(event.translationY) > Math.abs(event.translationX);
+                    && Math.abs(event.absoluteY - touchDownY.value) > Math.abs(event.absoluteX - touchDownX.value);
             })
             .onUpdate((event) => {
                 'worklet';
@@ -398,7 +408,7 @@ export const AttachmentImagePreviewModal = React.memo(function AttachmentImagePr
         return Gesture.Simultaneous(pan, pinch, doubleTap);
     }, [
         count, imageX, imageY, index, naturalSize, onClose, pageDrag, panIsPull, panStartX, panStartY,
-        pinchStartScale, pinchStartX, pinchStartY, pullY, rowX, scale, showImage, spring, viewport,
+        pinchStartScale, pinchStartX, pinchStartY, pullY, rowX, scale, showImage, spring, touchDownX, touchDownY, viewport,
     ]);
 
     React.useEffect(() => {
