@@ -1066,6 +1066,33 @@ describe('AgentInput (modelOptionsOverride)', () => {
         expect(onAgentPickerSelect).toHaveBeenCalledWith('agent:codex');
     });
 
+    it.each([
+        { armed: null, offersOtherAgent: false },
+        { armed: 'agent:codex', offersOtherAgent: true },
+    ])('lists other Agents beside the running one only while one is armed ($armed)', async ({ armed, offersOtherAgent }) => {
+        const screen = await renderScreen(React.createElement(AgentInput, {
+            value: '',
+            placeholder: 'placeholder',
+            onChangeText: () => {},
+            onSend: () => {},
+            autocompleteKinds: [],
+            autocompleteSuggestions: async () => [],
+            agentType: 'claude',
+            onModelModeChange: () => {},
+            modelOptionsOverride: [{ value: 'claude-3.7', label: 'Claude 3.7', description: '' }],
+            agentPickerSelectedOptionId: armed,
+            composeAgentPickerOptions: (current: ReadonlyArray<object>) => [
+                ...current,
+                { id: 'agent:codex', label: 'Codex' },
+            ],
+        } as any));
+
+        await screen.pressByTestIdAsync('agent-input-agent-chip');
+
+        expect(screen.findByTestId('agent-input-chip-picker-popover')).toBeTruthy();
+        expect(screen.findByTestId('agent-input-chip-picker.option:agent:codex') !== null).toBe(offersOtherAgent);
+    });
+
     it('renders a single refresh control in the model section that refreshes the engine popover probes', async () => {
         const onRefresh = vi.fn();
 
