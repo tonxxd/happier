@@ -107,6 +107,22 @@ describe('CustomModal', () => {
         expect(scrimmed.findByType('BaseModal' as any).props.showBackdrop).toBe(true);
     });
 
+    it('hands the whole screen to content that asks for it: no card, no scrim', async () => {
+        const screen = await renderCustomModal({
+            type: 'custom',
+            component: RawModal,
+            props: { label: 'gallery' },
+            chrome: { kind: 'fullScreen', title: 'photo.png' },
+        });
+
+        expect(screen.findAllByType(ModalCardFrame as any)).toHaveLength(0);
+        expect(screen.findByType('BaseModal' as any).props).toMatchObject({
+            fullScreen: true,
+            showBackdrop: false,
+            accessibilityLabel: 'photo.png',
+        });
+    });
+
     it('preserves the raw rendering path when no chrome is requested', async () => {
         const screen = await renderCustomModal({
             type: 'custom',

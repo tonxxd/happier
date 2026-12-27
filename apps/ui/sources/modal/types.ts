@@ -84,7 +84,15 @@ export type CustomModalChromeCardConfig = Readonly<{
     dimensions?: ModalCardDimensionOptions;
 }>;
 
-export type CustomModalChromeConfig = CustomModalChromeCardConfig;
+/** The content owns every pixel: no card, no scrim, no safe-area padding. It draws its own close control. */
+export type CustomModalChromeFullScreenConfig = Readonly<{
+    kind: 'fullScreen';
+    /** Names the dialog for assistive tech; nothing is drawn. */
+    title: string;
+    footer?: undefined;
+}>;
+
+export type CustomModalChromeConfig = CustomModalChromeCardConfig | CustomModalChromeFullScreenConfig;
 
 export interface CustomModalConfig<P extends CustomModalInjectedProps = any> extends BaseModalConfig {
     type: 'custom';

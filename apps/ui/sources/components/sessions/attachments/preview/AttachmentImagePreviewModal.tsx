@@ -1,17 +1,36 @@
 import * as React from 'react';
-import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
-import { Image } from 'expo-image';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
+import { Keyboard, Platform, Pressable, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { Image, type ImageLoadEventData } from 'expo-image';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import { StyleSheet } from 'react-native-unistyles';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { useSessionImagePreview } from '@/components/sessions/files/content/imagePreview/useSessionImagePreview';
+import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
+import { Icon } from '@/components/ui/icons/Icon';
+import { useChromeSafeAreaInsets } from '@/components/ui/layout/useChromeSafeAreaInsets';
 import { SafeNativeSvgXml } from '@/components/ui/media/SafeNativeSvgXml';
+import { resolveSlideTransitionSpring } from '@/components/ui/motion/slideTransitionTokens';
 import { Text } from '@/components/ui/text/Text';
 import { Typography } from '@/constants/Typography';
+import { useReducedMotionPreference } from '@/hooks/ui/useReducedMotionPreference';
 import type { CustomModalInjectedProps } from '@/modal';
-import { useModalCardChrome } from '@/modal/components/card/useModalCardChrome';
 import { t } from '@/text';
-import { Icon } from '@/components/ui/icons/Icon';
+
+import { imageGalleryColors } from './imageGalleryColors';
+import {
+    clampImageOffset,
+    clampImageScale,
+    DOUBLE_TAP_IMAGE_SCALE,
+    MIN_IMAGE_SCALE,
+    resolveFittedLength,
+    resolveOffsetAroundFocalPoint,
+    resolvePageDrag,
+    resolveSwipeTargetIndex,
+    shouldDismissFromPull,
+    type GallerySize,
+} from './imageGalleryGeometry';
 
 export type AttachmentImagePreviewModalImage =
     | Readonly<{
@@ -34,18 +53,32 @@ type AttachmentImagePreviewModalProps = CustomModalInjectedProps & Readonly<{
     initialIndex?: number;
 }>;
 
-const stylesheet = StyleSheet.create((theme) => ({
-    body: {
+const UNKNOWN_SIZE: GallerySize = { width: 0, height: 0 };
+const CLOSE_BUTTON_SIZE = Platform.OS === 'android' ? 48 : 44;
+
+const stylesheet = StyleSheet.create(() => ({
+    gallery: {
         flex: 1,
-        backgroundColor: theme.colors.surface.inset,
-    },
-    imageSurface: {
-        flex: 1,
-        position: 'relative',
+        alignSelf: 'stretch',
         overflow: 'hidden',
-        backgroundColor: theme.colors.surface.elevated,
+        // Without this the browser claims the drag as a page scroll or a page zoom.
+        ...Platform.select({ web: { touchAction: 'none', userSelect: 'none', cursor: 'grab' } as object }),
+    },
+    backdrop: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: imageGalleryColors.background,
+    },
+    row: {
+        flex: 1,
+    },
+    page: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
     },
     image: {
+        width: '100%',
+        height: '100%',
     },
     centeredState: {
         flex: 1,
@@ -55,186 +88,385 @@ const stylesheet = StyleSheet.create((theme) => ({
         paddingHorizontal: 24,
     },
     centeredStateText: {
-        color: theme.colors.text.secondary,
+        color: imageGalleryColors.foreground,
         fontSize: 13,
         textAlign: 'center',
         ...Typography.default('regular'),
     },
-    navButton: {
+    closeButton: {
         position: 'absolute',
-        top: '50%',
-        marginTop: -22,
-        width: 44,
-        height: 44,
+        width: CLOSE_BUTTON_SIZE,
+        height: CLOSE_BUTTON_SIZE,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: 999,
-        backgroundColor: theme.colors.overlay.scrim,
-        zIndex: 1,
+        backgroundColor: imageGalleryColors.control,
     },
-    navButtonLeft: {
-        left: 16,
-    },
-    navButtonRight: {
-        right: 16,
-    },
-    navButtonDisabled: {
-        opacity: 0.35,
+    closeButtonPressed: {
+        opacity: 0.7,
     },
 }));
 
-function AttachmentImagePreviewCurrentImage(props: Readonly<{
+function GalleryImage(props: Readonly<{
     image: AttachmentImagePreviewModalImage;
+    onNaturalSize: (size: GallerySize) => void;
 }>) {
-    const { theme } = useUnistyles();
     const styles = stylesheet;
+    const { image, onNaturalSize } = props;
+    const sessionImage = image.kind === 'session-image' ? image : null;
     const preview = useSessionImagePreview({
-        sessionId: props.image.kind === 'session-image' ? props.image.sessionId : '',
-        filePath: props.image.kind === 'session-image' ? props.image.filePath : '',
-        enabled: props.image.kind === 'session-image',
-        cacheKey: props.image.kind === 'session-image' ? props.image.cacheKey ?? null : null,
-        mimeType: props.image.kind === 'session-image' ? props.image.mimeType ?? null : null,
-        sizeBytes: props.image.kind === 'session-image' ? props.image.sizeBytes ?? null : null,
+        sessionId: sessionImage?.sessionId ?? '',
+        filePath: sessionImage?.filePath ?? '',
+        enabled: sessionImage !== null,
+        cacheKey: sessionImage?.cacheKey ?? null,
+        mimeType: sessionImage?.mimeType ?? null,
+        sizeBytes: sessionImage?.sizeBytes ?? null,
     });
-
-    if (props.image.kind === 'direct') {
-        return (
-            <Image
-                accessibilityRole="image"
-                source={{ uri: props.image.uri }}
-                style={[{ width: '100%', height: '100%' }, styles.image]}
-                contentFit="contain"
-            />
-        );
-    }
-
-    if (preview.status === 'loaded') {
-        if (Platform.OS !== 'web' && preview.svgXml) {
-            return <SafeNativeSvgXml xml={preview.svgXml} width="100%" height="100%" />;
+    const handleLoad = React.useCallback((event: ImageLoadEventData) => {
+        const source = event?.source;
+        if (source && source.width > 0 && source.height > 0) {
+            onNaturalSize({ width: source.width, height: source.height });
         }
-        return (
-            <Image
-                accessibilityRole="image"
-                source={{ uri: preview.uri }}
-                style={[{ width: '100%', height: '100%' }, styles.image]}
-                contentFit="contain"
-            />
-        );
-    }
+    }, [onNaturalSize]);
 
-    if (preview.status === 'error') {
+    if (image.kind === 'session-image' && preview.status !== 'loaded') {
         return (
             <View style={styles.centeredState}>
-                <Icon name="warning-circle" size={29} color={theme.colors.text.secondary} />
-                <Text style={styles.centeredStateText}>{t('common.error')}</Text>
+                {preview.status === 'error' ? (
+                    <>
+                        <Icon name="warning-circle" size={29} color={imageGalleryColors.foreground} />
+                        <Text style={styles.centeredStateText}>{t('common.error')}</Text>
+                    </>
+                ) : (
+                    <ActivitySpinner size="small" color={imageGalleryColors.foreground} />
+                )}
             </View>
         );
     }
 
+    if (Platform.OS !== 'web' && preview.status === 'loaded' && preview.svgXml) {
+        return <SafeNativeSvgXml xml={preview.svgXml} width="100%" height="100%" />;
+    }
+
     return (
-        <View style={styles.centeredState}>
-            <ActivitySpinner size="small" color={theme.colors.text.secondary} />
-        </View>
+        <Image
+            accessibilityRole="image"
+            accessibilityLabel={image.title}
+            source={{ uri: image.kind === 'direct' ? image.uri : preview.uri ?? undefined }}
+            style={[{ width: '100%', height: '100%' }, styles.image]}
+            contentFit="contain"
+            onLoad={handleLoad}
+        />
     );
 }
 
-export const AttachmentImagePreviewModal = React.memo(function AttachmentImagePreviewModal(props: AttachmentImagePreviewModalProps) {
-    const { theme } = useUnistyles();
+type GalleryZoom = Readonly<{
+    index: SharedValue<number>;
+    scale: SharedValue<number>;
+    x: SharedValue<number>;
+    y: SharedValue<number>;
+    naturalSize: SharedValue<GallerySize>;
+}>;
+
+const GalleryPage = React.memo(function GalleryPage(props: Readonly<{
+    image: AttachmentImagePreviewModalImage;
+    index: number;
+    active: boolean;
+    width: number;
+    zoom: GalleryZoom;
+}>) {
     const styles = stylesheet;
-    const { width, height } = useWindowDimensions();
-    const clampedInitialIndex = React.useMemo(() => {
-        if (props.images.length === 0) return 0;
-        const raw = typeof props.initialIndex === 'number' ? props.initialIndex : 0;
-        return Math.max(0, Math.min(raw, props.images.length - 1));
-    }, [props.images, props.initialIndex]);
-    const [currentIndex, setCurrentIndex] = React.useState(clampedInitialIndex);
-    const [isHovered, setIsHovered] = React.useState(false);
+    const { active, index, zoom } = props;
+    const [naturalSize, setNaturalSize] = React.useState<GallerySize>(UNKNOWN_SIZE);
 
     React.useEffect(() => {
-        setCurrentIndex(clampedInitialIndex);
-    }, [clampedInitialIndex]);
+        if (active) zoom.naturalSize.value = naturalSize;
+    }, [active, naturalSize, zoom.naturalSize]);
 
-    const containerWidth = Math.max(280, Math.min(width - 24, 960));
-    const containerHeight = Math.max(240, Math.min(height - 24, 840));
-    const currentImage = props.images[currentIndex] ?? props.images[0] ?? null;
-    const hasMultipleImages = props.images.length > 1;
-    const canGoPrevious = currentIndex > 0;
-    const canGoNext = currentIndex < props.images.length - 1;
-    const shouldShowNavigation = hasMultipleImages && (Platform.OS === 'web' ? isHovered : true);
-
-    if (!currentImage) return null;
-
-    const maxHeightRatio = height > 0 ? (containerHeight / height) : 0.92;
-    const chromeDimensions = React.useMemo(() => ({
-        width: containerWidth,
-        maxHeightRatio,
-        size: 'lg' as const,
-    }), [containerWidth, maxHeightRatio]);
-
-    const chrome = React.useMemo(() => ({
-        kind: 'card' as const,
-        title: currentImage.title,
-        testID: 'attachment-image-preview-modal',
-        titleTestID: 'attachment-image-preview-title',
-        dimensions: chromeDimensions,
-        layout: 'fill' as const,
-    }), [chromeDimensions, currentImage.title]);
-
-    useModalCardChrome(props.setChrome, chrome);
+    const zoomStyle = useAnimatedStyle(() => {
+        const zoomed = zoom.index.value === index;
+        return {
+            transform: [
+                { translateX: zoomed ? zoom.x.value : 0 },
+                { translateY: zoomed ? zoom.y.value : 0 },
+                { scale: zoomed ? zoom.scale.value : MIN_IMAGE_SCALE },
+            ],
+        };
+    });
 
     return (
-        <View style={styles.body}>
+        <Animated.View
+            accessibilityElementsHidden={!active}
+            importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+            style={[styles.page, { left: index * props.width, width: props.width }, zoomStyle]}
+        >
+            <GalleryImage image={props.image} onNaturalSize={setNaturalSize} />
+        </Animated.View>
+    );
+});
+
+/** Full-screen gallery: swipe between images, pinch or double-tap to zoom, pull away to close. */
+export const AttachmentImagePreviewModal = React.memo(function AttachmentImagePreviewModal(props: AttachmentImagePreviewModalProps) {
+    const styles = stylesheet;
+    const { images, onClose, setChrome } = props;
+    const insets = useChromeSafeAreaInsets();
+    const reducedMotion = useReducedMotionPreference();
+    const windowSize = useWindowDimensions();
+    const [viewport, setViewport] = React.useState<GallerySize>({ width: windowSize.width, height: windowSize.height });
+    const count = images.length;
+    const [currentIndex, setCurrentIndex] = React.useState(() => (
+        Math.max(0, Math.min(props.initialIndex ?? 0, count - 1))
+    ));
+
+    const index = useSharedValue(currentIndex);
+    const rowX = useSharedValue(-currentIndex * viewport.width);
+    const pullY = useSharedValue(0);
+    const scale = useSharedValue(MIN_IMAGE_SCALE);
+    const imageX = useSharedValue(0);
+    const imageY = useSharedValue(0);
+    const naturalSize = useSharedValue<GallerySize>(UNKNOWN_SIZE);
+    const panStartX = useSharedValue(0);
+    const panStartY = useSharedValue(0);
+    const pageDrag = useSharedValue(0);
+    const panIsPull = useSharedValue(false);
+    const pinchStartScale = useSharedValue(MIN_IMAGE_SCALE);
+    const pinchStartX = useSharedValue(0);
+    const pinchStartY = useSharedValue(0);
+    const zoom = React.useMemo<GalleryZoom>(() => ({
+        index, scale, x: imageX, y: imageY, naturalSize,
+    }), [imageX, imageY, index, naturalSize, scale]);
+
+    const title = images[currentIndex]?.title ?? '';
+    React.useLayoutEffect(() => {
+        setChrome?.({ kind: 'fullScreen', title });
+    }, [setChrome, title]);
+
+    React.useEffect(() => {
+        Keyboard.dismiss();
+    }, []);
+
+    const handleLayout = React.useCallback((event: LayoutChangeEvent) => {
+        const { width, height } = event.nativeEvent.layout;
+        if (width <= 0 || height <= 0) return;
+        setViewport((current) => (current.width === width && current.height === height ? current : { width, height }));
+        // A rotation keeps the image that was on screen on screen.
+        rowX.value = -index.value * width;
+    }, [index, rowX]);
+
+    const spring = resolveSlideTransitionSpring('compact', { reducedMotion });
+    const showImage = React.useCallback((target: number) => {
+        if (target < 0 || target >= count) return;
+        index.value = target;
+        scale.value = MIN_IMAGE_SCALE;
+        imageX.value = 0;
+        imageY.value = 0;
+        rowX.value = withSpring(-target * viewport.width, spring);
+        setCurrentIndex(target);
+    }, [count, imageX, imageY, index, rowX, scale, spring, viewport.width]);
+
+    const gesture = React.useMemo(() => {
+        const settleImage = (toScale: number, x: number, y: number) => {
+            'worklet';
+            const natural = naturalSize.value;
+            scale.value = withSpring(toScale, spring);
+            imageX.value = withSpring(clampImageOffset({
+                offset: x,
+                scale: toScale,
+                fittedLength: resolveFittedLength({ axis: 'width', natural, viewport }),
+                viewportLength: viewport.width,
+            }), spring);
+            imageY.value = withSpring(clampImageOffset({
+                offset: y,
+                scale: toScale,
+                fittedLength: resolveFittedLength({ axis: 'height', natural, viewport }),
+                viewportLength: viewport.height,
+            }), spring);
+        };
+
+        const pan = Gesture.Pan()
+            .maxPointers(1)
+            .minDistance(8)
+            .onStart((event) => {
+                'worklet';
+                panStartX.value = imageX.value;
+                panStartY.value = imageY.value;
+                pageDrag.value = 0;
+                panIsPull.value = scale.value <= MIN_IMAGE_SCALE
+                    && Math.abs(event.translationY) > Math.abs(event.translationX);
+            })
+            .onUpdate((event) => {
+                'worklet';
+                if (panIsPull.value) {
+                    pullY.value = event.translationY;
+                    return;
+                }
+                const natural = naturalSize.value;
+                const wantedX = panStartX.value + event.translationX;
+                // What the image cannot absorb moves the row, so a zoomed photo hands over at its edge.
+                imageX.value = clampImageOffset({
+                    offset: wantedX,
+                    scale: scale.value,
+                    fittedLength: resolveFittedLength({ axis: 'width', natural, viewport }),
+                    viewportLength: viewport.width,
+                });
+                imageY.value = clampImageOffset({
+                    offset: panStartY.value + event.translationY,
+                    scale: scale.value,
+                    fittedLength: resolveFittedLength({ axis: 'height', natural, viewport }),
+                    viewportLength: viewport.height,
+                });
+                pageDrag.value = wantedX - imageX.value;
+                rowX.value = -index.value * viewport.width
+                    + resolvePageDrag({ drag: pageDrag.value, index: index.value, count });
+            })
+            .onEnd((event) => {
+                'worklet';
+                if (panIsPull.value) {
+                    if (shouldDismissFromPull({
+                        distance: pullY.value,
+                        velocity: event.velocityY,
+                        viewportHeight: viewport.height,
+                    })) {
+                        scheduleOnRN(onClose);
+                        return;
+                    }
+                    pullY.value = withSpring(0, spring);
+                    return;
+                }
+                const target = resolveSwipeTargetIndex({
+                    drag: pageDrag.value,
+                    velocity: event.velocityX,
+                    pageWidth: viewport.width,
+                    index: index.value,
+                    count,
+                });
+                if (target === index.value) {
+                    rowX.value = withSpring(-target * viewport.width, spring);
+                    return;
+                }
+                scheduleOnRN(showImage, target);
+            });
+
+        const pinch = Gesture.Pinch()
+            .onStart(() => {
+                'worklet';
+                pinchStartScale.value = scale.value;
+                pinchStartX.value = imageX.value;
+                pinchStartY.value = imageY.value;
+            })
+            .onUpdate((event) => {
+                'worklet';
+                const nextScale = clampImageScale(pinchStartScale.value * event.scale);
+                imageX.value = resolveOffsetAroundFocalPoint({
+                    offset: pinchStartX.value,
+                    focal: event.focalX - viewport.width / 2,
+                    fromScale: pinchStartScale.value,
+                    toScale: nextScale,
+                });
+                imageY.value = resolveOffsetAroundFocalPoint({
+                    offset: pinchStartY.value,
+                    focal: event.focalY - viewport.height / 2,
+                    fromScale: pinchStartScale.value,
+                    toScale: nextScale,
+                });
+                scale.value = nextScale;
+            })
+            .onEnd(() => {
+                'worklet';
+                settleImage(scale.value, imageX.value, imageY.value);
+            });
+
+        const doubleTap = Gesture.Tap()
+            .numberOfTaps(2)
+            .onEnd((event, success) => {
+                'worklet';
+                if (!success) return;
+                if (scale.value > MIN_IMAGE_SCALE) {
+                    settleImage(MIN_IMAGE_SCALE, 0, 0);
+                    return;
+                }
+                const zoomAround = (offset: number, focal: number) => resolveOffsetAroundFocalPoint({
+                    offset, focal, fromScale: MIN_IMAGE_SCALE, toScale: DOUBLE_TAP_IMAGE_SCALE,
+                });
+                settleImage(
+                    DOUBLE_TAP_IMAGE_SCALE,
+                    zoomAround(0, event.x - viewport.width / 2),
+                    zoomAround(0, event.y - viewport.height / 2),
+                );
+            });
+
+        return Gesture.Simultaneous(pan, pinch, doubleTap);
+    }, [
+        count, imageX, imageY, index, naturalSize, onClose, pageDrag, panIsPull, panStartX, panStartY,
+        pinchStartScale, pinchStartX, pinchStartY, pullY, rowX, scale, showImage, spring, viewport,
+    ]);
+
+    React.useEffect(() => {
+        if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.addEventListener) return;
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'ArrowLeft') showImage(index.value - 1);
+            if (event.key === 'ArrowRight') showImage(index.value + 1);
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [index, showImage]);
+
+    const rowStyle = useAnimatedStyle(() => ({
+        transform: [{ translateX: rowX.value }, { translateY: pullY.value }],
+    }));
+    const viewportHeight = viewport.height;
+    const backdropStyle = useAnimatedStyle(() => ({
+        opacity: 1 - Math.min(0.7, Math.abs(pullY.value) / Math.max(1, viewportHeight)),
+    }));
+
+    if (count === 0) return null;
+
+    return (
+        <View
+            testID="attachment-image-preview-modal"
+            style={styles.gallery}
+            onLayout={handleLayout}
+            accessibilityActions={count > 1 ? [
+                { name: 'increment', label: t('common.next') },
+                { name: 'decrement', label: t('common.previous') },
+            ] : undefined}
+            onAccessibilityAction={(event) => {
+                if (event.nativeEvent.actionName === 'increment') showImage(currentIndex + 1);
+                if (event.nativeEvent.actionName === 'decrement') showImage(currentIndex - 1);
+            }}
+        >
+            <Animated.View pointerEvents="none" style={[styles.backdrop, backdropStyle]} />
+            <GestureDetector gesture={gesture}>
+                <Animated.View testID="attachment-image-preview-surface" collapsable={false} style={[styles.gallery]}>
+                    <Animated.View style={[styles.row, rowStyle]}>
+                        {images.map((image, imageIndex) => (
+                            // Only the current image and its neighbours are loaded; a swipe never lands on a blank page.
+                            Math.abs(imageIndex - currentIndex) <= 1 ? (
+                                <GalleryPage
+                                    key={imageIndex}
+                                    image={image}
+                                    index={imageIndex}
+                                    active={imageIndex === currentIndex}
+                                    width={viewport.width}
+                                    zoom={zoom}
+                                />
+                            ) : null
+                        ))}
+                    </Animated.View>
+                </Animated.View>
+            </GestureDetector>
             <Pressable
-                testID="attachment-image-preview-surface"
-                style={styles.imageSurface}
-                onHoverIn={Platform.OS === 'web' ? () => setIsHovered(true) : undefined}
-                onHoverOut={Platform.OS === 'web' ? () => setIsHovered(false) : undefined}
+                testID="attachment-image-preview-close"
+                accessibilityRole="button"
+                accessibilityLabel={t('common.close')}
+                onPress={onClose}
+                style={({ pressed }) => [
+                    styles.closeButton,
+                    { top: insets.top + 8, right: insets.right + 8 },
+                    pressed ? styles.closeButtonPressed : null,
+                ]}
             >
-                <AttachmentImagePreviewCurrentImage image={currentImage} />
-
-                {shouldShowNavigation ? (
-                    <>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('common.previous')}
-                            disabled={!canGoPrevious}
-                            hitSlop={10}
-                            onPress={() => {
-                                if (!canGoPrevious) return;
-                                setCurrentIndex((value) => Math.max(0, value - 1));
-                            }}
-                            style={({ pressed }) => [
-                                styles.navButton,
-                                styles.navButtonLeft,
-                                !canGoPrevious ? styles.navButtonDisabled : null,
-                                pressed && canGoPrevious ? { opacity: 0.85 } : null,
-                            ]}
-                            testID="attachment-image-preview-previous"
-                        >
-                            <Icon name="caret-left" size={24} color={theme.colors.overlay.foreground} />
-                        </Pressable>
-
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('common.next')}
-                            disabled={!canGoNext}
-                            hitSlop={10}
-                            onPress={() => {
-                                if (!canGoNext) return;
-                                setCurrentIndex((value) => Math.min(props.images.length - 1, value + 1));
-                            }}
-                            style={({ pressed }) => [
-                                styles.navButton,
-                                styles.navButtonRight,
-                                !canGoNext ? styles.navButtonDisabled : null,
-                                pressed && canGoNext ? { opacity: 0.85 } : null,
-                            ]}
-                            testID="attachment-image-preview-next"
-                        >
-                            <Icon name="caret-right" size={24} color={theme.colors.overlay.foreground} />
-                        </Pressable>
-                    </>
-                ) : null}
+                <Icon name="x" size={20} color={imageGalleryColors.foreground} />
             </Pressable>
         </View>
     );

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react-test-renderer';
-import { invokeTestInstanceHandler, renderScreen } from '@/dev/testkit';
+import { renderScreen, type TestGestureChain } from '@/dev/testkit';
 import { installReactNativeWebMock } from '@/dev/testkit/mocks/reactNative';
 import { installSessionAttachmentCommonModuleMocks } from '@/components/sessions/attachments/sessionAttachmentTestHelpers';
 
@@ -18,11 +18,16 @@ const previewState = vi.hoisted(() => ({
 installSessionAttachmentCommonModuleMocks({
     reactNative: installReactNativeWebMock({
         useWindowDimensions: () => ({ width: 900, height: 700 }),
+        Keyboard: { dismiss: () => {} },
     }),
 });
 
 vi.mock('expo-image', () => ({
     Image: (props: Record<string, unknown>) => React.createElement('Image', props, null),
+}));
+
+vi.mock('react-native-safe-area-context', () => ({
+    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
 vi.mock('@/components/sessions/files/content/imagePreview/useSessionImagePreview', () => ({
@@ -68,60 +73,75 @@ describe('AttachmentImagePreviewModal', () => {
         expect(image.props.style[0]).toEqual({ width: '100%', height: '100%' });
     });
 
-    it('hides navigation until hover on web and omits the footer index', async () => {
+    function findPan(screen: Awaited<ReturnType<typeof renderScreen>>): TestGestureChain {
+        const queue = [screen.findByType('GestureDetector').props.gesture as TestGestureChain];
+        while (queue.length > 0) {
+            const gesture = queue.shift()!;
+            if (gesture.__kind === 'pan') return gesture;
+            queue.push(...(gesture.__gestures ?? []));
+        }
+        throw new Error('expected a pan gesture');
+    }
+
+    async function drag(screen: Awaited<ReturnType<typeof renderScreen>>, event: Readonly<{ translationX?: number; translationY?: number }>) {
+        const frame = { translationX: 0, translationY: 0, velocityX: 0, velocityY: 0, ...event };
+        await act(async () => {
+            const { onStart, onUpdate, onEnd } = findPan(screen).__handlers;
+            onStart?.(frame);
+            onUpdate?.(frame);
+            onEnd?.(frame, true);
+        });
+    }
+
+    const threeImages = [
+        { kind: 'direct', uri: 'blob:first', title: 'first.png' },
+        { kind: 'direct', uri: 'blob:second', title: 'second.png' },
+        { kind: 'direct', uri: 'blob:third', title: 'third.png' },
+    ] as const;
+
+    it('fills the screen instead of opening in a card, with no arrows to step through images', async () => {
         const { AttachmentImagePreviewModal } = await import('./AttachmentImagePreviewModal');
         const setChrome = vi.fn();
-
         const screen = await renderScreen(<AttachmentImagePreviewModal
             onClose={() => {}}
             setChrome={setChrome}
-            images={[
-                { kind: 'direct', uri: 'blob:first', title: 'first.png' },
-                { kind: 'direct', uri: 'blob:second', title: 'second.png' },
-            ]}
+            images={threeImages}
             initialIndex={0}
         />);
 
+        expect(setChrome).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'fullScreen', title: 'first.png' }));
         expect(screen.findAllByTestId('attachment-image-preview-previous')).toHaveLength(0);
         expect(screen.findAllByTestId('attachment-image-preview-next')).toHaveLength(0);
-        expect(screen.findAllByTestId('attachment-image-preview-index')).toHaveLength(0);
-
-        act(() => {
-            invokeTestInstanceHandler(screen.findByTestId('attachment-image-preview-surface'), 'onHoverIn', undefined, 'attachment-image-preview-surface');
-        });
-
-        expect(screen.findAllByTestId('attachment-image-preview-previous')).toHaveLength(1);
-        expect(screen.findAllByTestId('attachment-image-preview-next')).toHaveLength(1);
     });
 
-    it('navigates between direct images after hover', async () => {
+    it('swipes to the next image and loads only the images beside the current one', async () => {
         const { AttachmentImagePreviewModal } = await import('./AttachmentImagePreviewModal');
         const setChrome = vi.fn();
-
         const screen = await renderScreen(<AttachmentImagePreviewModal
             onClose={() => {}}
             setChrome={setChrome}
-            images={[
-                { kind: 'direct', uri: 'blob:first', title: 'first.png' },
-                { kind: 'direct', uri: 'blob:second', title: 'second.png' },
-            ]}
+            images={threeImages}
             initialIndex={0}
         />);
+        const loadedUris = () => screen.findAllByType('Image').map((image) => image.props.source.uri);
 
-        act(() => {
-            invokeTestInstanceHandler(screen.findByTestId('attachment-image-preview-surface'), 'onHoverIn', undefined, 'attachment-image-preview-surface');
-        });
+        expect(loadedUris()).toEqual(['blob:first', 'blob:second']);
+        await drag(screen, { translationX: -400 });
+        expect(loadedUris()).toEqual(['blob:first', 'blob:second', 'blob:third']);
+        expect(setChrome).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'second.png' }));
+    });
 
-        await screen.pressByTestIdAsync('attachment-image-preview-next');
+    it('closes when the image is pulled down, and from its close button', async () => {
+        const { AttachmentImagePreviewModal } = await import('./AttachmentImagePreviewModal');
+        const onClose = vi.fn();
+        const screen = await renderScreen(<AttachmentImagePreviewModal onClose={onClose} images={threeImages} initialIndex={1} />);
 
-        expect(screen.findByType('Image').props.source).toEqual({ uri: 'blob:second' });
-        expect(setChrome).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                kind: 'card',
-                title: 'second.png',
-                titleTestID: 'attachment-image-preview-title',
-            }),
-        );
+        await drag(screen, { translationY: 40 });
+        expect(onClose).not.toHaveBeenCalled();
+        await drag(screen, { translationY: 260 });
+        expect(onClose).toHaveBeenCalledTimes(1);
+        await screen.pressByTestIdAsync('attachment-image-preview-close');
+        expect(onClose).toHaveBeenCalledTimes(2);
     });
 
     it('renders session-backed images through the shared session preview hook', async () => {

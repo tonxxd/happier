@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type TestGestureKind = 'pan' | 'tap' | 'longPress' | 'simultaneous' | 'exclusive' | 'race';
+export type TestGestureKind = 'pan' | 'pinch' | 'tap' | 'longPress' | 'simultaneous' | 'exclusive' | 'race';
 export type TestGestureCallback = (...args: any[]) => void;
 
 export type TestGestureHitSlop = number | {
@@ -22,6 +22,8 @@ export type TestGestureChain = {
     enabled(value: boolean): TestGestureChain;
     hitSlop(value: TestGestureHitSlop): TestGestureChain;
     minDistance(value: number): TestGestureChain;
+    maxPointers(value: number): TestGestureChain;
+    numberOfTaps(value: number): TestGestureChain;
     activateAfterLongPress(value: number): TestGestureChain;
     minDuration(value: number): TestGestureChain;
     maxDuration(value: number): TestGestureChain;
@@ -48,6 +50,7 @@ export type TestGestureChain = {
 
 export type TestGestureFactories = {
     Pan(): TestGestureChain;
+    Pinch(): TestGestureChain;
     Tap(): TestGestureChain;
     LongPress(): TestGestureChain;
     Simultaneous(...gestures: TestGestureChain[]): TestGestureChain;
@@ -76,6 +79,8 @@ function createGestureChain(kind: TestGestureKind, gestures?: TestGestureChain[]
         enabled: (value: boolean) => configure('enabled', value),
         hitSlop: (value: TestGestureHitSlop) => configure('hitSlop', value),
         minDistance: (value: number) => configure('minDistance', value),
+        maxPointers: (value: number) => configure('maxPointers', value),
+        numberOfTaps: (value: number) => configure('numberOfTaps', value),
         activateAfterLongPress: (value: number) => configure('activateAfterLongPress', value),
         minDuration: (value: number) => configure('minDuration', value),
         maxDuration: (value: number) => configure('maxDuration', value),
@@ -119,6 +124,7 @@ export function createGestureFactories(
 
     return {
         Pan: () => create('pan'),
+        Pinch: () => create('pinch'),
         Tap: () => create('tap'),
         LongPress: () => create('longPress'),
         Simultaneous: (...gestures: TestGestureChain[]) => create('simultaneous', gestures),

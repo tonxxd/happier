@@ -64,7 +64,7 @@ function areChromeConfigsEqual(
             );
     }
 
-    return false;
+    return a.kind === 'fullScreen' && b.kind === 'fullScreen' && a.title === b.title;
 }
 
 function mergeChromeConfig(
@@ -111,6 +111,7 @@ export function CustomModal({ config, onClose, showBackdrop = true, visible, zIn
     const [chromeOverride, setChromeOverride] = React.useState<CustomModalChromeConfig | null | undefined>(undefined);
     const effectiveChrome = chromeOverride === undefined ? config.chrome : chromeOverride;
     const chrome = effectiveChrome?.kind === 'card' ? effectiveChrome : null;
+    const fullScreen = effectiveChrome?.kind === 'fullScreen';
 
     const setChrome = React.useCallback((nextChrome: CustomModalChromeConfig | null) => {
         setChromeOverride((prevOverride) => {
@@ -136,9 +137,10 @@ export function CustomModal({ config, onClose, showBackdrop = true, visible, zIn
         <BaseModal
             visible={visible}
             onClose={onClose}
-            accessibilityLabel={typeof chrome?.title === 'string' ? chrome.title : undefined}
+            accessibilityLabel={typeof effectiveChrome?.title === 'string' ? effectiveChrome.title : undefined}
+            fullScreen={fullScreen}
             closeOnBackdrop={config.closeOnBackdrop ?? true}
-            showBackdrop={showBackdrop && config.backdrop !== 'none'}
+            showBackdrop={showBackdrop && !fullScreen && config.backdrop !== 'none'}
             zIndexBase={zIndexBase}
             webPortalTarget={config.webPortalTarget ?? null}
         >

@@ -137,6 +137,8 @@ interface BaseModalProps {
     children: React.ReactNode;
     closeOnBackdrop?: boolean;
     showBackdrop?: boolean;
+    /** Edge-to-edge content: it fills the screen and handles safe areas itself. */
+    fullScreen?: boolean;
     zIndexBase?: number;
     webPortalTarget?: ModalPortalTarget;
 }
@@ -166,6 +168,7 @@ export function BaseModal({
     children,
     closeOnBackdrop = true,
     showBackdrop = true,
+    fullScreen = false,
     zIndexBase,
     webPortalTarget = null,
 }: BaseModalProps) {
@@ -351,12 +354,13 @@ export function BaseModal({
                                 <ModalBoundaryProvider>
                                     <KeyboardAwareModalFrame
                                         pointerEvents="auto"
-                                        style={[styles.container, modalSafeAreaPaddingStyle]}
+                                        style={[styles.container, fullScreen ? styles.fullScreenContainer : modalSafeAreaPaddingStyle]}
                                     >
                                         <Animated.View
                                             pointerEvents="auto"
                                             style={[
                                                 styles.content,
+                                                fullScreen ? styles.fullScreenContent : null,
                                                 modalMotion.style,
                                             ]}
                                         >
@@ -387,7 +391,7 @@ export function BaseModal({
           <View style={[styles.portalRoot, { zIndex: baseZ, elevation: baseZ }]} pointerEvents={visible ? 'auto' : 'none'}>
               <OverlayPortalProvider>
                   <KeyboardAwareModalFrame
-                      style={[styles.container, modalSafeAreaPaddingStyle]}
+                      style={[styles.container, fullScreen ? styles.fullScreenContainer : modalSafeAreaPaddingStyle]}
                       {...webEventHandlers}
                   >
                       {showBackdrop ? (
@@ -412,10 +416,14 @@ export function BaseModal({
                           pointerEvents="box-none"
                           style={[
                               styles.content,
+                              fullScreen ? styles.fullScreenContent : null,
                           ]}
                       >
                           <ModalBoundaryProvider>
-                              <View pointerEvents="auto" style={{ width: '100%', alignItems: 'center' }}>
+                              <View
+                                  pointerEvents="auto"
+                                  style={[{ width: '100%', alignItems: 'center' }, fullScreen ? styles.fullScreenContent : null]}
+                              >
                                   {children}
                               </View>
                           </ModalBoundaryProvider>
@@ -449,5 +457,11 @@ const styles = StyleSheet.create(() => ({
         // On web, some modal children use percentage widths; ensure they center reliably.
         width: '100%',
         alignItems: 'center',
-    }
+    },
+    fullScreenContainer: {
+        alignSelf: 'stretch',
+    },
+    fullScreenContent: {
+        flex: 1,
+    },
 }));
