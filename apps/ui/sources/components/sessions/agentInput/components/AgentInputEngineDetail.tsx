@@ -1,5 +1,5 @@
 import * as React from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 
 import {
@@ -53,26 +53,7 @@ type AgentInputEngineDetailProps = Readonly<{
     configId: string,
     valueId: SessionConfigOptionValueId,
   ) => void;
-
-  sectionOrder?: ReadonlyArray<"model" | "config">;
-  surfaceVariant?: "carded" | "plain";
 }>;
-
-function wrapSection(
-  variant: AgentInputEngineDetailProps["surfaceVariant"],
-  key: string,
-  content: React.ReactNode,
-) {
-  if (!content) return null;
-  if (variant === "plain") {
-    return <React.Fragment key={key}>{content}</React.Fragment>;
-  }
-  return (
-    <View key={key} style={styles.sectionCard}>
-      {content}
-    </View>
-  );
-}
 
 function orderFavoriteModelOptionsFirst(
   options: ReadonlyArray<AgentInputEngineModelOption>,
@@ -95,8 +76,6 @@ function orderFavoriteModelOptionsFirst(
 }
 
 export function AgentInputEngineDetail(props: AgentInputEngineDetailProps) {
-  const sectionOrder = props.sectionOrder ?? ["model", "config"];
-  const surfaceVariant = props.surfaceVariant ?? "carded";
   const hasModelSection =
     (props.modelOptions?.length ?? 0) > 0 || props.canEnterCustomModel === true;
   const hasConfigSection = (props.configControls?.length ?? 0) > 0;
@@ -145,63 +124,48 @@ export function AgentInputEngineDetail(props: AgentInputEngineDetailProps) {
     props.onToggleFavoriteModel,
   ]);
 
-  const sections: Record<"model" | "config", React.ReactNode | null> =
-    {
-      model: hasModelSection
-        ? wrapSection(
-            surfaceVariant,
-            "model",
-            <OptionPickerOverlay
-              title={t("agentInput.model.title")}
-              summary={props.modelSummary}
-              notes={props.modelProbe?.error ? [...(props.modelNotes ?? []), t("errors.unknownError")] : props.modelNotes ?? []}
-              options={resolvedModelOptions}
-              selectedValue={props.selectedModelId ?? "default"}
-              emptyText={
-                props.modelEmptyText ?? t("agentInput.model.configureInCli")
-              }
-              canEnterCustomValue={props.canEnterCustomModel === true}
-              customLabel={`${t("profiles.custom")}...`}
-              customDescription={t("agentInput.model.customDescription")}
-              favoriteOptions={favoriteOptions}
-              headerAccessory={props.modelHeaderAccessory}
-              probe={props.modelProbe}
-              selectedOptionControls={props.selectedModelOptionControls ?? undefined}
-              onSelectOptionControlValue={props.onSelectModelOptionValue}
-              onSelect={props.onSelectModel ?? (() => {})}
-              onSubmitCustomValue={props.onSubmitCustomValue}
-            />,
-          )
-        : null,
-      config: hasConfigSection
-        ? wrapSection(
-            surfaceVariant,
-            "config",
-            <View style={styles.configSection}>
-              <AgentInputSessionConfigOptionsSection
-                controls={props.configControls ?? []}
-                onSelectValue={props.onSelectConfigValue}
-              />
-            </View>,
-          )
-        : null,
-    };
+  const configSection = hasConfigSection ? (
+    <View style={styles.configSection}>
+      <AgentInputSessionConfigOptionsSection
+        controls={props.configControls ?? []}
+        onSelectValue={props.onSelectConfigValue}
+      />
+    </View>
+  ) : null;
+
+  // Below the models these settings scroll with the list; on their own they need a scroller.
+  if (!hasModelSection) {
+    return <ScrollView keyboardShouldPersistTaps="handled">{configSection}</ScrollView>;
+  }
 
   return (
-    <View style={styles.container}>
-      {sectionOrder.map((sectionId) => sections[sectionId])}
-    </View>
+    <OptionPickerOverlay
+      title={t("agentInput.model.title")}
+      summary={props.modelSummary}
+      notes={props.modelProbe?.error ? [...(props.modelNotes ?? []), t("errors.unknownError")] : props.modelNotes ?? []}
+      options={resolvedModelOptions}
+      selectedValue={props.selectedModelId ?? "default"}
+      emptyText={
+        props.modelEmptyText ?? t("agentInput.model.configureInCli")
+      }
+      canEnterCustomValue={props.canEnterCustomModel === true}
+      customLabel={`${t("profiles.custom")}...`}
+      customDescription={t("agentInput.model.customDescription")}
+      favoriteOptions={favoriteOptions}
+      headerAccessory={props.modelHeaderAccessory}
+      listFooter={configSection}
+      probe={props.modelProbe}
+      selectedOptionControls={props.selectedModelOptionControls ?? undefined}
+      onSelectOptionControlValue={props.onSelectModelOptionValue}
+      onSelect={props.onSelectModel ?? (() => {})}
+      onSubmitCustomValue={props.onSubmitCustomValue}
+    />
   );
 }
 
-const styles = StyleSheet.create((theme) => ({
-  container: {
-    gap: 10,
-  },
-  sectionCard: {
-    overflow: "hidden",
-  },
+const styles = StyleSheet.create(() => ({
   configSection: {
     gap: 8,
+    paddingTop: 8,
   },
 }));

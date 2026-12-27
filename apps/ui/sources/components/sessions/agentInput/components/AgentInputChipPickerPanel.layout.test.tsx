@@ -47,4 +47,47 @@ describe('AgentInputChipPickerPanel layout', () => {
             layout.free();
         }
     });
+
+    it.each([['alone', 1], ['beside other choices', 2]])(
+        'keeps what a self-scrolling detail pins in view when shown %s',
+        async (_name, optionCount) => {
+            const { AgentInputChipPickerPanel } = await import('./AgentInputChipPickerPanel');
+            const detail = (
+                <View style={{ flexShrink: 1, minHeight: 0 }}>
+                    <View testID="detail-list" style={{ flexShrink: 1, minHeight: 0 }}>
+                        <View style={{ height: 1200, flexShrink: 0 }} />
+                    </View>
+                    <View testID="detail-footer" style={{ height: 100, flexShrink: 0 }} />
+                </View>
+            );
+            const screen = await renderScreen(
+                <View testID="bounded-popover" style={{ maxHeight: 400 }}>
+                    <AgentInputChipPickerPanel
+                        title=""
+                        showCloseButton={false}
+                        maxHeight={400}
+                        options={['one', 'two'].slice(0, optionCount).map((id) => ({
+                            id,
+                            label: id,
+                            detailOwnsScroll: true,
+                            renderDetailContent: () => detail,
+                        }))}
+                        selectedOptionId="one"
+                        onSelect={() => {}}
+                        onRequestClose={() => {}}
+                    />
+                </View>,
+            );
+
+            const layout = measureNativeLayout(screen.findByTestId('bounded-popover')!, 700, 1);
+            try {
+                const footer = layout.rect(screen.findByTestId('detail-footer')!);
+                expect(footer.height).toBe(100);
+                expect(footer.top + footer.height).toBeLessThanOrEqual(400);
+                expect(layout.rect(screen.findByTestId('detail-list')!).height).toBeGreaterThan(150);
+            } finally {
+                layout.free();
+            }
+        },
+    );
 });

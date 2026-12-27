@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { View } from 'react-native';
+import { StyleSheet } from 'react-native-unistyles';
 
 import type { ConnectedServiceBindingsV1 } from '@happier-dev/protocol';
 import { getAgentCore } from '@/agents/catalog/catalog';
@@ -155,7 +156,7 @@ export function NewSessionAllModelsDetail(props: NewSessionAllModelsDetailProps)
     }, [props.selectedConfigOverrides, selectedChoice]);
 
     return (
-        <View>
+        <View style={styles.container}>
             {props.routes.map((route) => (
                 <RouteModelsCollector
                     key={route.key}
@@ -170,7 +171,6 @@ export function NewSessionAllModelsDetail(props: NewSessionAllModelsDetailProps)
             ))}
             <OptionPickerOverlay
                 title={t('agentInput.model.title')}
-                effectiveLabel={selectedChoice?.model.label}
                 options={options}
                 selectedValue={selectedValue}
                 emptyText={t('agentInput.model.configureInCli')}
@@ -201,3 +201,10 @@ export function NewSessionAllModelsDetail(props: NewSessionAllModelsDetailProps)
         </View>
     );
 }
+
+const styles = StyleSheet.create(() => ({
+    container: {
+        flexShrink: 1,
+        minHeight: 0,
+    },
+}));

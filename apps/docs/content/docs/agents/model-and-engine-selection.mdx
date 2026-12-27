@@ -49,6 +49,12 @@ Use this when you want Happier to avoid setting a model override and let the pro
 
 In the current development version, the composer chip shows the model reported by the running session while **Use CLI settings** is selected. If you choose a specific model, the chip shows your choice and the picker still shows the running model when the runtime reports it.
 
+The models are one list with a search field on top. Below the list, the chosen model's settings stay
+in view: reasoning effort on a slider, and a lightning bolt that turns **Fast** on for models that
+offer it. Fast answers sooner and uses more of your quota. For Codex, the bolt appears on GPT-5.6 and
+GPT-6 models even when the machine does not report a speed choice, for example behind an API key or a
+proxy.
+
 When you choose a specific model, Happier stores that selection for the session launch. The exact apply behavior depends on the provider and runtime. Some providers can change models on the next prompt or live through ACP; others only apply the model when a new provider process starts.
 
 For running-session apply timing, see [Permissions](/sessions/permissions).

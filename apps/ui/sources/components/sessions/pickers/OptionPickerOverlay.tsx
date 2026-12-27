@@ -1,25 +1,19 @@
 import React from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { Text, TextInput } from '@/components/ui/text/Text';
-import { Switch } from '@/components/ui/forms/Switch';
-import { SegmentedTabBar } from '@/components/ui/navigation/SegmentedTabBar';
 import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
 import { normalizeNodeForView } from '@/components/ui/rendering/normalizeNodeForView';
 import type {
     SessionConfigOptionControl,
     SessionConfigOptionValueId,
 } from '@/sync/domains/sessionControl/configOptionsControl';
-import {
-    resolveBooleanConfigOptionNextValue,
-    resolveBooleanConfigOptionValue,
-    shouldRenderConfigOptionAsBooleanSwitch,
-} from '@/sync/domains/sessionControl/configOptionsControl';
-import { shadowLevelStyle } from '@/shadowElevation';
 import { t } from '@/text';
 import { readNonBlankSessionControlIdentifier } from '@/sync/domains/sessionControl/opaqueIdentifiers';
 import { Typography } from '@/constants/Typography';
 import { Icon } from '@/components/ui/icons/Icon';
+
+import { SelectedOptionPanel } from './SelectedOptionPanel';
 
 type WebHoverablePressableState = Readonly<{
     pressed: boolean;
@@ -32,6 +26,7 @@ export type OptionPickerOption = Readonly<{
     icon?: React.ReactNode;
     trailingStatusIcon?: React.ReactNode;
     accessibilityLabel?: string;
+    /** Always searchable; shown only to tell apart options that share a label. */
     description?: string;
 }>;
 
@@ -53,11 +48,12 @@ export type OptionPickerFavoriteOptions = Readonly<{
 
 export type OptionPickerOverlayProps = Readonly<{
     title: string;
-    effectiveLabel?: string;
     notes?: ReadonlyArray<string>;
     summary?: React.ReactNode;
     summaryTestID?: string;
     headerAccessory?: React.ReactNode;
+    /** Settings that belong below the options and scroll with them. */
+    listFooter?: React.ReactNode;
     options: ReadonlyArray<OptionPickerOption>;
     selectedValue: string;
     emptyText: string;
@@ -75,16 +71,30 @@ export type OptionPickerOverlayProps = Readonly<{
     probe?: OptionPickerProbeState;
 }>;
 
-const MOBILE_SINGLE_COLUMN_WIDTH = 560;
+/** Below this many options the whole list is readable at a glance. */
+const SEARCH_MIN_OPTIONS = 5;
+const ROW_MIN_HEIGHT = Platform.OS === 'android' ? 48 : 44;
+
+function findRepeatedLabels(options: ReadonlyArray<OptionPickerOption>): ReadonlySet<string> {
+    const seen = new Set<string>();
+    const repeated = new Set<string>();
+    for (const { label } of options) (seen.has(label) ? repeated : seen).add(label);
+    return repeated;
+}
+
+/**
+ * One plain list of names with search on top and the chosen option's settings below it.
+ *
+ * Only the names scroll: inside a height-bounded parent the search field and the settings stay put.
+ */
 
 export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
     const styles = stylesheet;
     const { theme } = useUnistyles();
-    const { width: windowWidth } = useWindowDimensions();
     const transientStyles = React.useMemo(() => ({
-        optionCardSelected: { backgroundColor: theme.colors.surface.selected },
-        optionCardHovered: { backgroundColor: theme.colors.surface.pressed },
-        optionCardPressed: { opacity: 0.86 },
+        rowSelected: { backgroundColor: theme.colors.surface.selected },
+        rowHovered: { backgroundColor: theme.colors.surface.pressed },
+        rowPressed: { opacity: 0.86 },
         refreshIconButtonPressed: { backgroundColor: theme.colors.surface.pressed },
         refreshIconButtonDisabled: { opacity: 0.6 },
     }), [
@@ -98,7 +108,7 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
 
     const probe = props.probe;
     const shouldRenderProbeControl = probe ? typeof probe.onRefresh === 'function' || probe.phase !== 'idle' : false;
-    const showSearch = props.options.length >= 10;
+    const showSearch = props.options.length >= SEARCH_MIN_OPTIONS;
     const normalizedQuery = query.trim().toLowerCase();
     const queryTerms = React.useMemo(() => normalizedQuery.split(/\s+/).filter(Boolean), [normalizedQuery]);
     const notes = props.notes ?? [];
@@ -191,100 +201,12 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
             return queryTerms.every((term) => haystack.includes(term));
         });
     }, [props.options, queryTerms, showSearch]);
-    const optionColumnCount = filteredOptions.length <= 1 || windowWidth < MOBILE_SINGLE_COLUMN_WIDTH ? 1 : 2;
+    const repeatedLabels = React.useMemo(() => findRepeatedLabels(props.options), [props.options]);
 
-    const renderSelectedOptionControls = React.useCallback(() => {
-        if ((props.selectedOptionControls?.length ?? 0) === 0) {
-            return null;
-        }
-
-        return (
-            <View style={styles.inlineSelectedControls}>
-                {props.selectedOptionControls?.map((control) => {
-                const option = control.option;
-                const effectiveValue = control.effectiveValue;
-
-                if (shouldRenderConfigOptionAsBooleanSwitch(option)) {
-                    const boolValue = resolveBooleanConfigOptionValue(option, String(effectiveValue) as SessionConfigOptionValueId);
-                    return (
-                        <View
-                            key={option.id}
-                            testID={`model-picker-overlay-selected-option-control:${option.id}`}
-                            style={styles.selectedControlRow}
-                        >
-                            <View style={styles.selectedControlTextBlock}>
-                                <Text style={styles.selectedControlTitle}>{option.name}</Text>
-                                {option.description ? (
-                                    <Text style={styles.selectedControlDescription}>{option.description}</Text>
-                                ) : null}
-                            </View>
-                            <Switch
-                                testID={`model-picker-overlay-selected-option-control-switch:${option.id}`}
-                                value={boolValue}
-                                onValueChange={(next) => props.onSelectOptionControlValue?.(
-                                    option.id,
-                                    resolveBooleanConfigOptionNextValue(option, next),
-                                )}
-                                compact
-                            />
-                        </View>
-                    );
-                }
-
-                const tabs = option.options?.map((choice) => ({
-                    id: choice.value,
-                    label: choice.name,
-                })) ?? [];
-                const isDisabled = control.disabled === true;
-
-                return (
-                    <View
-                        key={option.id}
-                        testID={`model-picker-overlay-selected-option-control:${option.id}`}
-                        style={styles.selectedControlGroup}
-                    >
-                        <Text style={styles.selectedControlTitle}>{option.name}</Text>
-                        {isDisabled ? (
-                            <Text
-                                testID={`model-picker-overlay-selected-option-control-overridden:${option.id}`}
-                                style={styles.selectedControlDescription}
-                            >
-                                {t('agentInput.acp.optionOverriddenBy', { name: control.disabledByOptionName ?? '' })}
-                            </Text>
-                        ) : option.description ? (
-                            <Text style={styles.selectedControlDescription}>{option.description}</Text>
-                        ) : null}
-                        <View
-                            style={isDisabled ? styles.selectedControlDimmed : null}
-                            pointerEvents={isDisabled ? 'none' : 'auto'}
-                        >
-                            <SegmentedTabBar
-                                tabs={tabs}
-                                activeTabId={effectiveValue}
-                                onSelectTab={(tabId) => {
-                                    if (isDisabled) return;
-                                    props.onSelectOptionControlValue?.(option.id, tabId as SessionConfigOptionValueId);
-                                }}
-                                testIDPrefix={`model-picker-overlay-selected-option-control-option:${option.id}`}
-                                compact
-                            />
-                        </View>
-                    </View>
-                );
-                })}
-            </View>
-        );
-    }, [
-        props.onSelectOptionControlValue,
-        props.selectedOptionControls,
-        styles.inlineSelectedControls,
-        styles.selectedControlDescription,
-        styles.selectedControlDimmed,
-        styles.selectedControlGroup,
-        styles.selectedControlRow,
-        styles.selectedControlTextBlock,
-        styles.selectedControlTitle,
-    ]);
+    // The picker hangs above the composer, so a list that shrinks with its matches would slide the
+    // search field away from the finger. While searching it keeps the height it had before.
+    const restingListHeightRef = React.useRef<number | null>(null);
+    const searching = showSearch && queryTerms.length > 0;
 
     const handleSelectOption = React.useCallback((nextValue: string) => {
         customEditorOpenReasonRef.current = null;
@@ -328,52 +250,135 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
         setCustomValue(next);
     }, []);
 
-    const selectedTileValue = customEditorVisible ? null : props.selectedValue;
-    return (
-        <View testID="model-picker-overlay" style={styles.section}>
-            <View style={[styles.row, styles.titleRowContainer]}>
-                <View style={styles.titleRow}>
-                    <Text style={styles.title}>{props.title}</Text>
-                    {props.summary ? (
+    const listedSelection = customEditorVisible
+        ? null
+        : props.options.find((option) => option.value === props.selectedValue) ?? null;
+    const hasHeaderActions = Boolean(props.headerAccessory) || shouldRenderProbeControl;
+    const probeActivityLabel = probe?.phase === 'loading'
+        ? (probe.loadingAccessibilityLabel ?? t('modelPickerOverlay.loadingModelsA11y'))
+        : (probe?.refreshingAccessibilityLabel ?? t('modelPickerOverlay.refreshingModelsA11y'));
+    const probeSpinner = (
+        <ActivitySpinner size="small" color={theme.colors.text.secondary} accessibilityLabel={probeActivityLabel} />
+    );
+
+    const renderRow = (option: OptionPickerOption) => {
+        const isSelected = listedSelection?.value === option.value;
+        const isFavorite = props.favoriteOptions?.values.has(option.value) === true;
+        const canToggleFavorite = (isSelected || isFavorite)
+            && Boolean(props.favoriteOptions)
+            && (props.favoriteOptions?.isFavoritable?.(option) ?? true);
+        return (
+            <Pressable
+                key={option.value}
+                testID={`${optionTestIDPrefix}:${option.value}`}
+                onPressIn={() => { selectionPressPendingRef.current = true; }}
+                onPress={() => handleSelectOption(option.value)}
+                accessibilityRole="button"
+                accessibilityLabel={option.accessibilityLabel}
+                accessibilityState={{ selected: isSelected }}
+                style={(state) => {
+                    // RN Web exposes `hovered` in the Pressable state callback, but `react-native` types do not model it.
+                    const hovered = (state as WebHoverablePressableState).hovered === true;
+                    return [
+                        styles.optionRow,
+                        isSelected ? transientStyles.rowSelected : null,
+                        !isSelected && hovered ? transientStyles.rowHovered : null,
+                        state.pressed ? transientStyles.rowPressed : null,
+                    ];
+                }}
+            >
+                {option.icon ? (
+                    <View testID={`${optionTestIDPrefix}-icon:${option.value}`} style={styles.rowIcon}>
+                        {normalizeNodeForView(option.icon)}
+                    </View>
+                ) : null}
+                <View style={styles.rowText}>
+                    <Text numberOfLines={1} style={[styles.rowTitle, isSelected ? styles.rowTitleSelected : null]}>
+                        {option.label}
+                    </Text>
+                    {option.description && repeatedLabels.has(option.label) ? (
+                        <Text numberOfLines={1} style={styles.rowDescription}>{option.description}</Text>
+                    ) : null}
+                </View>
+                <View
+                    testID={isSelected ? `model-picker-overlay-option-selected-indicator:${option.value}` : undefined}
+                    pointerEvents="box-none"
+                    style={styles.rowTrailing}
+                >
+                    {option.trailingStatusIcon ? (
                         <View
-                            testID={props.summaryTestID ?? 'model-picker-overlay-summary'}
-                            style={styles.effectiveBlock}
+                            testID={`${optionTestIDPrefix}-status-icon:${option.value}`}
+                            pointerEvents="none"
+                            style={styles.rowMark}
                         >
-                            {typeof props.summary === 'string'
-                                ? <Text style={styles.noteText}>{props.summary}</Text>
-                                : props.summary}
-                            {notes.map((note, idx) => (
-                                <Text key={idx} style={styles.noteText}>{note}</Text>
-                            ))}
+                            {normalizeNodeForView(option.trailingStatusIcon)}
                         </View>
-                    ) : (props.effectiveLabel || notes.length > 0) ? (
-                        <View testID="model-picker-overlay-summary" style={styles.effectiveBlock}>
-                            {props.effectiveLabel ? (
-                                <Text style={styles.noteText}>{t('modelPickerOverlay.effectiveLabel', { label: props.effectiveLabel })}</Text>
-                            ) : null}
-                            {notes.map((note, idx) => (
-                                <Text key={idx} style={styles.noteText}>{note}</Text>
-                            ))}
-                            {probeHintText ? (
-                                <Text style={styles.noteText}>{probeHintText}</Text>
-                            ) : null}
+                    ) : null}
+                    {canToggleFavorite ? (
+                        <Pressable
+                            testID={`${optionTestIDPrefix}-favorite:${option.value}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                                props.favoriteOptions?.getAccessibilityLabel?.(option, isFavorite)
+                                ?? (isFavorite
+                                    ? t('profiles.actions.removeFromFavorites')
+                                    : t('profiles.actions.addToFavorites'))
+                            }
+                            hitSlop={8}
+                            onPress={(event) => {
+                                event?.stopPropagation?.();
+                                props.favoriteOptions?.onToggle(option);
+                            }}
+                            style={styles.favoriteButton}
+                        >
+                            <Icon
+                                name="star"
+                                size={16}
+                                color={isFavorite ? selectedIndicatorColor : theme.colors.text.secondary}
+                                weight={isFavorite ? 'fill' : 'regular'}
+                            />
+                        </Pressable>
+                    ) : null}
+                    {isSelected ? (
+                        <View style={styles.rowMark}>
+                            <Icon name="check" size={16} color={theme.colors.text.primary} />
                         </View>
                     ) : null}
                 </View>
-                {props.headerAccessory || shouldRenderProbeControl ? (
-                    <View style={styles.titleRowActions}>
-                        {props.headerAccessory ? (
-                            <View style={styles.headerAccessory}>
-                                {props.headerAccessory}
-                            </View>
-                        ) : null}
-                        {shouldRenderProbeControl && probe ? (
-                            typeof probe.onRefresh === 'function' ? (
+            </Pressable>
+        );
+    };
+
+    return (
+        <View testID="model-picker-overlay" style={styles.section}>
+            {showSearch || hasHeaderActions ? (
+                <View style={styles.headerRow}>
+                    {showSearch ? (
+                        <View style={styles.searchField}>
+                            <Icon name="magnifying-glass" size={16} color={theme.colors.text.secondary} />
+                            <TextInput
+                                testID="model-picker-overlay-search"
+                                value={query}
+                                onChangeText={setQuery}
+                                placeholder={props.searchPlaceholder ?? t('modelPickerOverlay.searchPlaceholder')}
+                                placeholderTextColor={theme.colors.input.placeholder}
+                                autoCorrect={false}
+                                autoCapitalize="none"
+                                style={styles.searchInput}
+                            />
+                        </View>
+                    ) : (
+                        <Text style={styles.title}>{props.title}</Text>
+                    )}
+                    {hasHeaderActions ? (
+                        <View style={styles.headerActions}>
+                            {props.headerAccessory ? <View>{props.headerAccessory}</View> : null}
+                            {probe && typeof probe.onRefresh === 'function' ? (
                                 <Pressable
                                     testID={refreshTestID}
                                     onPress={probe.phase === 'idle' ? probe.onRefresh : undefined}
                                     style={({ pressed }) => [
-                                        styles.refreshIconButton,
+                                        styles.refreshButton,
                                         pressed && probe.phase === 'idle' ? transientStyles.refreshIconButtonPressed : null,
                                         probe.phase !== 'idle' ? transientStyles.refreshIconButtonDisabled : null,
                                     ]}
@@ -381,511 +386,267 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
                                     accessibilityLabel={probe.refreshAccessibilityLabel ?? t('modelPickerOverlay.refreshModelsA11y')}
                                     hitSlop={6}
                                 >
-                                    {probe.phase === 'idle' ? (
-                                        <Icon name="arrow-clockwise" size={16} color={theme.colors.text.secondary} />
-                                    ) : (
-                                        <ActivitySpinner
-                                            size="small"
-                                            color={theme.colors.text.secondary}
-                                            accessibilityLabel={probe.phase === 'loading'
-                                                ? (probe.loadingAccessibilityLabel ?? t('modelPickerOverlay.loadingModelsA11y'))
-                                                : (probe.refreshingAccessibilityLabel ?? t('modelPickerOverlay.refreshingModelsA11y'))}
-                                            />
-                                    )}
+                                    {probe.phase === 'idle'
+                                        ? <Icon name="arrow-clockwise" size={18} color={theme.colors.text.secondary} />
+                                        : probeSpinner}
                                 </Pressable>
-                            ) : probe.phase !== 'idle' ? (
-                                <View style={styles.refreshIconButton}>
-                                    <ActivitySpinner
-                                        size="small"
-                                        color={theme.colors.text.secondary}
-                                        accessibilityLabel={probe.phase === 'loading'
-                                            ? (probe.loadingAccessibilityLabel ?? t('modelPickerOverlay.loadingModelsA11y'))
-                                            : (probe.refreshingAccessibilityLabel ?? t('modelPickerOverlay.refreshingModelsA11y'))}
-                                        />
-                                </View>
-                            ) : null
-                        ) : null}
-                    </View>
-                ) : null}
-            </View>
-            {(props.options.length > 0 || props.canEnterCustomValue) ? (
-                <>
-                        {showSearch ? (
-                            <View style={[styles.searchContainer, styles.row]}>
-                                <TextInput
-                                    testID="model-picker-overlay-search"
-                                    value={query}
-                                    onChangeText={setQuery}
-                                    placeholder={props.searchPlaceholder ?? t('modelPickerOverlay.searchPlaceholder')}
-                                    placeholderTextColor={theme.colors.input.placeholder}
-                                    autoCorrect={false}
-                                    autoCapitalize="none"
-                                    style={styles.searchInput as any}
-                                />
+                            ) : shouldRenderProbeControl ? (
+                                <View style={styles.refreshButton}>{probeSpinner}</View>
+                            ) : null}
                         </View>
                     ) : null}
-
-                    {filteredOptions.length > 0 ? (
-                        <View testID="model-picker-overlay-grid" style={styles.cardsGrid}>
-                            {Array.from({ length: optionColumnCount }, (_, colIdx) => (
-                                <View
-                                    key={colIdx}
-                                    testID={`model-picker-overlay-column:${colIdx}`}
-                                    style={styles.cardsColumn}
-                                >
-                                    {filteredOptions
-                                        .filter((_, i) => i % optionColumnCount === colIdx)
-                                        .map((option) => {
-                                            const isSelected = selectedTileValue === option.value;
-                                            const isFavorite = props.favoriteOptions?.values.has(option.value) === true;
-                                            const canToggleFavorite = (isSelected || isFavorite)
-                                                && Boolean(props.favoriteOptions)
-                                                && (props.favoriteOptions?.isFavoritable?.(option) ?? true);
-                                            return (
-                                                <View
-                                                    key={option.value}
-                                                    testID={`${optionTestIDPrefix}-container:${option.value}`}
-                                                    style={[
-                                                        styles.optionCardContainer,
-                                                        isSelected ? transientStyles.optionCardSelected : null,
-                                                    ]}
-                                                >
-                                                    <Pressable
-                                                        testID={`${optionTestIDPrefix}:${option.value}`}
-                                                        onPressIn={() => { selectionPressPendingRef.current = true; }}
-                                                        onPress={() => handleSelectOption(option.value)}
-                                                        accessibilityRole="button"
-                                                        accessibilityLabel={option.accessibilityLabel}
-                                                        accessibilityState={{ selected: isSelected }}
-                                                        style={(state) => {
-                                                            const { pressed } = state;
-                                                            // RN Web exposes `hovered` in the Pressable state callback, but `react-native` types do not model it.
-                                                            const hovered = (state as WebHoverablePressableState).hovered === true;
-                                                            return [
-                                                                styles.optionCard,
-                                                                isSelected ? transientStyles.optionCardSelected : null,
-                                                                !isSelected && hovered ? transientStyles.optionCardHovered : null,
-                                                                pressed ? transientStyles.optionCardPressed : null,
-                                                            ];
-                                                        }}
-                                                    >
-                                                        <View
-                                                            testID={isSelected ? `model-picker-overlay-option-selected-indicator:${option.value}` : undefined}
-                                                            pointerEvents="box-none"
-                                                            style={styles.optionCardIndicator}
-                                                        >
-                                                            {isSelected ? (
-                                                                <View style={styles.optionCardSelectionMark}>
-                                                                    <Icon
-                                                                        name="check"
-                                                                        size={14}
-                                                                        color={theme.colors.text.primary}
-                                                                        style={styles.optionCardIndicatorIcon}
-                                                                    />
-                                                                </View>
-                                                            ) : null}
-                                                            {option.trailingStatusIcon ? (
-                                                                <View
-                                                                    testID={`${optionTestIDPrefix}-status-icon:${option.value}`}
-                                                                    pointerEvents="none"
-                                                                    style={styles.optionCardStatusIcon}
-                                                                >
-                                                                    {normalizeNodeForView(option.trailingStatusIcon)}
-                                                                </View>
-                                                            ) : null}
-                                                            {canToggleFavorite ? (
-                                                                <Pressable
-                                                                    testID={`${optionTestIDPrefix}-favorite:${option.value}`}
-                                                                    accessibilityRole="button"
-                                                                    accessibilityLabel={
-                                                                        props.favoriteOptions?.getAccessibilityLabel?.(option, isFavorite)
-                                                                        ?? (isFavorite
-                                                                            ? t('profiles.actions.removeFromFavorites')
-                                                                            : t('profiles.actions.addToFavorites'))
-                                                                    }
-                                                                    hitSlop={8}
-                                                                    onPress={(event) => {
-                                                                        event?.stopPropagation?.();
-                                                                        props.favoriteOptions?.onToggle(option);
-                                                                    }}
-                                                                    style={styles.optionFavoriteButton}
-                                                                >
-                                                                    <Icon
-                                                                        name="star"
-                                                                        size={14}
-                                                                        color={isFavorite ? selectedIndicatorColor : theme.colors.text.secondary}
-                                                                        weight={isFavorite ? 'fill' : 'regular'}
-                                                                    />
-                                                                </Pressable>
-                                                            ) : null}
-                                                        </View>
-                                                        <View style={styles.optionCardContentRow}>
-                                                            {option.icon ? (
-                                                                <View
-                                                                    testID={`${optionTestIDPrefix}-icon:${option.value}`}
-                                                                    style={styles.optionCardIconSlot}
-                                                                >
-                                                                    {normalizeNodeForView(option.icon)}
-                                                                </View>
-                                                            ) : null}
-                                                            <View style={styles.optionCardTextBlock}>
-                                                                <Text style={[styles.optionCardTitle, isSelected ? styles.optionCardTitleSelected : null]}>
-                                                                    {option.label}
-                                                                </Text>
-                                                                {option.description ? (
-                                                                    <Text style={styles.optionCardDescription}>
-                                                                        {option.description}
-                                                                    </Text>
-                                                                ) : null}
-                                                            </View>
-                                                        </View>
-                                                    </Pressable>
-                                                    {isSelected ? (
-                                                        <View
-                                                            testID={`model-picker-overlay-option-controls:${option.value}`}
-                                                            style={styles.optionCardControls}
-                                                        >
-                                                            {renderSelectedOptionControls()}
-                                                        </View>
-                                                    ) : null}
-                                                </View>
-                                            );
-                                        })}
-                                </View>
-                            ))}
-                        </View>
-                    ) : props.options.length > 0 ? (
+                </View>
+            ) : null}
+            {(props.options.length > 0 || props.canEnterCustomValue) ? (
+                <ScrollView
+                    testID="model-picker-overlay-list"
+                    style={[styles.list, searching && restingListHeightRef.current !== null
+                        ? { height: restingListHeightRef.current }
+                        : null]}
+                    keyboardShouldPersistTaps="handled"
+                    nestedScrollEnabled
+                    onLayout={(event) => {
+                        if (!searching) restingListHeightRef.current = event.nativeEvent.layout.height;
+                    }}
+                >
+                    {filteredOptions.map(renderRow)}
+                    {filteredOptions.length === 0 && props.options.length > 0 ? (
                         <Text testID="model-picker-overlay-no-matches" style={styles.emptyText}>{t('common.noMatches')}</Text>
                     ) : null}
-                    {props.canEnterCustomValue ? (
-                        <Pressable
-                            testID="model-picker-overlay-custom"
-                            onPress={() => {
-                                if (customEditorVisible) return;
-                                customEditorOpenReasonRef.current = selectedCustomValue.length > 0 ? 'selected-custom' : 'manual';
-                                setCustomEditorVisible(true);
-                                if (selectedCustomValue.length > 0) {
-                                    setCustomValue(selectedCustomValue);
-                                }
-                            }}
-                            style={(state) => {
-                                const { pressed } = state;
-                                // RN Web exposes `hovered` in the Pressable state callback, but `react-native` types do not model it.
-                                const hovered = (state as WebHoverablePressableState).hovered === true;
-                                return [
-                                    styles.customEntryRow,
-                                    customEditorVisible ? transientStyles.optionCardSelected : null,
-                                    !customEditorVisible && hovered ? transientStyles.optionCardHovered : null,
-                                    pressed && !customEditorVisible ? transientStyles.optionCardPressed : null,
-                                ];
-                            }}
-                        >
-                            <View style={styles.optionCardHeader}>
-                                <View style={styles.customEntryTextBlock}>
-                                    <Text style={[styles.optionCardTitle, customEditorVisible ? styles.optionCardTitleSelected : null]}>
-                                        {props.customLabel ?? t('modelPickerOverlay.customTitle')}
+                {props.canEnterCustomValue ? (
+                    <Pressable
+                        testID="model-picker-overlay-custom"
+                        onPress={() => {
+                            if (customEditorVisible) return;
+                            customEditorOpenReasonRef.current = selectedCustomValue.length > 0 ? 'selected-custom' : 'manual';
+                            setCustomEditorVisible(true);
+                            if (selectedCustomValue.length > 0) {
+                                setCustomValue(selectedCustomValue);
+                            }
+                        }}
+                        style={(state) => {
+                            const { pressed } = state;
+                            // RN Web exposes `hovered` in the Pressable state callback, but `react-native` types do not model it.
+                            const hovered = (state as WebHoverablePressableState).hovered === true;
+                            return [
+                                styles.customEntryRow,
+                                customEditorVisible ? transientStyles.rowSelected : null,
+                                !customEditorVisible && hovered ? transientStyles.rowHovered : null,
+                                pressed && !customEditorVisible ? transientStyles.rowPressed : null,
+                            ];
+                        }}
+                    >
+                        <View style={styles.customEntryHeader}>
+                            <View style={styles.customEntryTextBlock}>
+                                <Text style={[styles.rowTitle, customEditorVisible ? styles.rowTitleSelected : null]}>
+                                    {props.customLabel ?? t('modelPickerOverlay.customTitle')}
+                                </Text>
+                                {props.customDescription ? (
+                                    <Text style={styles.rowDescription}>
+                                        {props.customDescription}
                                     </Text>
-                                    {props.customDescription ? (
-                                        <Text style={styles.optionCardDescription}>
-                                            {props.customDescription}
-                                        </Text>
-                                    ) : null}
-                                </View>
-                                <View style={styles.customEntryIconSlot}>
-                                    {customEditorVisible ? (
-                                        <Icon
-                                            name="check"
-                                            size={14}
-                                            color={theme.colors.text.primary}
-                                            style={styles.optionCardIndicatorIcon}
-                                        />
-                                    ) : null}
-                                </View>
+                                ) : null}
                             </View>
-                            {customEditorVisible ? (
-                                <View style={styles.customEditor}>
-                                    <TextInput
-                                        testID="model-picker-overlay-custom-input"
-                                        value={customValue}
-                                        onChangeText={handleCustomValueChange}
-                                        placeholder={t('agentInput.model.customPlaceholder')}
-                                        placeholderTextColor={theme.colors.input?.placeholder ?? theme.colors.text.secondary}
-                                        autoCorrect={false}
-                                        autoCapitalize="none"
-                                        onSubmitEditing={() => commitCustomValue(customValue)}
-                                        onBlur={() => {
-                                            if (selectionPressPendingRef.current) {
-                                                // Consume the flag: this blur belongs to a listed-option press,
-                                                // whose handler discards the draft moments later.
-                                                selectionPressPendingRef.current = false;
-                                                return;
-                                            }
-                                            commitCustomValue(customValue);
-                                        }}
-                                        style={[styles.searchInput, styles.customEditorInput] as any}
+                            <View style={styles.rowMark}>
+                                {customEditorVisible ? (
+                                    <Icon
+                                        name="check"
+                                        size={16}
+                                        color={theme.colors.text.primary}
                                     />
-                                </View>
-                            ) : null}
-                        </Pressable>
-                    ) : null}
-                </>
+                                ) : null}
+                            </View>
+                        </View>
+                        {customEditorVisible ? (
+                            <View style={styles.customEditor}>
+                                <TextInput
+                                    testID="model-picker-overlay-custom-input"
+                                    value={customValue}
+                                    onChangeText={handleCustomValueChange}
+                                    placeholder={t('agentInput.model.customPlaceholder')}
+                                    placeholderTextColor={theme.colors.input?.placeholder ?? theme.colors.text.secondary}
+                                    autoCorrect={false}
+                                    autoCapitalize="none"
+                                    onSubmitEditing={() => commitCustomValue(customValue)}
+                                    onBlur={() => {
+                                        if (selectionPressPendingRef.current) {
+                                            // Consume the flag: this blur belongs to a listed-option press,
+                                            // whose handler discards the draft moments later.
+                                            selectionPressPendingRef.current = false;
+                                            return;
+                                        }
+                                        commitCustomValue(customValue);
+                                    }}
+                                    style={styles.customEditorInput}
+                                />
+                            </View>
+                        ) : null}
+                    </Pressable>
+                ) : null}
+                    {props.listFooter}
+                </ScrollView>
             ) : (
                 <Text style={styles.emptyText}>{props.emptyText}</Text>
             )}
+            {listedSelection && (props.selectedOptionControls?.length ?? 0) > 0 ? (
+                <SelectedOptionPanel
+                    key={listedSelection.value}
+                    label={listedSelection.label}
+                    controls={props.selectedOptionControls ?? []}
+                    onSelectValue={props.onSelectOptionControlValue}
+                />
+            ) : null}
+            {props.summary || notes.length > 0 || probeHintText ? (
+                <View testID={props.summaryTestID ?? 'model-picker-overlay-summary'}>
+                    {typeof props.summary === 'string'
+                        ? <Text style={styles.noteText}>{props.summary}</Text>
+                        : props.summary}
+                    {notes.map((note, idx) => (
+                        <Text key={idx} style={styles.noteText}>{note}</Text>
+                    ))}
+                    {probeHintText ? <Text style={styles.noteText}>{probeHintText}</Text> : null}
+                </View>
+            ) : null}
         </View>
     );
 }
 
 const stylesheet = StyleSheet.create((theme) => ({
     section: {
-        paddingVertical: 0,
-        gap: 6,
+        flexShrink: 1,
+        minHeight: 0,
+        gap: 8,
     },
-    row: {
-        gap: 0,
-        paddingLeft: 7,
-    },
-    titleRowContainer: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-    },
-    titleRow: {
-        flex: 1,
-        minWidth: 0,
-        paddingHorizontal: 0,
-        paddingBottom: 0,
-    },
-    titleRowActions: {
+    headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'flex-end',
-        flexShrink: 0,
         gap: 4,
-        marginLeft: 8,
-    },
-    headerAccessory: {
-        flexShrink: 0,
     },
     title: {
         flex: 1,
-        fontSize: 12,
+        fontSize: 14,
         color: theme.colors.text.secondary,
-        textTransform: 'uppercase',
-        position: 'relative',
     },
-    effectiveBlock: {
-        paddingTop: 0,
-        paddingHorizontal: 0,
-        paddingBottom: 0,
-        gap: 0,
-    },
-    refreshIconButton: {
-        minWidth: 28,
-        height: 28,
-        borderRadius: 9,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: theme.colors.border.default,
-        backgroundColor: 'transparent',
-        flexShrink: 0,
-    },
-    noteText: {
-        fontSize: 11,
-        color: theme.colors.text.tertiary,
-    },
-    searchContainer: {
-        paddingHorizontal: 0,
-        paddingTop: 2,
-        paddingBottom: 2,
-    },
-    cardsGrid: {
+    searchField: {
+        flex: 1,
+        minWidth: 0,
+        minHeight: ROW_MIN_HEIGHT,
         flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 12,
+        borderRadius: ROW_MIN_HEIGHT / 2,
+        backgroundColor: theme.colors.surface.inset,
+    },
+    searchInput: {
+        flex: 1,
+        minWidth: 0,
+        alignSelf: 'stretch',
+        padding: 0,
+        fontSize: 15,
+        color: theme.colors.text.primary,
+        ...Platform.select({ web: { outlineStyle: 'none' } as object }),
+    },
+    headerActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexShrink: 0,
         gap: 4,
     },
-    cardsColumn: {
-        flex: 1,
-        gap: 8,
+    refreshButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-    optionCard: {
-        position: 'relative',
-        borderRadius: 12,
-        paddingHorizontal: 7,
-        paddingVertical: 7,
-        backgroundColor: theme.colors.surface.base,
+    list: {
+        flexGrow: 0,
+        flexShrink: 1,
     },
-    optionCardContainer: {
-        alignSelf: 'stretch',
-        borderRadius: 12,
-        backgroundColor: theme.colors.surface.base,
-        overflow: 'hidden',
-    },
-    optionCardControls: {
-        paddingHorizontal: 7,
-        paddingBottom: 7,
-    },
-    optionCardHeader: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        gap: 6,
-        paddingRight: 32,
-    },
-    optionCardContentRow: {
+    optionRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
-        paddingRight: 32,
+        gap: 10,
+        minHeight: ROW_MIN_HEIGHT,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 12,
     },
-    optionCardIconSlot: {
+    rowIcon: {
         width: 24,
         height: 24,
         alignItems: 'center',
         justifyContent: 'center',
-        flexShrink: 0,
     },
-    optionCardTextBlock: {
+    rowText: {
         flex: 1,
         minWidth: 0,
-        gap: 0,
     },
-    optionCardTitle: {
-        flex: 1,
-        fontSize: 14,
+    rowTitle: {
+        fontSize: 15,
         color: theme.colors.text.primary,
     },
-    optionCardTitleSelected: {
+    rowTitleSelected: {
         ...Typography.default('semiBold'),
-        color: theme.colors.text.primary,
     },
-    optionCardIndicator: {
-        position: 'absolute',
-        top: 7,
-        right: 7,
-        zIndex: 2,
-        elevation: 2,
-        alignItems: 'flex-end',
-        justifyContent: 'flex-start',
+    rowDescription: {
+        fontSize: 12,
+        color: theme.colors.text.secondary,
+    },
+    rowTrailing: {
+        flexDirection: 'row',
+        alignItems: 'center',
         gap: 6,
     },
-    optionCardIndicatorIcon: {
-        height: 12,
-    },
-    optionCardSelectionMark: {
-        width: 20,
-        height: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    optionCardStatusIcon: {
+    rowMark: {
         width: 20,
         height: 20,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    optionFavoriteButton: {
-        width: 20,
-        height: 20,
+    favoriteButton: {
+        width: 28,
+        height: 28,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    optionCardDescription: {
-        fontSize: 12,
-        color: theme.colors.text.secondary,
-    },
-    inlineSelectedControls: {
-        marginTop: 10,
-        gap: 10,
-        paddingTop: 0,
-    },
-    selectedControlGroup: {
-        gap: 3,
-    },
-    selectedControlRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 8,
-    },
-    selectedControlTextBlock: {
-        flex: 1,
-        gap: 1,
-    },
-    selectedControlTitle: {
-        fontSize: 9,
-        ...Typography.default('semiBold'),
-        textTransform: 'uppercase',
-        color: theme.colors.text.secondary,
-    },
-    selectedControlDescription: {
-        fontSize: 9,
-        color: theme.colors.text.secondary,
-    },
-    selectedControlDimmed: {
-        opacity: 0.4,
-    },
-    searchInput: {
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: theme.colors.border.default,
-        paddingHorizontal: 10,
-        paddingVertical: 7,
-        fontSize: 12,
-        color: theme.colors.text.primary,
-    },
-    customEditor: {
-        paddingHorizontal: 0,
-        paddingTop: 4,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    customEditorInput: {
-        flex: 1,
     },
     customEntryRow: {
-        position: 'relative',
+        minHeight: ROW_MIN_HEIGHT,
+        justifyContent: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
         borderRadius: 12,
-        paddingHorizontal: 7,
-        paddingVertical: 7,
-        backgroundColor: theme.colors.surface.base,
-        marginTop: 4,
-        marginHorizontal: 0
     },
     customEntryHeader: {
         flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        gap: 12,
-    },
-    customEntryIconSlot: {
-        width: 18,
-        height: 18,
         alignItems: 'center',
-        justifyContent: 'flex-start',
-        marginTop: 2,
+        gap: 10,
     },
     customEntryTextBlock: {
         flex: 1,
+        minWidth: 0,
     },
-    customEntryTitle: {
-        fontSize: 12,
-        lineHeight: 15,
-        fontWeight: '700',
+    customEditor: {
+        paddingTop: 6,
+    },
+    customEditorInput: {
+        minHeight: ROW_MIN_HEIGHT,
+        paddingHorizontal: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: theme.colors.border.default,
+        fontSize: 15,
         color: theme.colors.text.primary,
     },
-    customEntryDescription: {
-        fontSize: 10,
-        lineHeight: 13,
-        color: theme.colors.text.secondary,
-    },
-    rowPressed: {
-        opacity: 0.85,
+    noteText: {
+        fontSize: 12,
+        color: theme.colors.text.tertiary,
     },
     emptyText: {
-        fontSize: 11,
+        fontSize: 13,
         color: theme.colors.text.secondary,
-        paddingHorizontal: 0,
+        paddingHorizontal: 10,
         paddingVertical: 8,
     },
 }));

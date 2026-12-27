@@ -938,6 +938,7 @@ export function useInSessionAgentPickerControls(
                     // the model section's single subtitle line rather than a paragraph
                     // of prose above an empty pane.
                     deferRenderDetailContent: true,
+                    detailOwnsScroll: true,
                     deferredDetailContentCacheKey: `session-continuation-engine:${entry.targetKey}`,
                     renderDetailContent: () => buildSessionAgentPickerDetailContent({
                         backendTarget: entry.target,

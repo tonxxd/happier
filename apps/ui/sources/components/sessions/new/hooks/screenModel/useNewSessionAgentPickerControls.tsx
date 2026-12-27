@@ -592,6 +592,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
                 label: t('agentInput.model.title'),
                 closeOnSelectImmediate: false,
                 deferRenderDetailContent: true,
+                detailOwnsScroll: true,
                 deferredDetailContentCacheKey: [
                     'new-session-all-models',
                     params.capabilityServerId,
@@ -648,6 +649,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
                 icon: <FavoriteModelsPickerIcon />,
                 closeOnSelectImmediate: false,
                 deferRenderDetailContent: true,
+                detailOwnsScroll: true,
                 deferredDetailContentCacheKey: [
                     'new-session-favorite-models',
                     params.capabilityServerId,
@@ -713,6 +715,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
             resolveBehavior: ({ entry, presentation, favorite }) => ({
                 closeOnSelectImmediate: false,
                 deferRenderDetailContent: true,
+                detailOwnsScroll: true,
                 deferredDetailContentCacheKey: [
                     'new-session-engine',
                     params.capabilityServerId,

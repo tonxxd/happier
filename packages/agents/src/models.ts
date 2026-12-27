@@ -98,6 +98,18 @@ export type AgentModelConfig = Readonly<{
   defaultMode: string;
   allowedModes: readonly string[];
   staticModels?: readonly AgentModelDescriptor[];
+  /**
+   * Model settings the provider accepts even when model discovery does not report them.
+   *
+   * A client offers one on every discovered model whose id matches, unless discovery reported an
+   * option with the same id; the reported one always wins.
+   */
+  assumedModelOptions?: readonly AgentAssumedModelOption[];
+}>;
+
+export type AgentAssumedModelOption = Readonly<{
+  modelIdPattern: RegExp;
+  option: AgentModelOption;
 }>;
 
 /**
@@ -279,6 +291,21 @@ export const AGENT_MODEL_CONFIG: Readonly<Record<AgentId, AgentModelConfig>> = O
     dynamicProbe: 'auto',
     defaultMode: 'default',
     allowedModes: ['default'],
+    // Discovery reports speed only for ChatGPT logins, but an API-key or proxy login accepts the
+    // Fast service tier on the same models.
+    assumedModelOptions: [{
+      modelIdPattern: /^gpt-(?:5\.6|6(?:\.\d+)?)(?:-|$)/,
+      option: {
+        id: 'service_tier',
+        name: 'Speed',
+        type: 'select',
+        currentValue: 'standard',
+        options: [
+          { value: 'standard', name: 'Standard' },
+          { value: 'fast', name: 'Fast' },
+        ],
+      },
+    }],
   },
   opencode: {
     supportsSelection: true,

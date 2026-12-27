@@ -34,6 +34,7 @@ export type SessionAgentPickerOptionBehavior = Pick<
     | 'onSelectImmediate'
     | 'renderDetailContent'
     | 'deferRenderDetailContent'
+    | 'detailOwnsScroll'
     | 'deferredDetailContentCacheKey'
     | 'preserveFocusOnExternalSelectionChange'
     | 'detailTitle'

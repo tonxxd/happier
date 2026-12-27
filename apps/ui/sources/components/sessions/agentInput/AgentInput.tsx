@@ -2264,8 +2264,6 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                         }
                         : undefined
                 }
-                sectionOrder={['model', 'config']}
-                surfaceVariant="carded"
             />
         );
     }, [
@@ -2315,6 +2313,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         return [{
             ...currentAgentPickerRow,
             deferRenderDetailContent: true,
+            detailOwnsScroll: true,
             deferredDetailContentCacheKey: `session-engine:${props.agentType}`,
             renderDetailContent: () => (
                 <AgentInputModelDiscoveryDetail

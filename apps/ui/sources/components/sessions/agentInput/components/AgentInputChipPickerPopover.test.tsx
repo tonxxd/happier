@@ -265,6 +265,30 @@ describe('AgentInputChipPickerPopover', () => {
         expect(screen.findByTestId('agent-input-chip-picker.apply')).toBeNull();
     });
 
+    it('leaves scrolling to details that scroll themselves, unless another row still needs the popover to', async () => {
+        const { AgentInputChipPickerPopover } = await import('./AgentInputChipPickerPopover');
+        const models = { id: 'models', label: 'Models', detailOwnsScroll: true, renderDetailContent: () => null };
+        const unavailable = { id: 'offline', label: 'Offline', detailDescription: 'Not installed' };
+        const tall = { id: 'tall', label: 'Tall', detailContent: React.createElement('View') };
+        for (const [options, scrollEnabled] of [
+            [[models], false],
+            [[models, unavailable], false],
+            [[models, tall], true],
+        ] as const) {
+            const screen = await renderScreen(<AgentInputChipPickerPopover
+                open
+                anchorRef={{ current: null }}
+                title="Pick"
+                options={options}
+                selectedOptionId="models"
+                onSelect={() => {}}
+                onRequestClose={() => {}}
+            />);
+            expect(capturedPopoverSurfaceProps?.scrollEnabled).toBe(scrollEnabled);
+            await screen.unmount();
+        }
+    });
+
     it('keeps the popover open for immediate detailed selections that opt out of auto-close', async () => {
         const { AgentInputChipPickerPopover } = await import('./AgentInputChipPickerPopover');
         const onSelect = vi.fn();

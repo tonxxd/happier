@@ -184,6 +184,16 @@ function nameCollidingModelOptionsByModelId(options: readonly ModelOption[]): re
     });
 }
 
+/** Adds the settings a provider accepts for a model but its machine left out. What the machine reports wins. */
+function withAssumedModelOptions(agentType: AgentType, option: ModelOption): ModelOption {
+    const missing = (getAgentCore(agentType).model.assumedModelOptions ?? []).filter((assumed) => (
+        assumed.modelIdPattern.test(option.value)
+        && !option.modelOptions?.some((reported) => reported.id === assumed.option.id)
+    ));
+    if (missing.length === 0) return option;
+    return { ...option, modelOptions: [...(option.modelOptions ?? []), ...missing.map((assumed) => assumed.option)] };
+}
+
 function mergeModelOptionsWithCatalog(params: Readonly<{
     options: readonly ModelOption[];
     catalogOptions: readonly ModelOption[];
@@ -324,7 +334,7 @@ export function getModelOptionsForAgentTypeOrPreflight(params: {
         return mergeModelOptionsWithCatalog({
             options: preflightOptions,
             catalogOptions,
-        });
+        }).map((option) => withAssumedModelOptions(params.agentType, option));
     }
     return getModelOptionsForAgentType(params.agentType);
 }

@@ -15,6 +15,41 @@ describe('modelOptions preflight', () => {
         expect(getModelOptionsForAgentTypeOrPreflight({ agentType: 'claude', preflight: null }).length).toBeGreaterThan(1);
     });
 
+    it('offers Fast on Codex models that accept it when the machine does not report a speed choice', () => {
+        const reportedSpeed = {
+            id: 'service_tier', name: 'Speed', type: 'select', currentValue: 'fast',
+            options: [{ value: 'standard', name: 'Standard' }, { value: 'fast', name: 'Fast' }],
+        };
+        const effort = {
+            id: 'reasoning_effort', name: 'Thinking', type: 'select', currentValue: 'low',
+            options: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }],
+        };
+        const optionsFor = (agentType: 'codex' | 'opencode') => new Map(getModelOptionsForAgentTypeOrPreflight({
+            agentType,
+            preflight: {
+                availableModels: [
+                    { id: 'gpt-6-luna', name: 'GPT-6 Luna', modelOptions: [effort] },
+                    { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', modelOptions: [reportedSpeed] },
+                    { id: 'gpt-5.6-terra', name: 'GPT-5.6 Terra' },
+                    { id: 'gpt-5.4', name: 'GPT-5.4' },
+                    { id: 'gpt-60', name: 'Not GPT-6' },
+                    { id: 'deepseek-v4', name: 'DeepSeek V4' },
+                ],
+                supportsFreeform: false,
+            },
+        }).map((option) => [option.value, option.modelOptions?.map((entry) => `${entry.id}:${entry.currentValue}`) ?? []]));
+
+        const codex = optionsFor('codex');
+        expect(codex.get('gpt-6-luna')).toEqual(['reasoning_effort:low', 'service_tier:standard']);
+        // What the machine reports wins over what is assumed.
+        expect(codex.get('gpt-6.2-sol')).toEqual(['service_tier:fast']);
+        expect(codex.get('gpt-5.6-terra')).toEqual(['service_tier:standard']);
+        for (const withoutFast of ['default', 'gpt-5.4', 'gpt-60', 'deepseek-v4']) {
+            expect(codex.get(withoutFast)).toEqual([]);
+        }
+        expect(optionsFor('opencode').get('gpt-5.6-terra')).toEqual([]);
+    });
+
     it('treats Grok non-freeform preflight models as authoritative', () => {
         const out = getModelOptionsForAgentTypeOrPreflight({
             agentType: 'grok',

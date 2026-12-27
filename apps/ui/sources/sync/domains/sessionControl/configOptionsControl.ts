@@ -60,13 +60,15 @@ export type SessionConfigOptionControl = Readonly<{
     disabledByOptionName?: string;
 }>;
 
+const REASONING_EFFORT_OPTION_ID = 'reasoning_effort';
+
 /**
  * Boolean options that, while ON, override another option's value (renderers dim/disable
  * the overridden control). Keyed by generic config option id — e.g. Claude's session-only
  * `ultracode` setting forces xhigh reasoning, overriding the `reasoning_effort` select.
  */
 const OVERRIDING_BOOLEAN_OPTION_TARGETS: ReadonlyMap<string, string> = new Map([
-    ['ultracode', 'reasoning_effort'],
+    ['ultracode', REASONING_EFFORT_OPTION_ID],
 ]);
 
 function applyBooleanOverrideRules(controls: SessionConfigOptionControl[]): SessionConfigOptionControl[] {
@@ -198,6 +200,37 @@ export function resolveBooleanConfigOptionValue(option: SessionConfigOption, val
 export function resolveBooleanConfigOptionNextValue(option: SessionConfigOption, enabled: boolean): SessionConfigOptionValueId {
     const { offValue, onValue } = resolveBooleanConfigOptionToggleValues(option);
     return enabled ? onValue : offValue;
+}
+
+/** Ids that providers use for "answer faster at a higher usage rate" on the same model. */
+const FAST_OPTION_IDS: ReadonlySet<string> = new Set(['fast', 'speed', 'service-tier']);
+const FAST_ON_VALUES: ReadonlySet<string> = new Set(['fast', 'true', 'priority']);
+
+/** The two states of a Fast option, or null when the option is not a plain on/off choice of speed. */
+export function resolveFastConfigOptionToggle(option: SessionConfigOption): Readonly<{
+    offValue: SessionConfigOptionValueId;
+    onValue: SessionConfigOptionValueId;
+    label: string;
+}> | null {
+    const normalizedId = option.id.trim().toLowerCase().replace(/[\s_-]+/g, '-');
+    if (!FAST_OPTION_IDS.has(normalizedId)) return null;
+    const choices = option.options ?? [];
+    if (choices.length === 0 && isBooleanConfigOptionType(option.type)) {
+        return { offValue: 'false', onValue: 'true', label: option.name };
+    }
+    if (choices.length !== 2) return null;
+    const on = choices.find((choice) => FAST_ON_VALUES.has(choice.value.toLowerCase()));
+    const off = choices.find((choice) => choice !== on);
+    return on && off ? { offValue: off.value, onValue: on.value, label: on.name } : null;
+}
+
+export type SessionConfigOptionPresentation = 'effort' | 'fast' | 'switch' | 'choice';
+
+/** How a compact picker draws a model setting: an effort slider, a Fast bolt, a switch or a row of choices. */
+export function resolveConfigOptionPresentation(option: SessionConfigOption): SessionConfigOptionPresentation {
+    if (resolveFastConfigOptionToggle(option)) return 'fast';
+    if (shouldRenderConfigOptionAsBooleanSwitch(option)) return 'switch';
+    return option.id === REASONING_EFFORT_OPTION_ID && (option.options?.length ?? 0) > 1 ? 'effort' : 'choice';
 }
 
 function buildSessionConfigOptionControls(params: Readonly<{

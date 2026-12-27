@@ -53,6 +53,11 @@ export type AgentInputChipPickerOption = Readonly<{
      * later popover opens can show cached detail immediately.
      */
     deferredDetailContentCacheKey?: string;
+    /**
+     * The custom detail scrolls its own long part and shrinks to the height it is given, so
+     * whatever it keeps fixed (a search field, the chosen model's settings) stays in view.
+     */
+    detailOwnsScroll?: boolean;
     detailSelectOptions?: ReadonlyArray<AgentInputChipPickerDetailSelectOption>;
     detailActionLabel?: string;
     onDetailAction?: () => void;
@@ -153,6 +158,22 @@ export function buildAgentInputChipPickerSections(
     }
 
     return sections;
+}
+
+/**
+ * True when every row either scrolls its own detail or has only a line of text to show. One row
+ * that does neither keeps the surrounding scroller, or its overflow could not be reached.
+ */
+export function agentInputChipPickerDetailsOwnScroll(
+    options: ReadonlyArray<AgentInputChipPickerOption>,
+): boolean {
+    return options.some((option) => option.detailOwnsScroll === true)
+        && options.every((option) => option.detailOwnsScroll === true || !(
+            option.detailContent
+            || option.renderDetailContent
+            || (option.detailSelectOptions?.length ?? 0) > 0
+            || (option.detailBullets?.length ?? 0) > 0
+        ));
 }
 
 export function agentInputChipPickerHasDetailPane(

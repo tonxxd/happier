@@ -380,7 +380,7 @@ export function AgentInputOverlayLayer(props: Readonly<{
                     // Keep the popover narrower when the detail rail is hidden so stacked layouts
                     // don't waste horizontal space.
                     maxWidthCap={shouldShowAgentInputChipPickerRail(agentPickerOptions, props.screenWidth) ? 720 : 570}
-                    maxHeightCap={460}
+                    maxHeightCap={560}
                 />
             ) : null}
 

@@ -243,7 +243,11 @@ export function AgentInputChipPickerPanel(
               )
             ) : null}
             {focusedOption ? (
-              detailedLayout === "split" ? (
+              detailedLayout === "split" && focusedOption.detailOwnsScroll ? (
+                <View style={[styles.detailBounded, { maxHeight: splitColumnMaxHeight }]}>
+                  {detailPane}
+                </View>
+              ) : detailedLayout === "split" ? (
                 <ScrollView
                   testID="agent-input-chip-picker.detail-scroll"
                   style={[styles.detailScroll, { maxHeight: splitColumnMaxHeight }]}
@@ -266,8 +270,11 @@ export function AgentInputChipPickerPanel(
 }
 
 const stylesheet = StyleSheet.create((theme) => ({
+  // From here to a detail that scrolls itself, every column may shrink to the popover's height.
   container: {
     width: "100%",
+    flexShrink: 1,
+    minHeight: 0,
     overflow: "hidden",
     backgroundColor: theme.colors.surface.base,
   },
@@ -297,6 +304,8 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderBottomColor: theme.colors.border.default,
   },
   bodyDetailedShell: {
+    flexShrink: 1,
+    minHeight: 0,
     backgroundColor: theme.colors.surface.base,
   },
   bodyDetailed: {
@@ -307,12 +316,14 @@ const stylesheet = StyleSheet.create((theme) => ({
   },
   bodyDetailedStacked: {
     flexDirection: "column",
+    flexShrink: 1,
     padding: 0,
     gap: 0,
     minHeight: 0,
   },
   bodyDetailedSingle: {
     flexDirection: "column",
+    flexShrink: 1,
     minHeight: 0,
   },
   railScroll: {
@@ -329,13 +340,20 @@ const stylesheet = StyleSheet.create((theme) => ({
     flex: 1,
     backgroundColor: theme.colors.surface.base,
   },
+  detailBounded: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
   detailSinglePane: {
     width: "100%",
     flexShrink: 1,
+    minHeight: 0,
   },
   detailStackedWithSelector: {
     width: "100%",
     flexShrink: 1,
+    minHeight: 0,
     padding: 10,
   },
   detailScrollContent: {
@@ -356,10 +374,12 @@ const stylesheet = StyleSheet.create((theme) => ({
   detailPaneSingle: {
     width: "100%",
     paddingHorizontal: 12,
-    paddingTop: 19,
+    paddingTop: 12,
     paddingBottom: 12,
   },
   detailPane: {
     position: 'relative',
+    flexShrink: 1,
+    minHeight: 0,
   }
 }));

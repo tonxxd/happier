@@ -3,6 +3,7 @@ import { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { renderScreen } from '@/dev/testkit';
 import { View } from 'react-native';
+import type { SessionConfigOptionControl } from '@/sync/domains/sessionControl/configOptionsControl';
 import { Text } from '@/components/ui/text/Text';
 
 
@@ -47,33 +48,30 @@ describe('OptionPickerOverlay', () => {
         return Object.assign({}, ...resolvedArray.filter(Boolean));
     }
 
-    function flattenStyle(styleProp: unknown): Record<string, unknown> {
-        const resolvedArray = Array.isArray(styleProp) ? styleProp : [styleProp];
-        return Object.assign({}, ...resolvedArray.filter(Boolean));
-    }
-
-    it('uses a single option-card column on narrow screens', async () => {
+    it('is one plain list of names on every screen width, with details only where two names collide', async () => {
         const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
-        mockEnv.windowWidth = 390;
+        for (const windowWidth of [390, 1200]) {
+            mockEnv.windowWidth = windowWidth;
+            const screen = await renderScreen(<OptionPickerOverlay
+                title="Model"
+                options={[
+                    { value: 'sol', label: 'Sol', description: 'Frontier model' },
+                    { value: 'pool:opus', label: 'Opus', description: 'Pool' },
+                    { value: 'api:opus', label: 'Opus', description: 'API key' },
+                ]}
+                selectedValue="sol"
+                emptyText="empty"
+                canEnterCustomValue={false}
+                onSelect={() => {}}
+            />);
 
-        const screen = await renderScreen(<OptionPickerOverlay
-                    title="Model"
-                    effectiveLabel="Default"
-                    notes={[]}
-                    options={[
-                        { value: 'default', label: 'Default', description: 'd' },
-                        { value: 'fast', label: 'Fast', description: 'f' },
-                        { value: 'balanced', label: 'Balanced', description: 'b' },
-                        { value: 'deep', label: 'Deep', description: 'x' },
-                    ]}
-                    selectedValue="default"
-                    emptyText="empty"
-                    canEnterCustomValue={false}
-                    onSelect={() => {}}
-                />);
-
-        expect(screen.findByTestId('model-picker-overlay-column:0')).toBeTruthy();
-        expect(screen.findByTestId('model-picker-overlay-column:1')).toBeNull();
+            expect(screen.findByTestId('model-picker-overlay-column:1')).toBeNull();
+            const text = screen.getTextContent();
+            expect(text).not.toContain('Frontier model');
+            expect(text).toContain('Pool');
+            expect(text).toContain('API key');
+            await screen.unmount();
+        }
     });
 
     it('selects a named option', async () => {
@@ -82,7 +80,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={['note']}
                     options={[
                         { value: 'default', label: 'Default', description: 'd' },
@@ -108,7 +105,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Default', description: '' },
@@ -138,7 +134,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={options}
                     selectedValue="default"
@@ -189,7 +184,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[]}
                     selectedValue="default"
@@ -206,7 +200,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[{ value: 'default', label: 'Default' }]}
                     selectedValue="default"
@@ -226,7 +219,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Default', description: '' },
@@ -275,7 +267,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Default', description: '' },
@@ -312,7 +303,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Default', description: '' },
@@ -348,7 +338,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Default', description: '' },
@@ -397,7 +386,6 @@ describe('OptionPickerOverlay', () => {
             return (
                 <OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Default', description: '' },
@@ -442,7 +430,6 @@ describe('OptionPickerOverlay', () => {
             return (
                 <OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Default', description: '' },
@@ -480,7 +467,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Default', description: '' },
@@ -517,7 +503,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Default', description: '' },
@@ -605,7 +590,7 @@ describe('OptionPickerOverlay', () => {
         expect(screen.getTextContent()).toContain('The selected model will be used when this session resumes.');
     });
 
-    it('stacks the runtime-status icon below the checkmark when the selected model is also running', async () => {
+    it('keeps the runtime-status icon with the checkmark when the selected model is also running', async () => {
         const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
         const screen = await renderScreen(
             <OptionPickerOverlay
@@ -639,7 +624,6 @@ describe('OptionPickerOverlay', () => {
         const renderOverlay = () => (
             <OptionPickerOverlay
                 title="Model"
-                effectiveLabel="Default"
                 notes={[]}
                 options={[
                     { value: 'default', label: 'Default', description: '' },
@@ -671,7 +655,6 @@ describe('OptionPickerOverlay', () => {
         const renderOverlay = (options: Array<{ value: string; label: string; description?: string }>) => (
             <OptionPickerOverlay
                 title="Model"
-                effectiveLabel="gpt-5.5"
                 notes={[]}
                 options={options}
                 selectedValue="openai-codex/gpt-5.5"
@@ -704,7 +687,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[{ value: 'default', label: 'Default', description: '' }]}
                     selectedValue="default"
@@ -723,7 +705,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Default"
                     notes={[]}
                     options={[{ value: 'default', label: 'Default', description: '' }]}
                     selectedValue="default"
@@ -740,13 +721,12 @@ describe('OptionPickerOverlay', () => {
         expect(onRefresh).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the refresh affordance inside the header row so it stays visible inside overflow-clipped surfaces', async () => {
+    it('keeps the refresh button beside the header accessory so overflow-clipped surfaces do not cut it off', async () => {
         const onRefresh = vi.fn();
         const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Model"
-                    effectiveLabel="Use CLI settings"
                     notes={[]}
                     options={[
                         { value: 'default', label: 'Use CLI settings', description: '' },
@@ -777,139 +757,115 @@ describe('OptionPickerOverlay', () => {
         // trailing title-row action group so the accessory does not float between
         // the title text and the refresh affordance.
         expect(headerAccessory?.parent?.parent).toBe(refresh?.parent);
-
-        // The refresh button should still be part of the title row subtree.
-        let cursor: any = refresh;
-        let titleRow: any = null;
-        for (let i = 0; i < 8 && cursor?.parent; i += 1) {
-            cursor = cursor.parent;
-            const style = cursor?.props?.style;
-            if (!style) continue;
-            const styleObject = Array.isArray(style)
-                ? Object.assign({}, ...style.filter(Boolean))
-                : style;
-            if (
-                styleObject
-                && styleObject.flexDirection === 'row'
-                && styleObject.alignItems === 'flex-start'
-            ) {
-                titleRow = cursor;
-                break;
-            }
-        }
-
-        expect(titleRow).toBeTruthy();
     });
 
-    it('keeps selected model controls outside the option selection pressable and routes option changes', async () => {
+    const effortControl = {
+        option: {
+            id: 'reasoning_effort',
+            name: 'Thinking',
+            type: 'select',
+            currentValue: 'medium',
+            options: [
+                { value: 'low', name: 'Low' },
+                { value: 'medium', name: 'Medium' },
+                { value: 'high', name: 'High' },
+            ],
+        },
+        effectiveValue: 'medium',
+        isPending: false,
+    } as const;
+
+    async function renderWithControls(selectedOptionControls: ReadonlyArray<SessionConfigOptionControl>) {
         const onSelect = vi.fn();
         const onSelectOptionControlValue = vi.fn();
         const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
-
         const screen = await renderScreen(<OptionPickerOverlay
-                    title="Model"
-                    effectiveLabel="gpt-5.4"
-                    notes={[]}
-                    options={[
-                        { value: 'gpt-5.4', label: 'gpt-5.4', description: 'Latest frontier model.' },
-                        { value: 'gpt-5.4-mini', label: 'gpt-5.4-mini', description: 'Smaller model.' },
-                    ]}
-                    selectedValue="gpt-5.4"
-                    emptyText="empty"
-                    canEnterCustomValue={false}
-                    selectedOptionControls={[
-                        {
-                            option: {
-                                id: 'reasoning_effort',
-                                name: 'Thinking',
-                                type: 'select',
-                                currentValue: 'medium',
-                                options: [
-                                    { value: 'low', name: 'Low' },
-                                    { value: 'medium', name: 'Medium' },
-                                    { value: 'high', name: 'High' },
-                                ],
-                            },
-                            effectiveValue: 'medium',
-                            isPending: false,
-                        },
-                        {
-                            option: {
-                                id: 'speed',
-                                name: 'Fast',
-                                type: 'boolean',
-                                currentValue: 'standard',
-                                options: [
-                                    { value: 'standard', name: 'Standard' },
-                                    { value: 'fast', name: 'Fast' },
-                                ],
-                            },
-                            effectiveValue: 'standard',
-                            isPending: false,
-                        },
-                    ]}
-                    onSelectOptionControlValue={onSelectOptionControlValue}
-                    onSelect={onSelect}
-                />);
+            title="Model"
+            options={[{ value: 'sol', label: 'Sol' }, { value: 'luna', label: 'Luna' }]}
+            selectedValue="sol"
+            emptyText="empty"
+            canEnterCustomValue={false}
+            selectedOptionControls={selectedOptionControls}
+            onSelectOptionControlValue={onSelectOptionControlValue}
+            onSelect={onSelect}
+        />);
+        return { screen, onSelect, onSelectOptionControlValue };
+    }
 
-        const selectedOptionPressable = screen.findByTestId('model-picker-overlay-option:gpt-5.4');
-        expect(selectedOptionPressable).not.toBeNull();
-        const selectedCardContainer = screen.findByTestId('model-picker-overlay-option-container:gpt-5.4');
-        expect(selectedCardContainer).not.toBeNull();
-        const selectedCardContainerStyle = Object.assign(
-            {},
-            ...((Array.isArray(selectedCardContainer?.props.style)
-                ? selectedCardContainer?.props.style
-                : [selectedCardContainer?.props.style]).filter(Boolean)),
-        );
-        expect(selectedCardContainerStyle.alignSelf).toBe('stretch');
-        expect(
-            selectedOptionPressable?.findAll((node) => node.props?.testID === 'model-picker-overlay-selected-option-control:reasoning_effort'),
-        ).toHaveLength(0);
-        expect(
-            selectedOptionPressable?.findAll((node) => node.props?.testID === 'model-picker-overlay-selected-option-control:speed'),
-        ).toHaveLength(0);
+    it('sets the effort of the chosen model on a slider that stays outside the scrolling list', async () => {
+        const { screen, onSelect, onSelectOptionControlValue } = await renderWithControls([effortControl]);
 
-        const selectedControls = screen.findByTestId('model-picker-overlay-option-controls:gpt-5.4');
-        expect(selectedControls).not.toBeNull();
-        expect(
-            selectedControls?.findAll((node) => node.props?.testID === 'model-picker-overlay-selected-option-control:reasoning_effort'),
-        ).not.toHaveLength(0);
-        expect(
-            selectedControls?.findAll((node) => node.props?.testID === 'model-picker-overlay-selected-option-control:speed'),
-        ).not.toHaveLength(0);
-
-        await screen.pressByTestIdAsync('model-picker-overlay-selected-option-control-option:reasoning_effort:high');
-
-        expect(onSelectOptionControlValue).toHaveBeenCalledWith('reasoning_effort', 'high');
-        expect(onSelect).not.toHaveBeenCalled();
-
-        const speedControl = selectedControls?.findAll((node) => (
-            node.props?.testID === 'model-picker-overlay-selected-option-control:speed'
-        ))[0];
-        const speedSwitch = speedControl?.findAll((node) => (
-            typeof node.props?.onValueChange === 'function'
-            && Object.prototype.hasOwnProperty.call(node.props, 'value')
-        ))[0];
-
-        expect(speedSwitch).toBeTruthy();
-        expect(
-            selectedControls?.findAll((node) => node.props?.testID === 'model-picker-overlay-selected-option-control-switch:speed'),
-        ).not.toHaveLength(0);
+        expect(screen.findByTestId('model-picker-overlay-list')
+            ?.findAll((node) => node.props?.testID === 'model-picker-overlay-selected-controls')).toHaveLength(0);
+        expect(screen.findByTestId('model-picker-overlay-selection-title')?.props.accessibilityLabel).toBe('Sol, Medium');
 
         await act(async () => {
-            speedSwitch?.props.onValueChange?.(true);
+            screen.findByTestId('model-picker-overlay-selected-option-control-slider:reasoning_effort')
+                ?.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } });
         });
-
-        expect(onSelectOptionControlValue).toHaveBeenCalledWith('speed', 'fast');
+        expect(onSelectOptionControlValue).toHaveBeenCalledWith('reasoning_effort', 'high');
+        expect(onSelect).not.toHaveBeenCalled();
     });
 
-    it('renders option icons beside the model title and provider subtitle', async () => {
+    it.each([
+        ['a two-step speed choice', { id: 'service_tier', type: 'select', off: 'standard', on: 'fast' }],
+        ['a boolean speed option', { id: 'speed', type: 'boolean', off: 'standard', on: 'fast' }],
+        ['a boolean fast option', { id: 'fast', type: 'boolean', off: 'false', on: 'true' }],
+    ])('turns Fast on and off with one bolt for %s', async (_name, { id, type, off, on }) => {
+        for (const [effectiveValue, nextValue] of [[off, on], [on, off]]) {
+            const { screen, onSelectOptionControlValue } = await renderWithControls([{
+                option: {
+                    id,
+                    name: 'Speed',
+                    type,
+                    currentValue: off,
+                    options: [{ value: off, name: 'Standard' }, { value: on, name: 'Fast' }],
+                },
+                effectiveValue,
+                isPending: false,
+            }]);
+            const bolt = screen.findByTestId(`model-picker-overlay-selected-option-control-fast:${id}`);
+            expect(bolt?.props.accessibilityLabel).toBe('Fast');
+            expect(bolt?.props.accessibilityState).toMatchObject({ checked: effectiveValue === on });
+            await screen.pressByTestIdAsync(`model-picker-overlay-selected-option-control-fast:${id}`);
+            expect(onSelectOptionControlValue).toHaveBeenCalledWith(id, nextValue);
+            await screen.unmount();
+        }
+    });
+
+    it('shows no bolt for a model without Fast, and keeps other choices as they were', async () => {
+        const { screen, onSelectOptionControlValue } = await renderWithControls([
+            { ...effortControl, disabled: true, disabledByOptionName: 'Ultracode' },
+            {
+                option: { id: 'ultracode', name: 'Ultracode', type: 'boolean', currentValue: 'false' },
+                effectiveValue: 'true',
+                isPending: false,
+            },
+            {
+                option: {
+                    id: 'verbosity',
+                    name: 'Verbosity',
+                    type: 'select',
+                    currentValue: 'short',
+                    options: [{ value: 'short', name: 'Short' }, { value: 'long', name: 'Long' }],
+                },
+                effectiveValue: 'short',
+                isPending: false,
+            },
+        ]);
+
+        expect(screen.findAll((node) => String(node.props?.testID).includes('control-fast:'))).toHaveLength(0);
+        expect(screen.findByTestId('model-picker-overlay-selected-option-control-overridden:reasoning_effort')).toBeTruthy();
+        expect(screen.findByTestId('model-picker-overlay-selected-option-control-switch:ultracode')).toBeTruthy();
+        await screen.pressByTestIdAsync('model-picker-overlay-selected-option-control-option:verbosity:long');
+        expect(onSelectOptionControlValue).toHaveBeenCalledWith('verbosity', 'long');
+    });
+
+    it('renders option icons beside the model title', async () => {
         const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Favorites"
-                    effectiveLabel="Fable 5"
                     notes={[]}
                     options={[
                         {
@@ -935,48 +891,6 @@ describe('OptionPickerOverlay', () => {
         expect(option?.findAll((node) => (
             String(node.type) === 'Text' && node.props?.children === 'Fable 5'
         ))).toHaveLength(1);
-        expect(option?.findAll((node) => (
-            String(node.type) === 'Text' && node.props?.children === 'Claude'
-        ))).toHaveLength(1);
-    });
-
-    it('renders boolean fast model controls as segmented choices', async () => {
-        const onSelectOptionControlValue = vi.fn();
-        const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
-
-        const screen = await renderScreen(<OptionPickerOverlay
-                    title="Model"
-                    effectiveLabel="composer"
-                    notes={[]}
-                    options={[{ value: 'composer', label: 'Composer', description: '' }]}
-                    selectedValue="composer"
-                    emptyText="empty"
-                    canEnterCustomValue={false}
-                    selectedOptionControls={[
-                        {
-                            option: {
-                                id: 'fast',
-                                name: 'Fast',
-                                type: 'boolean',
-                                currentValue: 'false',
-                                options: [
-                                    { value: 'false', name: 'Off' },
-                                    { value: 'true', name: 'Fast' },
-                                ],
-                            },
-                            effectiveValue: 'false',
-                            isPending: false,
-                        },
-                    ]}
-                    onSelectOptionControlValue={onSelectOptionControlValue}
-                    onSelect={() => {}}
-                />);
-
-        expect(screen.findByTestId('model-picker-overlay-selected-option-control-switch:fast')).toBeNull();
-
-        await screen.pressByTestIdAsync('model-picker-overlay-selected-option-control-option:fast:true');
-
-        expect(onSelectOptionControlValue).toHaveBeenCalledWith('fast', 'true');
     });
 
     it('renders the favorite toggle only inside the selected option card and routes favorite changes separately from selection', async () => {
@@ -986,7 +900,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
             title="Model"
-            effectiveLabel="GPT 5.4"
             notes={[]}
             options={[
                 { value: 'gpt-5.4', label: 'GPT 5.4', description: 'Frontier model.' },
@@ -1014,44 +927,12 @@ describe('OptionPickerOverlay', () => {
         expect(onSelect).not.toHaveBeenCalled();
     });
 
-    it('keeps the favorite toggle hit target above option card content', async () => {
-        const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
-
-        const screen = await renderScreen(<OptionPickerOverlay
-            title="Model"
-            effectiveLabel="GPT 5.4"
-            notes={[]}
-            options={[
-                {
-                    value: 'gpt-5.4',
-                    label: 'GPT 5.4',
-                    description: 'A long description that wraps under the right-side icon area.',
-                },
-            ]}
-            selectedValue="gpt-5.4"
-            emptyText="empty"
-            canEnterCustomValue={false}
-            favoriteOptions={{
-                values: new Set(['gpt-5.4']),
-                onToggle: vi.fn(),
-            }}
-            onSelect={vi.fn()}
-        />);
-
-        const indicator = screen.findByTestId('model-picker-overlay-option-selected-indicator:gpt-5.4');
-        const indicatorStyle = flattenStyle(indicator?.props.style);
-
-        expect(indicator?.props.pointerEvents).toBe('box-none');
-        expect(indicatorStyle.zIndex).toBeGreaterThan(0);
-    });
-
     it('uses caller-provided search and refresh copy when supplied', async () => {
         const onRefresh = vi.fn();
         const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Branches"
-                    effectiveLabel="Current branch"
                     notes={[]}
                     options={Array.from({ length: 12 }).map((_, index) => ({
                         value: `branch-${index}`,
@@ -1081,7 +962,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
                     title="Mode"
-                    effectiveLabel=""
                     notes={[]}
                     options={[
                         { value: 'build', label: 'Build', description: 'Default behavior.' },
@@ -1110,7 +990,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
             title="Mode"
-            effectiveLabel=""
             notes={[]}
             options={[
                 { value: 'build', label: 'Build', description: 'Default behavior.' },
@@ -1136,7 +1015,6 @@ describe('OptionPickerOverlay', () => {
 
         const screen = await renderScreen(<OptionPickerOverlay
             title="Model"
-            effectiveLabel=""
             notes={[]}
             options={[{ value: 'default', label: 'Default', description: '' }]}
             selectedValue="default"

@@ -446,7 +446,6 @@ export function NewSessionFavoriteModelsDetail(props: NewSessionFavoriteModelsDe
             {options.length > 0 || unifiedProbe?.phase !== 'idle' ? (
                 <OptionPickerOverlay
                     title={t('profiles.groups.favorites')}
-                    effectiveLabel={selectedSnapshot?.selectedLabel}
                     notes={[]}
                     options={options}
                     selectedValue={selectedValue}
@@ -510,6 +509,8 @@ export function NewSessionFavoriteModelsDetail(props: NewSessionFavoriteModelsDe
 
 const styles = StyleSheet.create(() => ({
     container: {
+        flexShrink: 1,
+        minHeight: 0,
         gap: 12,
     },
 }));

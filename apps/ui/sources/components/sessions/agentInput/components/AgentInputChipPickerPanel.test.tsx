@@ -156,7 +156,7 @@ describe('AgentInputChipPickerPanel', () => {
         );
 
         expect(resolvedStyle.paddingHorizontal).toBe(12);
-        expect(resolvedStyle.paddingTop).toBe(19);
+        expect(resolvedStyle.paddingTop).toBe(12);
         expect(resolvedStyle.paddingBottom).toBe(12);
         expect(resolvedStyle.width).toBe('100%');
     });

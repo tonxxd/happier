@@ -280,6 +280,7 @@ vi.mock('@/components/sessions/pickers/OptionPickerOverlay', () => ({
             props.title,
             props.summary ?? null,
             props.headerAccessory ?? null,
+            props.listFooter ?? null,
             typeof probe?.onRefresh === 'function' ? React.createElement(
                 'Pressable',
                 {
