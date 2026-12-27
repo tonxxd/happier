@@ -100,6 +100,7 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
     const shouldRenderProbeControl = probe ? typeof probe.onRefresh === 'function' || probe.phase !== 'idle' : false;
     const showSearch = props.options.length >= 10;
     const normalizedQuery = query.trim().toLowerCase();
+    const queryTerms = React.useMemo(() => normalizedQuery.split(/\s+/).filter(Boolean), [normalizedQuery]);
     const notes = props.notes ?? [];
     const optionTestIDPrefix = props.optionTestIDPrefix ?? 'model-picker-overlay-option';
     const refreshTestID = props.refreshTestID ?? 'model-picker-overlay-refresh';
@@ -184,12 +185,12 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
     }, [abandonCustomDraft, customEditorVisible, optionValues, selectedCustomValue, selectedValue]);
 
     const filteredOptions = React.useMemo(() => {
-        if (!showSearch || !normalizedQuery) return props.options;
+        if (!showSearch || queryTerms.length === 0) return props.options;
         return props.options.filter((opt) => {
             const haystack = `${opt.label} ${opt.value} ${opt.description ?? ''}`.toLowerCase();
-            return haystack.includes(normalizedQuery);
+            return queryTerms.every((term) => haystack.includes(term));
         });
-    }, [normalizedQuery, props.options, showSearch]);
+    }, [props.options, queryTerms, showSearch]);
     const optionColumnCount = filteredOptions.length <= 1 || windowWidth < MOBILE_SINGLE_COLUMN_WIDTH ? 1 : 2;
 
     const renderSelectedOptionControls = React.useCallback(() => {
@@ -407,7 +408,7 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
                     </View>
                 ) : null}
             </View>
-            {(filteredOptions.length > 0 || props.canEnterCustomValue) ? (
+            {(props.options.length > 0 || props.canEnterCustomValue) ? (
                 <>
                         {showSearch ? (
                             <View style={[styles.searchContainer, styles.row]}>
@@ -553,6 +554,8 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
                                 </View>
                             ))}
                         </View>
+                    ) : props.options.length > 0 ? (
+                        <Text testID="model-picker-overlay-no-matches" style={styles.emptyText}>{t('common.noMatches')}</Text>
                     ) : null}
                     {props.canEnterCustomValue ? (
                         <Pressable

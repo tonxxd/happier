@@ -124,7 +124,8 @@ vi.mock('@/sync/domains/models/describeEffectiveModelMode', () => ({
 }));
 
 vi.mock('@/sync/domains/permissions/permissionModeOptions', () => ({
-    getPermissionModeBadgeLabelForAgentType: () => 'Default',
+    // The badge is blank in default mode, as in the real owner.
+    getPermissionModeBadgeLabelForAgentType: () => '',
     getPermissionModeLabelForAgentType: () => 'Default',
     getPermissionModeOptionsForSession: () => [{ value: 'default', label: 'Default' }],
     getPermissionModeTitleForAgentType: () => 'Permissions',
@@ -317,6 +318,13 @@ describe('AgentInput (action menu popover props)', () => {
         activeSuggestionsState.value = [];
     });
 
+    async function openPermissionsFromMenu(screen: Awaited<ReturnType<typeof renderScreen>>): Promise<void> {
+        await screen.pressByTestIdAsync('agent-input-action-menu-button');
+        act(() => {
+            getCapturedActionMenuActions().find((action) => action.id === 'permission')?.onPress?.();
+        });
+    }
+
     it('anchors autocomplete suggestions to the composer input container', async () => {
         captured.last = null;
         activeSuggestionsState.value = [{
@@ -368,7 +376,7 @@ describe('AgentInput (action menu popover props)', () => {
         )).resolves.toEqual(expect.objectContaining({ tree: expect.anything() }));
     });
 
-    it('anchors the permission popover to the permission chip and uses the shared popover sizing', async () => {
+    it('opens permissions from the menu, anchored to the menu button, and uses the shared popover sizing', async () => {
         capturedPermissionPicker.last = null;
         const { AgentInput } = await import('./AgentInput');
 
@@ -382,17 +390,12 @@ describe('AgentInput (action menu popover props)', () => {
                     autocompleteSuggestions={async () => []}
                 />);
 
-        const permissionPressable = screen.findByTestId('agent-input-permission-chip');
-
-        expect(permissionPressable).toBeTruthy();
-        if (!permissionPressable) {
-            return;
-        }
-        await screen.pressByTestIdAsync('agent-input-permission-chip');
+        expect(screen.findByTestId('agent-input-permission-chip')).toBeNull();
+        await openPermissionsFromMenu(screen);
 
         const popoverProps: CapturedPopoverProps | null = captured.last;
         expect(popoverProps?.open).toBe(true);
-        expect(popoverProps?.anchorRef).toStrictEqual(permissionPressable.props.ref);
+        expect(popoverProps?.anchorRef).toBe(screen.findByTestId('agent-input-action-menu-button')!.props.ref);
         expect(popoverProps?.maxHeightCap).toBe(420);
         expect(popoverProps?.maxWidthCap).toBe(420);
         expect(popoverProps?.portal?.matchAnchorWidth).toBe(false);
@@ -415,9 +418,8 @@ describe('AgentInput (action menu popover props)', () => {
                 />);
 
         const basePopoverCount = screen.findAllByType('Popover').length;
-        const permissionPressable = screen.findByTestId('agent-input-permission-chip');
 
-        await screen.pressByTestIdAsync('agent-input-permission-chip');
+        await openPermissionsFromMenu(screen);
 
         expect(screen.findAllByType('Popover')).toHaveLength(basePopoverCount + 1);
         expect(typeof (capturedPermissionPicker.last as any)?.onSelect).toBe('function');
@@ -428,9 +430,6 @@ describe('AgentInput (action menu popover props)', () => {
 
         expect(onPermissionModeChange).toHaveBeenCalledWith('default');
         expect(screen.findAllByType('Popover')).toHaveLength(basePopoverCount);
-        expect(
-            screen.findAllByType('Popover').some((node) => (node.props as any).anchorRef === (permissionPressable as any).props.ref),
-        ).toBe(false);
     });
 
     it("routes the migrated delivery factory through the SelectionList popover and per-option onSelect dispatches the mutation (RV-1 F1)", async () => {
@@ -798,7 +797,7 @@ describe('AgentInput (action menu popover props)', () => {
                     onAgentClick={() => {}}
                     extraActionChips={[{
                         key: 'new-session-mcp',
-                        controlId: 'mcp',
+                        controlId: 'goal',
                         collapsedContentPopover: {
                             title: 'newSession.mcpChipLabel',
                             maxHeightCap: 520,
@@ -859,11 +858,10 @@ describe('AgentInput (action menu popover props)', () => {
                 />);
 
         const settingsButton = screen.findByTestId('agent-input-action-menu-button');
-        const machinePressable = screen.findByTestId('agent-input-machine-chip');
 
         expect(settingsButton).toBeTruthy();
-        expect(machinePressable).toBeTruthy();
-        if (!settingsButton || !machinePressable) {
+        expect(screen.findByTestId('agent-input-machine-chip')).toBeNull();
+        if (!settingsButton) {
             return;
         }
 
@@ -885,7 +883,7 @@ describe('AgentInput (action menu popover props)', () => {
         }) | null;
 
         expect(contentPopoverProps?.open).toBe(true);
-        expect(contentPopoverProps?.anchorRef).toStrictEqual(machinePressable.props.ref);
+        expect(contentPopoverProps?.anchorRef).toBe(settingsButton.props.ref);
         expect(contentPopoverProps?.maxHeightCap).toBeGreaterThan(0);
         expect(contentPopoverProps?.maxWidthCap).toBeGreaterThan(0);
     });
@@ -978,7 +976,7 @@ describe('AgentInput (action menu popover props)', () => {
         expect(captured.last).toBeNull();
     });
 
-    it('routes the checkout/worktree chip through the SelectionList popover anchored to the chip', async () => {
+    it('routes the checkout/worktree chip through the SelectionList popover opened from the menu', async () => {
         captured.last = null;
         capturedActionMenuContent.last = null;
         capturedChipPickerPopover.last = null;
@@ -1033,11 +1031,11 @@ describe('AgentInput (action menu popover props)', () => {
             />,
         );
 
-        const chip = screen.findByTestId('new-session-checkout-chip');
-        expect(chip).toBeTruthy();
-        if (!chip) return;
-
-        await screen.pressByTestIdAsync('new-session-checkout-chip');
+        expect(screen.findByTestId('new-session-checkout-chip')).toBeNull();
+        await screen.pressByTestIdAsync('agent-input-action-menu-button');
+        act(() => {
+            getCapturedActionMenuActions().find((action) => action.id === 'checkout')?.onPress?.();
+        });
 
         const selectionListProps = capturedSelectionListPopover.last as (Record<string, unknown> & {
             open?: boolean;
@@ -1046,7 +1044,7 @@ describe('AgentInput (action menu popover props)', () => {
         }) | null;
 
         expect(selectionListProps?.open).toBe(true);
-        expect(selectionListProps?.anchorRef).toStrictEqual(chip.props.ref);
+        expect(selectionListProps?.anchorRef).toBe(screen.findByTestId('agent-input-action-menu-button')!.props.ref);
         expect(selectionListProps?.rootStep?.id).toBe('worktree-root');
         // The legacy chip-picker route MUST NOT fire for the worktree popover.
         expect(capturedChipPickerPopover.last).toBeNull();

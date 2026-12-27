@@ -161,6 +161,7 @@ export function AgentInputOverlayLayer(props: Readonly<{
     screenWidth: number;
 
     showPermissionPopover: boolean;
+    permissionPopoverAnchor: AgentInputPopoverAnchor;
     permissionChipAnchorRef: React.RefObject<View | null>;
     onPermissionPopoverRequestClose: () => void;
     onPermissionSelect: (mode: PermissionMode) => void;
@@ -249,7 +250,7 @@ export function AgentInputOverlayLayer(props: Readonly<{
         {
             key: 'permission',
             open: props.showPermissionPopover,
-            anchorRef: props.permissionChipAnchorRef,
+            anchorRef: resolvePopoverAnchorRef(props.permissionPopoverAnchor, props.permissionChipAnchorRef, props.actionMenuAnchorRef),
             content: (
                 <PermissionModePicker
                     title={getPermissionModeTitleForAgentType(props.agentId)}

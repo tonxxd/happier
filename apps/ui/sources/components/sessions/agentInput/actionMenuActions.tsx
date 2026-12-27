@@ -22,6 +22,8 @@ export function buildAgentInputActionMenuActions(opts: {
     onProfileClick?: () => void;
     onEnvVarsClick?: () => void;
     onAgentClick?: () => void;
+    permissionLabel?: string | null;
+    onPermissionClick?: () => void;
     sessionModeLabel?: string | null;
     onSessionModeClick?: () => void;
     onMachineClick?: () => void;

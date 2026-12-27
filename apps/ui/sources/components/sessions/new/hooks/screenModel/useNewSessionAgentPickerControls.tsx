@@ -2,6 +2,8 @@ import * as React from 'react';
 import { useUnistyles } from 'react-native-unistyles';
 
 import { NewSessionFavoriteModelsDetail } from '@/components/sessions/new/components/NewSessionFavoriteModelsDetail';
+import { NewSessionAllModelsDetail } from '@/components/sessions/new/components/NewSessionAllModelsDetail';
+import { resolveNewSessionModelRoutes, type NewSessionModelRoute } from '@/components/sessions/new/modules/newSessionModelRoutes';
 import type { AgentInputChipPickerOption } from '@/components/sessions/agentInput/components/AgentInputChipPickerTypes';
 import { buildSessionAgentPickerOptions } from '@/components/sessions/agentPicker/buildSessionAgentPickerOptions';
 import { buildSessionAgentPickerDetailContent } from '@/components/sessions/agentPicker/buildSessionAgentPickerDetailContent';
@@ -55,6 +57,7 @@ type EngineSelectionLike = Readonly<{
 }>;
 
 const FAVORITE_MODELS_AGENT_PICKER_OPTION_ID = 'favorite-models';
+const ALL_MODELS_AGENT_PICKER_OPTION_ID = 'all-models';
 
 function areConfigOverridesEqual(
     left: Readonly<Record<string, string>> | null | undefined,
@@ -247,6 +250,8 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
     resolvedBackendEntries: readonly ResolvedBackendCatalogEntry[];
     getCompatibleProfileBackendEntries: (profile: AIBackendProfile) => readonly ResolvedBackendCatalogEntry[];
     isBackendEntrySelectable: (entry: ResolvedBackendCatalogEntry) => boolean;
+    /** Whether the engine is present on the machine, whatever its login state. */
+    isBackendEntryInstalled?: (entry: ResolvedBackendCatalogEntry) => boolean;
     selectedBackendEntry: ResolvedBackendCatalogEntry | null;
     selectedBackendTargetKey: string;
     setBackendTarget: React.Dispatch<React.SetStateAction<BackendTargetRefV1>>;
@@ -287,6 +292,11 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
         }>,
     ) => void;
     onExplicitBackendTargetSelection?: (backendTarget: BackendTargetRefV1) => void;
+    /**
+     * Offers every model of every engine and profile in one list. Choosing a model reports the
+     * profile it runs under here, alongside the engine and model selection.
+     */
+    onSelectModelProfile?: (profileId: string | null) => void;
 }>): Readonly<{
     agentPickerOptions?: ReadonlyArray<AgentInputChipPickerOption>;
     agentPickerSelectedOptionId?: string | null;
@@ -536,13 +546,82 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
         params.setFavoriteModelSelections,
     ]);
 
+    // Models come from engines on the machine. Their default login is not checked: profiles and
+    // connected accounts bring their own. The engine in use stays listed while detection runs.
+    const modelRoutes = React.useMemo(() => (params.onSelectModelProfile ? resolveNewSessionModelRoutes({
+        entries: params.resolvedBackendEntries.filter((entry) => (
+            entry.targetKey === params.selectedBackendTargetKey
+            || (params.isBackendEntryInstalled?.(entry) ?? true)
+        )),
+        useProfiles: params.useProfiles,
+        profiles: params.profileMap.values(),
+        profileEnabledById: params.settings.profileEnabledById,
+    }) : null), [
+        params.isBackendEntryInstalled,
+        params.onSelectModelProfile,
+        params.profileMap,
+        params.resolvedBackendEntries,
+        params.selectedBackendTargetKey,
+        params.settings.profileEnabledById,
+        params.useProfiles,
+    ]);
+    const handleSelectRouteModel = React.useCallback((
+        route: NewSessionModelRoute,
+        modelId: string,
+        configOverrides: Readonly<Record<string, string>>,
+    ) => {
+        params.onSelectModelProfile?.(route.profileId);
+        handleSelectFavoriteModel(route.entry, modelId, configOverrides);
+    }, [handleSelectFavoriteModel, params.onSelectModelProfile]);
+
     const favoriteModelsDetailSelectionRef = useLatestRef({
         selectedBackendTargetKey: params.selectedBackendEntry?.targetKey ?? params.selectedBackendTargetKey,
         selectedModelId: String(params.modelMode),
+        selectedProfileId: params.useProfiles ? params.selectedProfileId : null,
     });
     const effectiveProfileId = params.useProfiles ? params.selectedProfileId : null;
 
     const agentPickerOptions = React.useMemo<ReadonlyArray<AgentInputChipPickerOption> | undefined>(() => {
+        if (modelRoutes) {
+            if (modelRoutes.length === 0) return undefined;
+            const connectedServicesByTargetKey = Object.fromEntries(
+                modelRoutes.map(({ entry }) => [entry.targetKey, resolveConnectedServicesForEntry(entry)]),
+            );
+            return [{
+                id: ALL_MODELS_AGENT_PICKER_OPTION_ID,
+                label: t('agentInput.model.title'),
+                closeOnSelectImmediate: false,
+                deferRenderDetailContent: true,
+                deferredDetailContentCacheKey: [
+                    'new-session-all-models',
+                    params.capabilityServerId,
+                    params.selectedMachineId ?? '',
+                    params.selectedPath ?? '',
+                    stableJsonStringify(modelRoutes.map((route) => [route.key, route.description])),
+                    stableJsonStringify(connectedServicesByTargetKey),
+                ].join(':'),
+                preserveFocusOnExternalSelectionChange: true,
+                renderDetailContent: () => {
+                    const selection = favoriteModelsDetailSelectionRef.current;
+                    return (
+                        <NewSessionAllModelsDetail
+                            routes={modelRoutes}
+                            selectedBackendTargetKey={selection.selectedBackendTargetKey}
+                            selectedProfileId={selection.selectedProfileId}
+                            selectedModelId={selection.selectedModelId}
+                            selectedConfigOverrides={getEngineSelectionForTargetKey(selection.selectedBackendTargetKey).configOverrides}
+                            selectedMachineId={params.selectedMachineId}
+                            capabilityServerId={params.capabilityServerId}
+                            cwd={params.selectedPath}
+                            settings={params.settings}
+                            connectedServicesByTargetKey={connectedServicesByTargetKey}
+                            refreshProbe={params.refreshProbe ?? null}
+                            onSelectModel={handleSelectRouteModel}
+                        />
+                    );
+                },
+            }];
+        }
         if (params.resolvedBackendEntries.length <= 1) {
             return undefined;
         }
@@ -692,8 +771,10 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
         effectiveProfileId,
         handleSelectFavoriteModel,
         handleSelectFavoriteModelOptionValue,
+        handleSelectRouteModel,
         handleToggleFavoriteBackendTarget,
         handleToggleFavoriteModel,
+        modelRoutes,
         handleRemoveFavoriteModelSelection,
         favoriteModelsDetailSelectionRef,
         getEngineSelectionForTargetKey,
@@ -746,6 +827,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
 
     const rememberedAgentPickerView = params.rememberedAgentPickerView;
     const preferredOptionId = React.useMemo(() => {
+        if (modelRoutes) return ALL_MODELS_AGENT_PICKER_OPTION_ID;
         if (rememberedAgentPickerView?.kind === 'favoriteModels') {
             return FAVORITE_MODELS_AGENT_PICKER_OPTION_ID;
         }
@@ -753,7 +835,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
             return rememberedAgentPickerView.backendTargetKey;
         }
         return null;
-    }, [rememberedAgentPickerView]);
+    }, [modelRoutes, rememberedAgentPickerView]);
 
     const {
         agentPickerSelectedOptionId,

@@ -35,12 +35,10 @@ export function resolveRenderedAgentInputControls(params: Readonly<{
         controlLines.secondary.filter((controlId) => controlId !== 'path' && controlId !== 'resume'),
     );
 
-    const chips = params.layout === 'collapsed'
-        ? resolveControlNodes(controlLines.collapsed).filter(Boolean)
-        : [
-            ...resolveControlNodes(controlLines.primary),
-            ...params.extraChips,
-        ].filter(Boolean);
+    const chips = [
+        ...resolveControlNodes(controlLines.primary),
+        ...params.extraChips,
+    ].filter(Boolean);
 
     return {
         chips,

@@ -404,7 +404,7 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
     const newSessionWizardColumnsEnabled = useSetting('newSessionWizardColumnsEnabled');
     const newSessionDefaultCheckoutMode = useSetting('newSessionDefaultCheckoutModeV1');
     const [profiles, setProfiles] = useSettingMutable('profiles');
-    const lastUsedProfile = useSetting('lastUsedProfile');
+    const [lastUsedProfile, setLastUsedProfile] = useSettingMutable('lastUsedProfile');
     const [favoriteDirectories, setFavoriteDirectories] = useSettingMutable('favoriteDirectories');
     const [favoriteMachines, setFavoriteMachines] = useSettingMutable('favoriteMachines');
     const [favoriteProfileIds, setFavoriteProfileIds] = useSettingMutable('favoriteProfiles');
@@ -734,6 +734,7 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
     } = useNewSessionMachinePathState({
         machines,
         recentMachinePaths,
+        favoriteMachineIds: favoriteMachines,
         sessions: sessionRecentPathEntries,
         machineIdParam: effectiveMachineIdParam,
         pathParam: effectivePathParam,
@@ -814,6 +815,7 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         selectableWithoutCliByAgentId,
         isAgentSelectable,
         isBackendEntrySelectable,
+        isBackendEntryInstalled,
         getCompatibleProfileBackendEntries,
         profileAvailabilityById,
         selectedMachineIsWindows,
@@ -1586,6 +1588,17 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         } as never);
     }, [agentTypeParam, backendTargetKeyParam, backendTargetParam, navigation]);
 
+    // The remembered model belongs to the profile it was picked under, so both are kept together.
+    const selectModelProfile = React.useCallback((profileId: string | null) => {
+        if (!useProfiles) return;
+        if (profileId === null) {
+            onPressDefaultEnvironment();
+        } else {
+            selectProfile(profileId, false);
+        }
+        setLastUsedProfile(profileId);
+    }, [onPressDefaultEnvironment, selectProfile, setLastUsedProfile, useProfiles]);
+
     const {
         agentPickerOptions,
         agentPickerSelectedOptionId,
@@ -1598,6 +1611,7 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         resolvedBackendEntries,
         getCompatibleProfileBackendEntries,
         isBackendEntrySelectable,
+        isBackendEntryInstalled,
         selectedBackendEntry,
         selectedBackendTargetKey,
         setBackendTarget,
@@ -1627,6 +1641,7 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         rememberedEngineSelectionServerId: capabilityServerId,
         onRememberEngineSelection: rememberEngineSelection,
         onExplicitBackendTargetSelection: clearBackendTargetRouteParamsAfterExplicitSelection,
+        onSelectModelProfile: selectModelProfile,
     });
 
     const resumePopover = React.useMemo<AgentInputContentPopoverConfig>(() => {

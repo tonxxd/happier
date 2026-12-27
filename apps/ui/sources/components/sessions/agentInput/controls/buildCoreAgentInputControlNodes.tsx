@@ -97,9 +97,7 @@ export function buildCoreAgentInputControlNodes(params: Readonly<{
     const actionMenuChip = params.hasActionMenuPopoverSections ? createActionMenuTriggerChip({
         anchorRef: params.actionMenuAnchorRef,
         tint: params.tint,
-        showLabel: params.showChipLabels,
         chipStyle: params.chipStyle,
-        textStyle: params.textStyle,
         onPress: params.onActionMenuPress,
     }) : null;
 

@@ -42,6 +42,10 @@ vi.mock('@/components/ui/forms/MultiTextInput', () => ({
     },
 }));
 
+vi.mock('@/agents/registry/AgentIcon', () => ({
+    AgentIcon: (props: Record<string, unknown>) => React.createElement('AgentIcon', props, null),
+}));
+
 let storageSettings: Settings = {
     ...settingsDefaults,
     profiles: [],
@@ -148,8 +152,50 @@ describe('AgentInput (action bar auto layout)', () => {
         expect(keyboardMockState.callCount).toBe(0);
     });
 
-    it('uses the scrollable action bar layout in auto mode on sub-tablet widths', async () => {
+    it('shows only model, attachments, goal and the menu in auto mode, on phones and on the web', async () => {
+        for (const platform of ['ios', 'web'] as const) {
+            layoutMockState.platform = platform;
+            vi.resetModules();
+            const { AgentInput } = await import('./AgentInput');
+            const chip = (controlId: 'attachments' | 'goal' | 'mcp') => ({
+                key: controlId,
+                controlId,
+                collapsedAction: () => ({ id: controlId, label: controlId, onPress: () => {} }),
+                render: () => React.createElement('View', { key: controlId, testID: `chip-${controlId}` }),
+            });
+
+            const screen = await renderScreen(
+                <AgentInput
+                    value=""
+                    placeholder="Type"
+                    onChangeText={() => {}}
+                    onSend={() => {}}
+                    agentType="codex"
+                    onAgentClick={() => {}}
+                    onPermissionClick={() => {}}
+                    onProfileClick={() => {}}
+                    onMachineClick={() => {}}
+                    machineName="Builder"
+                    onPathClick={() => {}}
+                    currentPath="/tmp"
+                    extraActionChips={[chip('mcp'), chip('goal'), chip('attachments')]}
+                    autocompleteKinds={[]}
+                    autocompleteSuggestions={async () => []}
+                />,
+            );
+
+            const ids = screen.tree.root
+                .findAll((node: any) => typeof node.type === 'string' && typeof node.props?.testID === 'string')
+                .map((node: any) => node.props.testID as string)
+                .filter((id: string) => id.startsWith('chip-') || /^agent-input-(agent|action-menu|permission|profile|machine|path)-(chip|button)$/.test(id));
+            expect(ids).toEqual(['agent-input-agent-chip', 'chip-attachments', 'chip-goal', 'agent-input-action-menu-button']);
+            await screen.unmount();
+        }
+    });
+
+    it('uses the scrollable action bar layout when it is selected', async () => {
         storageSettings = { ...storageSettings, agentInputChipDensity: 'labels' };
+        storageSettings = { ...storageSettings, agentInputActionBarLayout: 'scroll' };
         vi.resetModules();
         const { AgentInput } = await import('./AgentInput');
 
@@ -645,6 +691,7 @@ describe('AgentInput (action bar auto layout)', () => {
 
     it('keeps mobile action controls in two visible scrollable chip rows without the keyboard', async () => {
         keyboardMockState.height = 0;
+        storageSettings = { ...storageSettings, agentInputActionBarLayout: 'scroll' };
         vi.resetModules();
         const { AgentInput } = await import('./AgentInput');
 
@@ -685,6 +732,7 @@ describe('AgentInput (action bar auto layout)', () => {
 
     it('keeps the path chip label visible even when chip density is icons', async () => {
         storageSettings = { ...storageSettings, agentInputChipDensity: 'icons' };
+        storageSettings = { ...storageSettings, agentInputActionBarLayout: 'scroll' };
         vi.resetModules();
         const { AgentInput } = await import('./AgentInput');
 

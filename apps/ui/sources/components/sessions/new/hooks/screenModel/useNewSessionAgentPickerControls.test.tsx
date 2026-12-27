@@ -110,6 +110,60 @@ describe('useNewSessionAgentPickerControls', () => {
         await hook.unmount();
     });
 
+    it('offers one all-models view whose choice sets profile, engine and model together', async () => {
+        const onSelectModelProfile = vi.fn();
+        const setBackendTarget = vi.fn();
+        const setModelMode = vi.fn();
+        const profile = {
+            id: 'open-models',
+            name: 'Open models',
+            compatibility: { claude: false, codex: true },
+            compatibilityByTargetKey: {},
+        } as any;
+        const hook = await renderHook(() => useNewSessionAgentPickerControls(buildAgentPickerHookParams({
+            useProfiles: true,
+            profileMap: new Map([[profile.id, profile]]),
+            setBackendTarget,
+            setModelMode: setModelMode as any,
+            onSelectModelProfile,
+        })));
+
+        const options = hook.getCurrent().agentPickerOptions ?? [];
+        expect(options.map((option) => option.id)).toEqual(['all-models']);
+        expect(hook.getCurrent().agentPickerSelectedOptionId).toBe('all-models');
+
+        const detail = options[0]?.renderDetailContent?.() as React.ReactElement<any>;
+        expect(detail.props.routes.map((route: any) => [route.entry.targetKey, route.profileId])).toEqual([
+            ['agent:claude', null],
+            ['agent:codex', 'open-models'],
+        ]);
+
+        detail.props.onSelectModel(detail.props.routes[1], 'qwen-max', {});
+        expect(onSelectModelProfile).toHaveBeenCalledWith('open-models');
+        expect(setBackendTarget).toHaveBeenCalledWith({ kind: 'builtInAgent', agentId: 'codex' });
+        expect(setModelMode).toHaveBeenCalledWith('qwen-max');
+
+        detail.props.onSelectModel(detail.props.routes[0], 'claude-opus', {});
+        expect(onSelectModelProfile).toHaveBeenLastCalledWith(null);
+    });
+
+    it('lists models from every engine present on the machine, signed in or not, plus the one in use', async () => {
+        const routesFor = async (selectedAgentId: string) => {
+            const hook = await renderHook(() => useNewSessionAgentPickerControls(buildAgentPickerHookParams({
+                onSelectModelProfile: vi.fn(),
+                // Profiles and connected accounts sign in on their own, so a signed-out default login is no reason to hide models.
+                isBackendEntrySelectable: (entry) => entry.targetKey !== 'agent:claude',
+                isBackendEntryInstalled: (entry) => entry.targetKey === 'agent:claude',
+                selectedBackendEntry: null,
+                selectedBackendTargetKey: `agent:${selectedAgentId}`,
+            })));
+            const detail = hook.getCurrent().agentPickerOptions?.[0]?.renderDetailContent?.() as React.ReactElement<any>;
+            return detail.props.routes.map((route: any) => route.entry.targetKey);
+        };
+        expect(await routesFor('claude')).toEqual(['agent:claude']);
+        expect(await routesFor('codex')).toEqual(['agent:claude', 'agent:codex']);
+    });
+
     it('keeps all backend options visible, suppresses redundant compatible subtitles, and disables entries that are incompatible with the selected profile', async () => {
         const setBackendTarget = vi.fn();
 

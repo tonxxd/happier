@@ -219,6 +219,12 @@ export function useNewSessionAvailabilityState(params: Readonly<{
         return isAgentSelectable(entry.builtInAgentId ?? resolveProviderAgentIdForBackendTarget(entry.target));
     }, [isAgentSelectable]);
 
+    const isBackendEntryInstalled = React.useCallback((entry: ResolvedBackendCatalogEntry): boolean => {
+        if (entry.family === 'configuredAcpBackend') return true;
+        const agentId = entry.builtInAgentId ?? resolveProviderAgentIdForBackendTarget(entry.target);
+        return stableCliAvailabilityAvailable[agentId] === true || selectableWithoutCliByAgentId[agentId] === true;
+    }, [selectableWithoutCliByAgentId, stableCliAvailabilityAvailable]);
+
     const selectedMachineOnline = React.useMemo(() => {
         if (!params.selectedMachineId) return false;
         const machine = params.selectedMachine;
@@ -411,6 +417,7 @@ export function useNewSessionAvailabilityState(params: Readonly<{
         selectableWithoutCliByAgentId,
         isAgentSelectable,
         isBackendEntrySelectable,
+        isBackendEntryInstalled,
         isCliBannerDismissed,
         dismissCliBanner,
         getCompatibleProfileBackendEntries,

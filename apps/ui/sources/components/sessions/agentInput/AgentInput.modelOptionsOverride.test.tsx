@@ -1028,65 +1028,6 @@ describe('AgentInput (modelOptionsOverride)', () => {
         expect(screen.findByTestId('agent-input-content-popover')).toBeTruthy();
     });
 
-    it('closes the collapsed action menu when opening the permission chip popover', async () => {
-        mockAgentInputActionBarLayout = 'collapsed';
-
-        try {
-            const screen = await renderScreen(React.createElement(AgentInput, {
-                        value: 'hello',
-                        placeholder: 'placeholder',
-                        onChangeText: () => {},
-                        onSend: () => {},
-                        autocompleteKinds: [],
-                        autocompleteSuggestions: async () => [],
-                        agentType: 'codex',
-                        permissionMode: 'default',
-                        onPermissionModeChange: () => {},
-                        modelMode: 'default',
-                        onModelModeChange: () => {},
-                    } as any));
-            expect(screen.findByTestId('agent-input-action-menu-button')).toBeTruthy();
-            await screen.pressByTestIdAsync('agent-input-action-menu-button');
-
-            expect(screen.findByTestId('agent-input-action-menu-overlay')).toBeTruthy();
-            await screen.pressByTestIdAsync('agent-input-permission-chip');
-            expect(screen.findByTestId('agent-input-action-menu-overlay')).toBeNull();
-            expect(screen.findByTestId('agent-input-content-popover')).toBeTruthy();
-        } finally {
-            mockAgentInputActionBarLayout = 'wrap';
-        }
-    });
-
-    it('reopens collapsed settings through the shared content popover transport after closing the permission chip popover', async () => {
-        mockAgentInputActionBarLayout = 'collapsed';
-
-        try {
-            const screen = await renderScreen(React.createElement(AgentInput, {
-                        value: 'hello',
-                        placeholder: 'placeholder',
-                        onChangeText: () => {},
-                        onSend: () => {},
-                        autocompleteKinds: [],
-                        autocompleteSuggestions: async () => [],
-                        agentType: 'codex',
-                        permissionMode: 'default',
-                        onPermissionModeChange: () => {},
-                        modelMode: 'default',
-                        onModelModeChange: () => {},
-                    } as any));
-            await screen.pressByTestIdAsync('agent-input-permission-chip');
-            expect(screen.findByTestId('agent-input-content-popover')).toBeTruthy();
-
-            expect(screen.findByTestId('agent-input-action-menu-button')).toBeTruthy();
-            await screen.pressByTestIdAsync('agent-input-action-menu-button');
-
-            expect(screen.findByTestId('agent-input-content-popover')).toBeTruthy();
-            expect(screen.findByTestId('agent-input-action-menu-overlay')).toBeTruthy();
-        } finally {
-            mockAgentInputActionBarLayout = 'wrap';
-        }
-    });
-
     it('opens the agent chip with the shared chip popover when engine picker props are provided', async () => {
         const onAgentPickerSelect = vi.fn();
         modalShowMock.mockReset();
@@ -1560,7 +1501,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
         expect(lastPopoverProps?.maxWidthCap).toBe(570);
     });
 
-    it('uses the collapsed settings action as a launcher for the shared engine picker when agent picker options exist', async () => {
+    it('opens the engine picker from the model chip in the collapsed toolbar instead of its menu', async () => {
         mockAgentInputActionBarLayout = 'collapsed';
         lastModelPickerOverlayProps = null;
         lastPopoverProps = null;
@@ -1587,20 +1528,10 @@ describe('AgentInput (modelOptionsOverride)', () => {
                             },
                         },
                     } as any));
-            expect(screen.findByTestId('agent-input-action-menu-button')).toBeTruthy();
-            await screen.pressByTestIdAsync('agent-input-action-menu-button');
+            await screen.pressByTestIdAsync('agent-input-agent-chip');
 
-            expect(screen.findByTestId('agent-input-action-menu-overlay')).toBeTruthy();
-            expect(lastModelPickerOverlayProps).toBeNull();
-
-            const engineAction = findTestInstanceByTypeContainingText(screen.tree, 'Pressable', 'Session Model');
-            expect(engineAction).toBeTruthy();
-
-            await pressTestInstanceAsync(engineAction, 'Session Model pressable');
-
-            expect(screen.findByTestId('agent-input-action-menu-overlay')).toBeNull();
             expect(screen.findByTestId('agent-input-chip-picker-popover')).toBeTruthy();
-            expect(lastPopoverProps?.anchorRef).toBe(screen.findByTestId('agent-input-action-menu-button')!.props.ref);
+            expect(lastPopoverProps?.anchorRef).toBe(screen.findByTestId('agent-input-agent-chip')!.props.ref);
             expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['default', 'session-model']);
         } finally {
             mockAgentInputActionBarLayout = 'wrap';

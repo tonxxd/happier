@@ -505,11 +505,12 @@ describe('useNewSessionScreenModel (draft hydration — core)', () => {
 
         expect(model?.simpleProps?.agentType).toBe('codex');
 
-        const claudeOption = model?.simpleProps?.agentPickerOptions?.find?.((option: { id: string }) => option.id === 'agent:claude');
-        expect(claudeOption).toBeTruthy();
+        const detail = model?.simpleProps?.agentPickerOptions?.[0]?.renderDetailContent?.();
+        const claudeRoute = detail?.props.routes.find((route: { entry: { targetKey: string } }) => route.entry.targetKey === 'agent:claude');
+        expect(claudeRoute).toBeTruthy();
 
         await act(async () => {
-            claudeOption?.onSelectImmediate?.();
+            detail.props.onSelectModel(claudeRoute, 'default', {});
             await flushHookEffects({ cycles: 1, turns: 2 });
         });
 

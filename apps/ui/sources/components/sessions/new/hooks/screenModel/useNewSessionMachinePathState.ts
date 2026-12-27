@@ -26,6 +26,8 @@ function normalizePathParam(raw: unknown): string {
 export function useNewSessionMachinePathState(params: Readonly<{
     machines: ReadonlyArray<Machine>;
     recentMachinePaths: unknown;
+    /** Machines the user starred; an online one is the default for a new session. */
+    favoriteMachineIds?: readonly string[];
     sessions?: ReadonlyArray<Session | string> | null | undefined;
     machineIdParam: unknown;
     pathParam: unknown;
@@ -51,9 +53,12 @@ export function useNewSessionMachinePathState(params: Readonly<{
     });
 
     const resolveMachineId = React.useCallback((preferredMachineId: string | null): string | null => {
+        const favoriteMachineId = params.favoriteMachineIds?.find((id) => (
+            params.machines.some((machine) => machine.id === id && isMachineOnline(machine))
+        )) ?? null;
         const preferredOnlineMachineId = resolvePreferredMachineId({
             machines: params.machines,
-            preferredMachineId,
+            preferredMachineId: preferredMachineId ?? favoriteMachineId,
             recentMachinePaths,
             onlineOnly: true,
         });
@@ -63,7 +68,7 @@ export function useNewSessionMachinePathState(params: Readonly<{
             preferredMachineId,
             recentMachinePaths,
         });
-    }, [params.machines, recentMachinePaths]);
+    }, [params.favoriteMachineIds, params.machines, recentMachinePaths]);
 
     const getBestPathForMachine = React.useCallback((machineId: string | null): string => {
         if (!machineId) return '';

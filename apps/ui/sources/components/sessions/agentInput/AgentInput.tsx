@@ -1708,12 +1708,8 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
     }, [agentInputChipDensity]);
 
     const effectiveActionBarLayout = React.useMemo<'wrap' | 'scroll' | 'collapsed'>(() => {
-        return resolveAgentInputActionBarLayout({
-            configuredLayout: agentInputActionBarLayout,
-            platform: Platform.OS,
-            isMobileLayout: isMobileLayoutWidth(screenWidth),
-        });
-    }, [agentInputActionBarLayout, screenWidth]);
+        return resolveAgentInputActionBarLayout(agentInputActionBarLayout);
+    }, [agentInputActionBarLayout]);
 
     // In labels mode: always show; in icons mode: never show; in auto: show for 'always' policy chips.
     const showChipLabels = effectiveChipDensity === 'labels' || effectiveChipDensity === 'auto';
@@ -2437,6 +2433,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         sessionModePickerAnchor,
         closeSessionModePicker,
         showPermissionPopover,
+        permissionPopoverAnchor,
         closePermissionPopover,
         showMachinePopover,
         machinePopoverAnchor,
@@ -2763,6 +2760,10 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
             }
             openSelectionOverlay('collapsedExtra', 'actionMenu', chipKey);
         },
+        // Unlike the badge, this is never blank, so the menu always offers permissions.
+        permissionLabel: effectivePermissionLabel,
+        hasPermissionPopover: Boolean(props.onPermissionModeChange),
+        onPermissionClick: props.onPermissionClick,
         sessionModeLabel: sessionModeChipControl?.label ?? null,
         sessionModeChipInteraction,
         onSessionModeChange: props.onAcpSessionModeChange,
@@ -3300,6 +3301,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                 <AgentInputOverlayLayer
                     screenWidth={screenWidth}
                     showPermissionPopover={showPermissionPopover && Boolean(props.onPermissionModeChange)}
+                    permissionPopoverAnchor={permissionPopoverAnchor}
                     permissionChipAnchorRef={permissionChipAnchorRef}
                     onPermissionPopoverRequestClose={closePermissionPopover}
                     onPermissionSelect={handlePermissionSelect}

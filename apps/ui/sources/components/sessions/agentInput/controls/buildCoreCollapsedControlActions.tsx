@@ -28,6 +28,8 @@ export function buildCoreCollapsedControlActions(opts: Readonly<{
     onProfileClick?: () => void;
     onEnvVarsClick?: () => void;
     onAgentClick?: () => void;
+    permissionLabel?: string | null;
+    onPermissionClick?: () => void;
     sessionModeLabel?: string | null;
     onSessionModeClick?: () => void;
     onMachineClick?: () => void;
@@ -89,6 +91,19 @@ export function buildCoreCollapsedControlActions(opts: Readonly<{
                 hapticsLight();
                 opts.dismiss();
                 opts.onAgentClick?.();
+            },
+        }];
+    }
+
+    if (opts.permissionLabel && opts.onPermissionClick) {
+        controlActionsById.permission = [{
+            id: 'permission',
+            label: opts.permissionLabel,
+            icon: <Icon name="shield-check" size={ICON_SIZE.sm} color={opts.tint} />,
+            onPress: () => {
+                hapticsLight();
+                opts.dismiss();
+                opts.onPermissionClick?.();
             },
         }];
     }

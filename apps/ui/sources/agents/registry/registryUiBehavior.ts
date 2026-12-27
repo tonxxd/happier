@@ -156,6 +156,8 @@ export type AgentUiBehavior = Readonly<{
     }>;
     newSession?: Readonly<{
         observeConfiguredModel?: boolean;
+        /** The engine itself understands a leading `/goal` in the first message. */
+        acceptsGoalCommand?: boolean;
         buildNewSessionOptions?: (ctx: {
             agentId: AgentId;
             agentOptionState?: Record<string, unknown> | null;

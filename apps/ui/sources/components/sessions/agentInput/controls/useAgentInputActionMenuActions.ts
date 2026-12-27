@@ -29,6 +29,8 @@ export function useAgentInputActionMenuActions(params: Readonly<{
     onProfileClick?: () => void;
     onEnvVarsClick?: () => void;
     onAgentClick?: () => void;
+    permissionLabel?: string | null;
+    onPermissionClick?: () => void;
     sessionModeLabel?: string | null;
     onSessionModeClick?: () => void;
     onMachineClick?: () => void;
@@ -65,6 +67,8 @@ export function useAgentInputActionMenuActions(params: Readonly<{
             onProfileClick: params.onProfileClick,
             onEnvVarsClick: params.onEnvVarsClick,
             onAgentClick: params.onAgentClick,
+            permissionLabel: params.permissionLabel,
+            onPermissionClick: params.onPermissionClick,
             sessionModeLabel: params.sessionModeLabel,
             onSessionModeClick: params.onSessionModeClick,
             onMachineClick: params.onMachineClick,
@@ -95,6 +99,8 @@ export function useAgentInputActionMenuActions(params: Readonly<{
         params.onFileViewerPress,
         params.onMachineClick,
         params.onPathClick,
+        params.onPermissionClick,
+        params.permissionLabel,
         params.onProfileClick,
         params.onResumeClick,
         params.onSessionModeClick,

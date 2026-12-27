@@ -12,6 +12,8 @@ import type { NewSessionAutomationDraft } from '@/sync/domains/automations/autom
 import { sanitizeNewSessionAutomationDraft } from '@/sync/domains/automations/automationDraft';
 import { buildExecutionRunActionDraftInputForUi } from '@/sync/domains/actions/buildExecutionRunActionDraftInputForUi';
 import type { AgentId } from '@/agents/catalog/catalog';
+import { AGENTS_UI_BEHAVIOR } from '@/agents/registry/registryUiBehavior';
+import { createNewSessionGoalActionChip } from '@/components/sessions/agentInput/definitions/createNewSessionGoalActionChip';
 import type { AgentInputExtraActionChip } from '@/components/sessions/agentInput/agentInputContracts';
 import type { HandleCreateSessionOptions } from '@/components/sessions/new/hooks/useCreateNewSession';
 import type { NewSessionPromptStore } from '@/components/sessions/new/hooks/screenModel/newSessionPromptStore';
@@ -186,6 +188,15 @@ export function useNewSessionAgentInputPresentation(params: Readonly<{
         });
     }, [handleAppendLinkedPath, params.selectedMachineId, params.selectedPath, params.targetServerId]);
 
+    const goalChip = React.useMemo<AgentInputExtraActionChip | null>(() => (
+        AGENTS_UI_BEHAVIOR[params.agentType].newSession?.acceptsGoalCommand === true
+            ? createNewSessionGoalActionChip({
+                getPrompt: params.promptStore.getPrompt,
+                setPrompt: params.setSessionPrompt,
+            })
+            : null
+    ), [params.agentType, params.promptStore, params.setSessionPrompt]);
+
     const handleTranscriptStorageChange = React.useCallback((next: 'direct' | 'persisted') => {
         params.hasUserSelectedTranscriptStorageRef.current = true;
         params.setTranscriptStorage(next);
@@ -257,8 +268,8 @@ export function useNewSessionAgentInputPresentation(params: Readonly<{
         onActionShortcutPress: handleActionShortcutPress,
     });
     const combinedExtraActionChips = React.useMemo(
-        () => [linkFileChip, ...agentInputExtraActionChips],
-        [agentInputExtraActionChips, linkFileChip],
+        () => [linkFileChip, ...(goalChip ? [goalChip] : []), ...agentInputExtraActionChips],
+        [agentInputExtraActionChips, goalChip, linkFileChip],
     );
     const combinedExtraActionChipsSignature = React.useMemo(() => buildExtraActionChipsSignature({
         chips: combinedExtraActionChips,

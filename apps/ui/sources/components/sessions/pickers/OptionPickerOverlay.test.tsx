@@ -158,6 +158,32 @@ describe('OptionPickerOverlay', () => {
         expect(onSelect).toHaveBeenCalledWith('model-7');
     });
 
+    it('matches every search word across label and description, and keeps the search field when nothing matches', async () => {
+        const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
+        const options = Array.from({ length: 12 }).map((_, idx) => ({
+            value: `model-${idx}`,
+            label: `Model ${idx}`,
+            description: idx === 3 ? 'Codex · Open models' : 'Codex · Work',
+        }));
+
+        const screen = await renderScreen(<OptionPickerOverlay
+                    title="Model"
+                    options={options}
+                    selectedValue="model-0"
+                    emptyText="empty"
+                    canEnterCustomValue={false}
+                    onSelect={() => {}}
+                />);
+
+        await act(async () => { screen.changeTextByTestId('model-picker-overlay-search', 'open 3'); });
+        expect(screen.findByTestId('model-picker-overlay-option:model-3')).toBeTruthy();
+        expect(screen.findByTestId('model-picker-overlay-option:model-0')).toBeNull();
+
+        await act(async () => { screen.changeTextByTestId('model-picker-overlay-search', 'nothing'); });
+        expect(screen.findByTestId('model-picker-overlay-no-matches')).toBeTruthy();
+        expect(screen.findByTestId('model-picker-overlay-search')).toBeTruthy();
+    });
+
     it('renders empty text when there are no options', async () => {
         const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
 

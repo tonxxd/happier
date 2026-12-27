@@ -28,12 +28,11 @@ vi.mock('@/agents/catalog/catalog', () => ({
 }));
 
 describe('useAgentInputActionMenuControls', () => {
-    it('opens the collapsed Agent picker when Agent options are available', async () => {
-        const onAgentPickerIntent = vi.fn();
+    it('opens the permission popover from the collapsed action menu', async () => {
         const hook = await renderHook(() => {
             const controller = useAgentInputSelectionOverlayController({
                 shouldRenderSessionModeChip: false,
-                canChangePermission: false,
+                canChangePermission: true,
                 hasMachinePopover: false,
                 hasPathPopover: false,
                 hasResumePopover: false,
@@ -52,7 +51,6 @@ describe('useAgentInputActionMenuControls', () => {
                     resetSelectionOverlays: controller.resetSelectionOverlays,
                     inputRef: { current: { blur: vi.fn() } } as React.RefObject<{ blur?: () => void } | null>,
                     hasAgentPickerOptions: true,
-                    onAgentPickerIntent,
                     actionBarIsCollapsed: true,
                     hasAnyActions: true,
                     tint: '#fff',
@@ -61,6 +59,8 @@ describe('useAgentInputActionMenuControls', () => {
                     profileLabel: null,
                     profileIcon: 'person-outline',
                     openCollapsedOptionsPopover: () => {},
+                    permissionLabel: 'Default',
+                    hasPermissionPopover: true,
                     sessionModeLabel: null,
                     sessionModeChipInteraction: null,
                     shouldExposeSessionModeAction: false,
@@ -74,11 +74,10 @@ describe('useAgentInputActionMenuControls', () => {
         });
 
         await act(async () => {
-            hook.getCurrent().actionMenuActions.find((action) => action.id === 'agent')?.onPress?.();
+            hook.getCurrent().actionMenuActions.find((action) => action.id === 'permission')?.onPress?.();
         });
 
-        expect(hook.getCurrent().activeSelectionOverlay).toEqual({ id: 'agent', anchor: 'actionMenu' });
-        expect(onAgentPickerIntent).toHaveBeenCalledTimes(1);
+        expect(hook.getCurrent().activeSelectionOverlay).toEqual({ id: 'permission', anchor: 'actionMenu' });
         await hook.unmount();
     });
 

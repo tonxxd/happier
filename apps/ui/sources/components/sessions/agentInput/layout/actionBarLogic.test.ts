@@ -14,25 +14,14 @@ describe('agentInput/actionBarLogic', () => {
         expect(shouldShowSecondaryControlRow('collapsed', true)).toBe(false);
     });
 
-    it('resolves auto layout to scroll on web so controls stay in two compact rows', () => {
-        expect(resolveAgentInputActionBarLayout({
-            configuredLayout: 'auto',
-            platform: 'web',
-            isMobileLayout: false,
-        })).toBe('scroll');
+    it('resolves auto layout to the simplified collapsed composer', () => {
+        expect(resolveAgentInputActionBarLayout('auto')).toBe('collapsed');
+        expect(resolveAgentInputActionBarLayout(undefined)).toBe('collapsed');
     });
 
     it('preserves explicit action bar layout settings', () => {
-        expect(resolveAgentInputActionBarLayout({
-            configuredLayout: 'wrap',
-            platform: 'web',
-            isMobileLayout: false,
-        })).toBe('wrap');
-        expect(resolveAgentInputActionBarLayout({
-            configuredLayout: 'collapsed',
-            platform: 'ios',
-            isMobileLayout: true,
-        })).toBe('collapsed');
+        expect(resolveAgentInputActionBarLayout('wrap')).toBe('wrap');
+        expect(resolveAgentInputActionBarLayout('collapsed')).toBe('collapsed');
     });
 
     it('treats resume as an action (prevents collapsed menu from being empty)', () => {

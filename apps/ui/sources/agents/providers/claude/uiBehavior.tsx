@@ -55,6 +55,9 @@ export const CLAUDE_UI_BEHAVIOR_OVERRIDE: AgentUiBehavior = {
     mcpServers: {
         supportsDetectedConfigScan: true,
     },
+    newSession: {
+        acceptsGoalCommand: true,
+    },
     workState: {
         supportsEditableGoals: ({ agentId, session }) => claudeSupportsEditableGoals({ agentId, session }),
         resolveGoalActionCapabilityProfile: ({ agentId, session }) => claudeGoalActionCapabilityProfile({ agentId, session }),

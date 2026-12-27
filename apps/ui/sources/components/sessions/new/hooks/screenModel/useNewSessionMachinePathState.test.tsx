@@ -673,4 +673,26 @@ describe('useNewSessionMachinePathState', () => {
 
         await hook.unmount();
     });
+
+    it('defaults to an online starred machine over a more recently used one, but not to an offline one', async () => {
+        const machines = toMachines(
+            { id: 'laptop', metadata: { homeDir: '/Users/leeroy' }, active: true, activeAt: Date.now() },
+            { id: 'server', metadata: { homeDir: '/home/leeroy' }, active: true, activeAt: Date.now() },
+            { id: 'offline', metadata: { homeDir: '/home/old' }, active: false, activeAt: 0 },
+        );
+        const base = {
+            machines,
+            recentMachinePaths: [{ machineId: 'laptop', path: '/Users/leeroy/repo' }],
+            machineIdParam: null,
+            pathParam: null,
+        };
+
+        const starred = await renderMachinePathState({ ...base, favoriteMachineIds: ['offline', 'server'] });
+        expect(starred.getCurrent().selectedMachineId).toBe('server');
+        await starred.unmount();
+
+        const offlineOnly = await renderMachinePathState({ ...base, favoriteMachineIds: ['offline'] });
+        expect(offlineOnly.getCurrent().selectedMachineId).toBe('laptop');
+        await offlineOnly.unmount();
+    });
 });

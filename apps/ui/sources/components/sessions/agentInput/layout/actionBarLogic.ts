@@ -45,19 +45,9 @@ export function shouldShowPathAndResumeRow(actionBarLayout: AgentInputActionBarL
     return shouldShowSecondaryControlRow(actionBarLayout, true);
 }
 
-export function resolveAgentInputActionBarLayout(params: Readonly<{
-    configuredLayout: AgentInputActionBarLayout | 'auto' | null | undefined;
-    platform: string;
-    isMobileLayout: boolean;
-}>): AgentInputActionBarLayout {
-    if (
-        params.configuredLayout === 'wrap'
-        || params.configuredLayout === 'scroll'
-        || params.configuredLayout === 'collapsed'
-    ) {
-        return params.configuredLayout;
-    }
-
-    if (params.platform === 'web') return 'scroll';
-    return params.isMobileLayout ? 'scroll' : 'wrap';
+/** `auto` is the simplified composer; the explicit layouts stay available from settings. */
+export function resolveAgentInputActionBarLayout(
+    configuredLayout: AgentInputActionBarLayout | 'auto' | null | undefined,
+): AgentInputActionBarLayout {
+    return configuredLayout === 'wrap' || configuredLayout === 'scroll' ? configuredLayout : 'collapsed';
 }

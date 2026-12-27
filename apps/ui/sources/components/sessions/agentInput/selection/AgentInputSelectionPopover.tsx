@@ -35,7 +35,8 @@ export function AgentInputSelectionPopover(props: AgentInputSelectionPopoverProp
             // Passing `null` explicitly disables boundary clamping/measurement, which breaks
             // new-session popover anchoring on native where we rely on a scroll boundary.
             boundaryRef={boundaryRef}
-            placement={popoverLayout.placement}
+            // Web has no keyboard to avoid, so the popover opens on whichever side of the composer has room.
+            placement={Platform.OS === 'web' ? 'auto-vertical' : popoverLayout.placement}
             gap={popoverLayout.gap}
             maxHeightCap={popoverLayout.maxHeightCap}
             maxWidthCap={props.maxWidthCap}

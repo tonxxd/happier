@@ -893,404 +893,53 @@ describe('useNewSessionScreenModel (installables)', () => {
         expect(model?.variant).toBe('wizard');
     });
 
-    it('builds engine picker options and applies a selected backend instead of cycling inline', async () => {
-        settingsState.codexBackendMode = 'mcp';
+    it('sets engine, profile and model together when a model is chosen from the all-models list', async () => {
+        const codexKey = buildBackendTargetKey({ kind: 'builtInAgent', agentId: 'codex' });
+        settingsState.useProfiles = true;
         settingsState.lastUsedAgent = 'claude';
+        settingsState.profiles = [{
+            id: 'profile-1',
+            name: 'Profile One',
+            environmentVariables: [],
+            defaultPermissionModeByAgent: {},
+            defaultPermissionModeByTargetKey: {},
+            defaultPersistenceModeByAgent: {},
+            defaultPersistenceModeByTargetKey: {},
+            compatibility: {},
+            compatibilityByTargetKey: { [codexKey]: true },
+            envVarRequirements: [],
+            isBuiltIn: false,
+            createdAt: 0,
+            updatedAt: 0,
+            version: '1.0.0',
+        }] as any;
+        profileCompatibilityState.isProfileCompatibleWithAnyAgent = () => true;
+        profileCompatibilityState.isProfileCompatibleWithBackendTarget = (profile: any, target: any) =>
+            profile?.compatibilityByTargetKey?.[buildBackendTargetKey(target)] ?? false;
         persistedDraft.agentType = 'claude';
+        persistedDraft.selectedProfileId = null;
         enabledAgentIdsState.value = ['claude', 'codex', 'opencode'];
         cliAvailabilityState.value = {
             timestamp: 1,
-            available: { claude: true, codex: false, opencode: true },
-        };
+            available: { claude: true, codex: true, opencode: false },
+        } as any;
 
         const hook = await renderNewSessionScreenModel();
-        let model = hook.getCurrent();
-
-        expect(model?.simpleProps?.agentType).toBe('claude');
-        expect(model?.simpleProps?.agentPickerOptions?.map((option: { id: string }) => option.id)).toEqual([
-            'agent:claude',
-            'agent:opencode',
-            'agent:codex',
+        const readDetail = () => hook.getCurrent()?.simpleProps?.agentPickerOptions?.[0]?.renderDetailContent?.() as React.ReactElement<any>;
+        expect(readDetail().props.routes.map((route: any) => [route.entry.targetKey, route.profileId])).toEqual([
+            [buildBackendTargetKey({ kind: 'builtInAgent', agentId: 'claude' }), null],
+            [codexKey, 'profile-1'],
         ]);
 
-        await invokeHookAction(() => model?.simpleProps?.onAgentPickerSelect?.('agent:opencode'));
+        await invokeHookAction(() => readDetail().props.onSelectModel(readDetail().props.routes[1], 'open-model', {}));
+        expect(hook.getCurrent()?.simpleProps?.agentType).toBe('codex');
+        expect(hook.getCurrent()?.simpleProps?.selectedProfileId).toBe('profile-1');
+        expect(hook.getCurrent()?.simpleProps?.modelMode).toBe('open-model');
 
-        model = hook.getCurrent();
-
-        expect(model?.simpleProps?.agentType).toBe('opencode');
-    });
-
-    it('renders backend picker options with engine detail previews sourced from preflight models', async () => {
-        settingsState.codexBackendMode = 'mcp';
-        settingsState.lastUsedAgent = 'claude';
-        persistedDraft.agentType = 'claude';
-        enabledAgentIdsState.value = ['claude', 'opencode'];
-        cliAvailabilityState.value = {
-            timestamp: 1,
-            available: { claude: true, codex: false, opencode: true },
-        };
-        preflightModelOptionsByTargetKeyState.value = {
-            [buildBackendTargetKey({ kind: 'builtInAgent', agentId: 'claude' })]: [
-                { value: 'default', label: 'Claude default', description: 'Uses the backend default.' },
-                { value: 'claude-3.7-sonnet', label: 'Claude 3.7 Sonnet', description: 'Balanced coding model.' },
-            ],
-            [buildBackendTargetKey({ kind: 'builtInAgent', agentId: 'opencode' })]: [
-                { value: 'default', label: 'OpenCode default', description: 'Uses the backend default.' },
-                { value: 'opencode-fast', label: 'OpenCode Fast', description: 'Lower latency coding model.' },
-            ],
-        };
-
-        const hook = await renderNewSessionScreenModel();
-        let model = hook.getCurrent();
-
-        const opencodeOption = model?.simpleProps?.agentPickerOptions?.find?.((option: { id: string }) =>
-            option.id === buildBackendTargetKey({ kind: 'builtInAgent', agentId: 'opencode' }));
-
-        const opencodeDetailContent = opencodeOption?.renderDetailContent?.() ?? opencodeOption?.detailContent ?? null;
-        expect(opencodeDetailContent).toBeTruthy();
-
-        const detailScreen = await renderScreen(<>{opencodeDetailContent}</>);
-
-        const previewItems = detailScreen.findAllByTestId('model-picker-overlay-option:opencode-fast');
-        expect(previewItems).toHaveLength(1);
-        const previewTexts = detailScreen.findAll((node) => typeof node.props?.children === 'string')
-            .map((node) => node.props.children);
-        expect(previewTexts).toContain('OpenCode Fast');
-        expect(previewTexts).toContain('Lower latency coding model.');
-    });
-
-    it('threads ACP session mode options into the session-mode control when the backend exposes them', async () => {
-        settingsState.lastUsedAgent = 'claude';
-        settingsState.acpCatalogSettingsV1 = {
-            v: 2,
-            backends: [
-                {
-                    id: 'custom-preset',
-                    name: 'custom-preset',
-                    title: 'Custom Preset',
-                    command: 'custom-acp',
-                    args: ['serve'],
-                    env: {},
-                    transportProfile: 'generic',
-                    capabilities: {
-                        supportsLoadSession: false,
-                        supportsModes: 'yes',
-                        supportsModels: 'yes',
-                        supportsConfigOptions: 'unknown',
-                        promptImageSupport: 'unknown',
-                    },
-                    createdAt: 1,
-                    updatedAt: 1,
-                },
-            ],
-        };
-        enabledAgentIdsState.value = ['claude', 'customAcp'];
-        cliAvailabilityState.value = {
-            timestamp: 1,
-            available: { claude: true, customAcp: false, codex: false, opencode: null },
-        } as any;
-        preflightSessionModeOptionsByTargetKeyState.value = {
-            [buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' })]: [
-                { id: 'plan', name: 'Plan', description: 'Structured planning mode.' },
-                { id: 'review', name: 'Review', description: 'Review and critique mode.' },
-            ],
-        };
-
-        const hook = await renderNewSessionScreenModel();
-        let model = hook.getCurrent();
-
-        const customPresetOption = model?.simpleProps?.agentPickerOptions?.find?.((option: { id: string; onApply?: () => void; renderDetailContent?: () => React.ReactNode; detailContent?: React.ReactNode }) =>
-            option.id === buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' }));
-
-        expect(customPresetOption).toBeTruthy();
-
-        const detailElement = (customPresetOption?.renderDetailContent?.() ?? customPresetOption?.detailContent) as React.ReactElement<{
-            onSelectionChange?: (selection: { modelId: string; sessionModeId: string }) => void;
-        }> | undefined;
-        expect(detailElement).toBeTruthy();
-
-        await invokeHookAction(() => {
-            detailElement?.props.onSelectionChange?.({
-                modelId: 'default',
-                sessionModeId: 'plan',
-            });
-            customPresetOption?.onApply?.();
-        });
-
-        model = hook.getCurrent();
-
-        const modeOptions = model?.simpleProps?.acpSessionModeOptions ?? [];
-        expect(modeOptions.some((option: { id: string }) => option.id === 'review')).toBe(true);
-    });
-
-    it('applies backend-specific model and ACP mode selections from the engine picker detail pane', async () => {
-        settingsState.lastUsedAgent = 'claude';
-        settingsState.acpCatalogSettingsV1 = {
-            v: 2,
-            backends: [
-                {
-                    id: 'custom-preset',
-                    name: 'custom-preset',
-                    title: 'Custom Preset',
-                    command: 'custom-acp',
-                    args: ['serve'],
-                    env: {},
-                    transportProfile: 'generic',
-                    capabilities: {
-                        supportsLoadSession: false,
-                        supportsModes: 'yes',
-                        supportsModels: 'yes',
-                        supportsConfigOptions: 'unknown',
-                        promptImageSupport: 'unknown',
-                    },
-                    createdAt: 1,
-                    updatedAt: 1,
-                },
-            ],
-        };
-        enabledAgentIdsState.value = ['claude', 'customAcp'];
-        cliAvailabilityState.value = {
-            timestamp: 1,
-            available: { claude: true, customAcp: false, codex: false, opencode: null },
-        } as any;
-        preflightModelOptionsByTargetKeyState.value = {
-            [buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' })]: [
-                { value: 'default', label: 'Preset default', description: 'Uses the backend default.' },
-                { value: 'preset-fast', label: 'Preset Fast', description: 'Fast preset model.' },
-            ],
-        };
-        preflightSessionModeOptionsByTargetKeyState.value = {
-            [buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' })]: [
-                { id: 'plan', name: 'Plan', description: 'Structured planning mode.' },
-                { id: 'review', name: 'Review', description: 'Review and critique mode.' },
-            ],
-        };
-        const hook = await renderNewSessionScreenModel();
-        let model = hook.getCurrent();
-
-        expect(model?.simpleProps?.agentType).toBe('claude');
-        expect(model?.simpleProps?.modelMode).toBe('default');
-        expect(model?.simpleProps?.acpSessionModeId).toBe('plan');
-
-        const customPresetOption = model?.simpleProps?.agentPickerOptions?.find?.((option: { id: string; onApply?: () => void; renderDetailContent?: () => React.ReactNode; detailContent?: React.ReactNode }) =>
-            option.id === buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' }));
-        const detailElement = (customPresetOption?.renderDetailContent?.() ?? customPresetOption?.detailContent) as React.ReactElement<{
-            onSelectionChange?: (selection: { modelId: string; sessionModeId: string }) => void;
-        }> | undefined;
-        expect(detailElement).toBeTruthy();
-
-        await invokeHookAction(() => {
-            detailElement?.props.onSelectionChange?.({
-                modelId: 'preset-fast',
-                sessionModeId: 'review',
-            });
-            customPresetOption?.onApply?.();
-        });
-
-        model = hook.getCurrent();
-
-        expect(model?.simpleProps?.agentType).toBe('customAcp');
-        expect(model?.simpleProps?.agentLabel).toBe('Custom Preset');
-        expect(model?.simpleProps?.modelMode).toBe('preset-fast');
-        expect(model?.simpleProps?.acpSessionModeId).toBe('review');
-    });
-
-    it('rebuilds backend picker detail content from the latest pending engine selection', async () => {
-        settingsState.lastUsedAgent = 'claude';
-        settingsState.acpCatalogSettingsV1 = {
-            v: 2,
-            backends: [
-                {
-                    id: 'custom-preset',
-                    name: 'custom-preset',
-                    title: 'Custom Preset',
-                    command: 'custom-acp',
-                    args: ['serve'],
-                    env: {},
-                    transportProfile: 'generic',
-                    capabilities: {
-                        supportsLoadSession: false,
-                        supportsModes: 'yes',
-                        supportsModels: 'yes',
-                        supportsConfigOptions: 'unknown',
-                        promptImageSupport: 'unknown',
-                    },
-                    createdAt: 1,
-                    updatedAt: 1,
-                },
-            ],
-        };
-        enabledAgentIdsState.value = ['claude', 'customAcp'];
-        cliAvailabilityState.value = {
-            timestamp: 1,
-            available: { claude: true, customAcp: false, codex: false, opencode: null },
-        } as any;
-
-        const hook = await renderNewSessionScreenModel();
-        let model = hook.getCurrent();
-
-        const customPresetOption = model?.simpleProps?.agentPickerOptions?.find?.((option: { id: string; renderDetailContent?: () => React.ReactNode }) =>
-            option.id === buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' }));
-
-        expect(typeof customPresetOption?.renderDetailContent).toBe('function');
-
-        const firstDetailElement = customPresetOption?.renderDetailContent?.() as React.ReactElement<{
-            selectedModelId?: string;
-            onSelectionChange?: (selection: { modelId: string; sessionModeId: string; configOverrides?: Record<string, string> }) => void;
-        }> | undefined;
-
-        expect(firstDetailElement?.props.selectedModelId).toBe('default');
-
-        await invokeHookAction(() => firstDetailElement?.props.onSelectionChange?.({
-            modelId: 'preset-fast',
-            sessionModeId: 'default',
-            configOverrides: {},
-        }));
-
-        const updatedDetailElement = customPresetOption?.renderDetailContent?.() as React.ReactElement<{
-            selectedModelId?: string;
-        }> | undefined;
-
-        expect(updatedDetailElement?.props.selectedModelId).toBe('preset-fast');
-    });
-
-    it('renders backend picker options with ACP config previews when the backend exposes them', async () => {
-        settingsState.lastUsedAgent = 'claude';
-        settingsState.acpCatalogSettingsV1 = {
-            v: 2,
-            backends: [
-                {
-                    id: 'custom-preset',
-                    name: 'custom-preset',
-                    title: 'Custom Preset',
-                    command: 'custom-acp',
-                    args: ['serve'],
-                    env: {},
-                    transportProfile: 'generic',
-                    capabilities: {
-                        supportsLoadSession: false,
-                        supportsModes: 'yes',
-                        supportsModels: 'yes',
-                        supportsConfigOptions: 'yes',
-                        promptImageSupport: 'unknown',
-                    },
-                    createdAt: 1,
-                    updatedAt: 1,
-                },
-            ],
-        };
-        enabledAgentIdsState.value = ['claude', 'customAcp'];
-        cliAvailabilityState.value = {
-            timestamp: 1,
-            available: { claude: true, customAcp: false, codex: false, opencode: null },
-        } as any;
-        preflightConfigOptionsByTargetKeyState.value = {
-            [buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' })]: [
-                {
-                    id: 'speed',
-                    name: 'Speed',
-                    type: 'select',
-                    currentValue: 'standard',
-                    options: [
-                        { value: 'standard', name: 'Standard' },
-                        { value: 'fast', name: 'Fast' },
-                    ],
-                },
-            ],
-        };
-
-        const hook = await renderNewSessionScreenModel();
-        let model = hook.getCurrent();
-
-        const customPresetOption = model?.simpleProps?.agentPickerOptions?.find?.((option: { id: string }) =>
-            option.id === buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' }));
-
-        const customPresetDetailContent = customPresetOption?.renderDetailContent?.() ?? customPresetOption?.detailContent ?? null;
-        expect(customPresetDetailContent).toBeTruthy();
-
-        const detailScreen = await renderScreen(<>{customPresetDetailContent}</>);
-        const configPreviewItems = detailScreen.findAllByTestId('agent-input-config-option:speed');
-        expect(configPreviewItems).toHaveLength(1);
-    });
-
-    it('applies backend-specific ACP config selections from the engine picker detail pane', async () => {
-        settingsState.lastUsedAgent = 'claude';
-        settingsState.acpCatalogSettingsV1 = {
-            v: 2,
-            backends: [
-                {
-                    id: 'custom-preset',
-                    name: 'custom-preset',
-                    title: 'Custom Preset',
-                    command: 'custom-acp',
-                    args: ['serve'],
-                    env: {},
-                    transportProfile: 'generic',
-                    capabilities: {
-                        supportsLoadSession: false,
-                        supportsModes: 'yes',
-                        supportsModels: 'yes',
-                        supportsConfigOptions: 'yes',
-                        promptImageSupport: 'unknown',
-                    },
-                    createdAt: 1,
-                    updatedAt: 1,
-                },
-            ],
-        };
-        enabledAgentIdsState.value = ['claude', 'customAcp'];
-        cliAvailabilityState.value = {
-            timestamp: 1,
-            available: { claude: true, customAcp: false, codex: false, opencode: null },
-        } as any;
-        preflightConfigOptionsByTargetKeyState.value = {
-            [buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' })]: [
-                {
-                    id: 'speed',
-                    name: 'Speed',
-                    type: 'select',
-                    currentValue: 'standard',
-                    options: [
-                        { value: 'standard', name: 'Standard' },
-                        { value: 'fast', name: 'Fast' },
-                    ],
-                },
-            ],
-        };
-        const hook = await renderNewSessionScreenModel();
-        let model = hook.getCurrent();
-
-        expect(model?.simpleProps?.acpConfigOptionOverrides).toBeNull();
-
-        const customPresetOption = model?.simpleProps?.agentPickerOptions?.find?.((option: { id: string; onApply?: () => void; renderDetailContent?: () => React.ReactNode; detailContent?: React.ReactNode }) =>
-            option.id === buildBackendTargetKey({ kind: 'configuredAcpBackend', backendId: 'custom-preset' }));
-        const detailElement = (customPresetOption?.renderDetailContent?.() ?? customPresetOption?.detailContent) as React.ReactElement<{
-            onSelectionChange?: (selection: { modelId: string; sessionModeId: string; configOverrides?: Record<string, string> }) => void;
-        }> | undefined;
-        expect(detailElement).toBeTruthy();
-
-        await invokeHookAction(() => {
-            detailElement?.props.onSelectionChange?.({
-                modelId: 'default',
-                sessionModeId: 'default',
-                configOverrides: { speed: 'fast' },
-            });
-            customPresetOption?.onApply?.();
-        });
-
-        model = hook.getCurrent();
-
-        expect(model?.simpleProps?.agentType).toBe('customAcp');
-        expect(model?.simpleProps?.acpConfigOptionOverrides).toEqual({
-            v: 1,
-            updatedAt: expect.any(Number),
-            overrides: {
-                speed: {
-                    updatedAt: expect.any(Number),
-                    value: 'fast',
-                },
-            },
-        });
+        await invokeHookAction(() => readDetail().props.onSelectModel(readDetail().props.routes[0], 'claude-model', {}));
+        expect(hook.getCurrent()?.simpleProps?.agentType).toBe('claude');
+        expect(hook.getCurrent()?.simpleProps?.selectedProfileId).toBeNull();
+        expect(hook.getCurrent()?.simpleProps?.modelMode).toBe('claude-model');
     });
 
     it('does not cycle to another unavailable agent when none are selectable', async () => {
@@ -1635,31 +1284,6 @@ describe('useNewSessionScreenModel (installables)', () => {
         expect(model?.wizardProps?.profiles.selectedProfileId).toBe('profile-1');
         expect(model?.wizardProps?.agent.agentType).toBe('codex');
         expect(model?.wizardProps?.agent.agentLabel).toBe('agentInput.agent.codex');
-    });
-
-    it('builds a picker when many selectable agents exist instead of cycling one-by-one', async () => {
-        settingsState.codexBackendMode = 'mcp';
-        settingsState.lastUsedAgent = 'claude';
-        persistedDraft.agentType = 'claude';
-        enabledAgentIdsState.value = ['claude', 'codex', 'opencode', 'gemini'];
-        cliAvailabilityState.value = {
-            timestamp: 1,
-            available: { claude: true, codex: true, opencode: true, gemini: true },
-        } as any;
-
-        const hook = await renderNewSessionScreenModel();
-        let model = hook.getCurrent();
-
-        expect(model?.simpleProps?.agentType).toBe('claude');
-        const geminiOption = model?.simpleProps?.agentPickerOptions?.find?.((option: { label: string }) =>
-            option?.label === 'agentInput.agent.gemini');
-        expect(geminiOption).toBeTruthy();
-
-        await invokeHookAction(() => model?.simpleProps?.onAgentPickerSelect?.(geminiOption?.id ?? 'agent:gemini'));
-
-        model = hook.getCurrent();
-
-        expect(model?.simpleProps?.agentType).toBe('gemini');
     });
 
     it('shows a storage chip for direct-capable agents when direct sessions are enabled', async () => {

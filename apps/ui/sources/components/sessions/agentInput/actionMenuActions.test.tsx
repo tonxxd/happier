@@ -74,7 +74,6 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'stop',
             'machine',
             'path',
@@ -118,7 +117,6 @@ describe('buildAgentInputActionMenuActions', () => {
         const actions = buildAgentInputActionMenuActions(opts);
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'stop',
             'recipient',
             'delivery',
@@ -127,7 +125,7 @@ describe('buildAgentInputActionMenuActions', () => {
         ]);
     });
 
-    it('places attachments ahead of machine and path in the collapsed control menu order', () => {
+    it('leaves the controls the toolbar keeps inline out of the collapsed menu and lists permission in it', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -145,6 +143,8 @@ describe('buildAgentInputActionMenuActions', () => {
                     onPress: () => {},
                 },
             },
+            permissionLabel: 'Read-only',
+            onPermissionClick: () => {},
             onMachineClick: () => {},
             machineName: 'Builder',
             onPathClick: () => {},
@@ -154,8 +154,7 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
-            'attachments',
+            'permission',
             'machine',
             'path',
         ]);
@@ -182,7 +181,6 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'files',
             'machine',
             'path',
@@ -216,7 +214,6 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'linked-files',
             'machine',
             'path',
@@ -250,7 +247,6 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'review-comments',
             'machine',
             'path',
@@ -284,7 +280,6 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'connected-services',
             'machine',
             'path',
@@ -318,7 +313,6 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'storage',
             'machine',
             'path',
@@ -360,7 +354,6 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'session-action:review.start',
             'session-action:subagents.delegate.start',
             'machine',
@@ -395,7 +388,6 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'new-session-mcp',
             'machine',
             'path',
@@ -429,14 +421,13 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'new-session-automate',
             'machine',
             'path',
         ]);
     });
 
-    it('places mode directly after engine in the collapsed control menu order', () => {
+    it('places mode first in the collapsed control menu order', () => {
         const actions = buildAgentInputActionMenuActions({
             actionBarIsCollapsed: true,
             hasAnyActions: true,
@@ -455,10 +446,9 @@ describe('buildAgentInputActionMenuActions', () => {
         });
 
         expect(actions.map((action) => action.id)).toEqual([
-            'agent',
             'mode',
             'stop',
         ]);
-        expect((actions[1]?.icon as any)?.props?.name).toBe('rocket-launch');
+        expect((actions[0]?.icon as any)?.props?.name).toBe('rocket-launch');
     });
 });

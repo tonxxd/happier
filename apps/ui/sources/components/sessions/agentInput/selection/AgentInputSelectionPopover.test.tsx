@@ -73,7 +73,8 @@ describe('AgentInputSelectionPopover', () => {
         expect(capturedPopoverProps.current?.anchorRef).toBe(anchorRef);
         // On web, AgentInput popovers should default to the viewport boundary (ignore any boundary provider).
         expect(capturedPopoverProps.current?.boundaryRef).toBeNull();
-        expect(capturedPopoverProps.current?.placement).toBe('top');
+        // The new-session composer sits near the top of its sheet, where opening upwards leaves no room.
+        expect(capturedPopoverProps.current?.placement).toBe('auto-vertical');
         expect(capturedPopoverProps.current?.maxHeightCap).toBe(480);
         expect(capturedPopoverProps.current?.maxWidthCap).toBe(512);
         expect(capturedPopoverProps.current?.edgePadding).toEqual({ horizontal: 16 });

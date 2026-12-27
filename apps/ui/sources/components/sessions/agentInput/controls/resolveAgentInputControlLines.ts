@@ -3,6 +3,9 @@ import type { AgentInputActionBarLayout } from '@/components/sessions/agentInput
 import { AGENT_INPUT_CONTROL_REGISTRY, findAgentInputControlDescriptor } from './agentInputControlRegistry';
 import type { AgentInputControlId, AgentInputResolvedControlLines } from './agentInputControlTypes';
 
+/** Controls the collapsed composer keeps visible, in display order. Everything else lives in its menu. */
+const COLLAPSED_INLINE_CONTROL_IDS: readonly AgentInputControlId[] = ['engine', 'attachments', 'goal', 'actionMenu'];
+
 function sortControlIdsInRegistryOrder(controlIds: readonly AgentInputControlId[]): AgentInputControlId[] {
     const requested = new Set(controlIds);
     return AGENT_INPUT_CONTROL_REGISTRY
@@ -19,9 +22,9 @@ export function resolveAgentInputControlLines(params: Readonly<{
     if (params.layout === 'collapsed') {
         return {
             layout: params.layout,
-            primary: [],
+            primary: COLLAPSED_INLINE_CONTROL_IDS.filter((controlId) => orderedControlIds.includes(controlId)),
             secondary: [],
-            collapsed: orderedControlIds,
+            collapsed: orderedControlIds.filter((controlId) => !COLLAPSED_INLINE_CONTROL_IDS.includes(controlId)),
         };
     }
 

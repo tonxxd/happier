@@ -44,6 +44,10 @@ export function useAgentInputActionMenuControls(params: Readonly<{
     sessionId?: string;
     extraActionChips?: readonly AgentInputExtraActionChip[];
     openCollapsedOptionsPopover: (chipKey: string | null) => void;
+    permissionLabel?: string | null;
+    /** The permission popover is available; otherwise `onPermissionClick` owns the press. */
+    hasPermissionPopover?: boolean;
+    onPermissionClick?: () => void;
     sessionModeLabel?: string | null;
     sessionModeChipInteraction?: ChipOptionInteraction<string> | null;
     onSessionModeChange?: (modeId: string) => void;
@@ -131,6 +135,14 @@ export function useAgentInputActionMenuControls(params: Readonly<{
         params.onAgentClick?.();
     }, [params.closeSelectionOverlay, params.hasAgentPickerOptions, params.onAgentClick, params.onAgentPickerIntent, params.openSelectionOverlay]);
 
+    const handleActionMenuPermissionClick = React.useCallback(() => {
+        if (params.hasPermissionPopover) {
+            params.openSelectionOverlay('permission', 'actionMenu');
+            return;
+        }
+        params.onPermissionClick?.();
+    }, [params.hasPermissionPopover, params.onPermissionClick, params.openSelectionOverlay]);
+
     const handleActionMenuSessionModeClick = React.useCallback(() => {
         if (params.sessionModeChipInteraction?.kind === 'cycle') {
             params.onSessionModeChange?.(params.sessionModeChipInteraction.nextOptionId);
@@ -170,6 +182,10 @@ export function useAgentInputActionMenuControls(params: Readonly<{
         onProfileClick: params.hasProfile ? handleActionMenuProfileClick : undefined,
         onEnvVarsClick: params.hasEnvVars ? handleActionMenuEnvVarsClick : undefined,
         onAgentClick: params.hasAgent ? handleActionMenuAgentClick : undefined,
+        permissionLabel: params.permissionLabel,
+        onPermissionClick: (params.hasPermissionPopover || params.onPermissionClick)
+            ? handleActionMenuPermissionClick
+            : undefined,
         sessionModeLabel: params.shouldExposeSessionModeAction ? (params.sessionModeLabel ?? null) : null,
         onSessionModeClick: params.shouldExposeSessionModeAction ? handleActionMenuSessionModeClick : undefined,
         onMachineClick: (params.onMachineClick || params.machinePopover) ? handleActionMenuMachineClick : undefined,

@@ -25,6 +25,7 @@ function buildDefaultOverlayLayerFixture(): AgentInputOverlayLayerProps {
         screenWidth: 800,
 
         showPermissionPopover: false,
+        permissionPopoverAnchor: 'chip',
         permissionChipAnchorRef: sharedRef,
         onPermissionPopoverRequestClose: () => {},
         onPermissionSelect: () => {},
