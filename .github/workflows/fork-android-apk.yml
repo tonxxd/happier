@@ -1,0 +1,126 @@
+name: Fork — Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - simple-composer
+    paths:
+      - 'apps/ui/**'
+      - 'packages/**'
+      - 'patches/**'
+      - 'yarn.lock'
+      - '.github/workflows/fork-android-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build signed APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+      EXPO_APP_LOCAL_CONFIG_PATH: ./app.fork.cjs
+      EXPO_PUBLIC_HAPPIER_BUILD_FEATURES_DENY: updates.ota
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .node-version
+
+      - name: Load canonical native build environment
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          import { resolveEasBuildProfileEnv } from './scripts/pipeline/expo/resolve-eas-build-profile-env.mjs';
+          const env = resolveEasBuildProfileEnv({ easJsonPath: 'apps/ui/eas.json', profileId: 'production-apk' });
+          for (const [key, value] of Object.entries(env)) appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\n`);
+          NODE
+
+      - name: Select hosted Android Java toolchain
+        run: |
+          test -d "$JAVA_HOME_17_X64"
+          test -d "$ANDROID_HOME"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+
+      - name: Enable Corepack
+        uses: ./.github/actions/enable-corepack-yarn
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-yarn-dependencies
+        with:
+          args: --frozen-lockfile --ignore-engines
+
+      - name: Prepare UI workspaces
+        working-directory: apps/ui
+        run: node scripts/ensureWorkspacePackagesBuilt.mjs
+
+      - name: Generate native project
+        working-directory: apps/ui
+        run: yarn -s expo prebuild --platform android --no-install
+
+      - name: Apply canonical native patches
+        working-directory: apps/ui
+        run: yarn -s eas-build-post-install
+
+      - name: Read native cache inputs
+        id: native_cache_inputs
+        run: node scripts/pipeline/expo/native-build-cache-inputs.mjs HEAD android
+
+      - name: Restore Android native build inputs
+        id: android_native_cache
+        uses: ./.github/actions/cache-android-native-inputs
+        with:
+          digest: ${{ steps.native_cache_inputs.outputs.digest }}
+
+      - name: Build release APK
+        working-directory: apps/ui/android
+        run: ./gradlew :app:assembleRelease -x lintVitalRelease -x lintVitalAnalyzeRelease
+
+      - name: Save Android native build inputs
+        if: steps.android_native_cache.outputs.save-key != ''
+        uses: ./.github/actions/cache-android-native-inputs
+        with:
+          save-key: ${{ steps.android_native_cache.outputs.save-key }}
+
+      - name: Sign and verify APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FORK_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FORK_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          keystore="$RUNNER_TEMP/fork.p12"
+          trap 'rm -f "$keystore"' EXIT
+          (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore")
+          built=(apps/ui/android/app/build/outputs/apk/release/*.apk)
+          test "${#built[@]}" -eq 1
+          mkdir -p dist
+          apk="dist/happier-lite-${GITHUB_RUN_NUMBER}.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-pass env:KEYSTORE_PASSWORD --out "$apk" "${built[0]}"
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -E "^package: name='dev.happierlite.app'"
+          "$tools/aapt2" dump badging "$apk" | grep -E "^application-label:'Happier Lite'"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: happier-lite-android
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
