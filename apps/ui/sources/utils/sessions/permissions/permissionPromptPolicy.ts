@@ -59,3 +59,21 @@ export function isPendingUserActionRequest(params: Readonly<{
         params.permissionStatus === 'pending'
     );
 }
+
+/**
+ * Whether a pending question is answered above the message box instead of in the chat.
+ *
+ * Both places ask here, so a question can be answered in exactly one of them. A chat the user cannot
+ * approve in keeps the whole question in the transcript, where its options stay readable.
+ */
+export function isQuestionAnsweredInComposer(params: Readonly<{
+    toolName: string;
+    requestKind?: unknown;
+    promptSurface: ResolvedPermissionPromptSurface;
+    canApprovePermissions: boolean;
+}>): boolean {
+    return params.promptSurface === 'composer'
+        && params.canApprovePermissions
+        && isAskUserQuestionToolName(params.toolName)
+        && resolveAgentRequestKind(params) === 'user_action';
+}

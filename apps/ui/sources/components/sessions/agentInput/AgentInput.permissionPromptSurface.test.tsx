@@ -86,8 +86,8 @@ vi.mock('@/components/tools/shell/permissions/PermissionFooter', () => ({
 vi.mock('@/components/tools/shell/permissions/PermissionPromptCard', () => ({
     PermissionPromptCard: (props: any) => React.createElement('PermissionPromptCard', props),
 }));
-vi.mock('@/components/tools/shell/userActions/UserActionPromptCard', () => ({
-    UserActionPromptCard: (props: any) => React.createElement('UserActionPromptCard', props),
+vi.mock('@/components/tools/shell/userActions/QuestionPromptCard', () => ({
+    QuestionPromptCard: (props: any) => React.createElement('QuestionPromptCard', props),
 }));
 vi.mock('@/components/tools/shell/approvals/ApprovalPromptCard', () => ({
     ApprovalPromptCard: (props: any) => React.createElement('ApprovalPromptCard', props),
@@ -320,6 +320,9 @@ function hasAncestor(node: { parent?: unknown } | null | undefined, ancestor: un
     return false;
 }
 
+const QUESTION_REQUEST = { id: 'q1', tool: 'AskUserQuestion', kind: 'user_action' as const, arguments: { questions: [{ header: 'Mode', question: 'Create?', options: [{ label: 'Yes', description: 'Create it' }], multiSelect: false }] }, createdAt: 1 };
+const PLAN_REQUEST = { id: 'plan1', tool: 'ExitPlanMode', kind: 'user_action' as const, arguments: { plan: 'Do it' }, createdAt: 2 };
+
 describe('AgentInput (permission prompt surface)', () => {
     beforeEach(() => {
         layoutMockState.platform = 'ios';
@@ -397,7 +400,7 @@ describe('AgentInput (permission prompt surface)', () => {
         act(() => tree.unmount());
     });
 
-    it('does not show user action cards in the composer when surface is composer', async () => {
+    it('shows questions in the composer when surface is composer', async () => {
         permissionPromptSurfaceSetting.value = 'composer';
         const { AgentInput } = await import('./AgentInput');
         let tree!: renderer.ReactTestRenderer;
@@ -409,16 +412,17 @@ describe('AgentInput (permission prompt surface)', () => {
                     autocompleteKinds={[]}
                     autocompleteSuggestions={async () => []}
                     sessionId="s1"
-                    {...({ userActionRequests: [{ id: 'q1', tool: 'AskUserQuestion', kind: 'user_action', arguments: { questions: [{ header: 'Mode', question: 'Create?', options: [{ label: 'Yes', description: 'Create it' }], multiSelect: false }] }, createdAt: 1 }] } as any)}
+                    permissionRequests={[QUESTION_REQUEST, PLAN_REQUEST]}
                     connectionStatus={null as any}
                 />)).tree;
 
-        expect(tree.findAllByType('UserActionPromptCard' as any)).toHaveLength(0);
-        expect(tree.root.findAllByProps({ testID: 'agentInput.permissionRequests.chrome' })).toHaveLength(0);
+        // Only questions move here; a plan approval keeps its place in the chat.
+        expect(tree.findAllByType('QuestionPromptCard' as any).map((card: any) => card.props.request.id)).toEqual(['q1']);
+        expect(tree.findAllByType('PermissionPromptCard' as any)).toHaveLength(0);
         act(() => tree.unmount());
     });
 
-    it('does not show user action cards in the composer when surface is transcript', async () => {
+    it('keeps questions out of the composer when surface is transcript', async () => {
         permissionPromptSurfaceSetting.value = 'transcript';
         const { AgentInput } = await import('./AgentInput');
         let tree!: renderer.ReactTestRenderer;
@@ -430,11 +434,32 @@ describe('AgentInput (permission prompt surface)', () => {
                     autocompleteKinds={[]}
                     autocompleteSuggestions={async () => []}
                     sessionId="s1"
-                    {...({ userActionRequests: [{ id: 'q1', tool: 'AskUserQuestion', kind: 'user_action', arguments: { questions: [{ header: 'Mode', question: 'Create?', options: [{ label: 'Yes', description: 'Create it' }], multiSelect: false }] }, createdAt: 1 }] } as any)}
+                    permissionRequests={[QUESTION_REQUEST, PLAN_REQUEST]}
                     connectionStatus={null as any}
                 />)).tree;
 
-        expect(tree.findAllByType('UserActionPromptCard' as any)).toHaveLength(0);
+        expect(tree.findAllByType('QuestionPromptCard' as any)).toHaveLength(0);
+        expect(tree.root.findAllByProps({ testID: 'agentInput.permissionRequests.chrome' })).toHaveLength(0);
+        act(() => tree.unmount());
+    });
+
+    it('leaves the question in the chat when it cannot be answered here', async () => {
+        const { AgentInput } = await import('./AgentInput');
+        const tree = (await renderScreen(<AgentInput
+                    placeholder="x"
+                    value=""
+                    onChangeText={() => {}}
+                    onSend={() => {}}
+                    autocompleteKinds={[]}
+                    autocompleteSuggestions={async () => []}
+                    sessionId="s1"
+                    permissionRequests={[QUESTION_REQUEST]}
+                    canApprovePermissions={false}
+                    permissionDisabledReason="readOnly"
+                    connectionStatus={null as any}
+                />)).tree;
+
+        expect(tree.findAllByType('QuestionPromptCard' as any)).toHaveLength(0);
         expect(tree.root.findAllByProps({ testID: 'agentInput.permissionRequests.chrome' })).toHaveLength(0);
         act(() => tree.unmount());
     });

@@ -269,6 +269,30 @@ describe('ToolTimelineRow (tap action)', () => {
         expect(screen.getTextContent()).not.toContain('status.actionRequired');
     });
 
+    it.each([
+        { surface: 'composer', forced: false, canApprove: true, answeredInComposer: true },
+        { surface: 'transcript', forced: false, canApprove: true, answeredInComposer: false },
+        // A details view without its own message box, and a chat the user cannot approve in.
+        { surface: 'composer', forced: true, canApprove: true, answeredInComposer: false },
+        { surface: 'composer', forced: false, canApprove: false, answeredInComposer: false },
+    ])('tells a pending question where it is answered: %o', async ({ surface, forced, canApprove, answeredInComposer }) => {
+        settings.permissionPromptSurface = surface;
+        await renderToolTimelineRow({
+            tool: {
+                name: 'AskUserQuestion',
+                state: 'running',
+                completedAt: null,
+                permission: { id: 'perm-1', status: 'pending', kind: 'user_action' },
+            },
+            sessionId: 's1',
+            messageId: 'm1',
+            forcePermissionPromptsInTranscript: forced,
+            interaction: { canSendMessages: true, canApprovePermissions: canApprove },
+        });
+
+        expect(specificToolViewMock.mock.lastCall?.[0].answeredInComposer).toBe(answeredInComposer);
+    });
+
     it('keeps action-required status for pending non-question user actions', async () => {
         const screen = await renderToolTimelineRow({
             tool: {

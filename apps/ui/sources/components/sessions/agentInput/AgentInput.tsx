@@ -135,6 +135,7 @@ import { resolvePermissionToolCallLocations } from '@/utils/sessions/permissions
 import { resolveApprovalToolCallLocations } from '@/utils/sessions/approvals/resolveApprovalToolCallLocations';
 import {
     resolvePermissionPromptSurface,
+    isQuestionAnsweredInComposer,
     shouldShowGenericPermissionPromptForRequest,
 } from '@/utils/sessions/permissions/permissionPromptPolicy';
 import { buildSessionMessageRouteId } from '@/sync/domains/messages/messageRouteIds';
@@ -1299,9 +1300,18 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
     const resolvedPermissionPromptSurface = resolvePermissionPromptSurface(permissionPromptSurface);
     const showComposerPermissionCards = resolvedPermissionPromptSurface === 'composer';
     const composerPermissionRequests = React.useMemo(
-        () => pendingPermissionRequests.filter((req) => shouldShowGenericPermissionPromptForRequest({ toolName: req.tool, requestKind: req.kind })),
-        [pendingPermissionRequests],
+        () => pendingPermissionRequests.filter((req) => (
+            shouldShowGenericPermissionPromptForRequest({ toolName: req.tool, requestKind: req.kind })
+            || isQuestionAnsweredInComposer({
+                toolName: req.tool,
+                requestKind: req.kind,
+                promptSurface: resolvedPermissionPromptSurface,
+                canApprovePermissions,
+            })
+        )),
+        [canApprovePermissions, pendingPermissionRequests, resolvedPermissionPromptSurface],
     );
+    const composerHasQuestion = composerPermissionRequests.some((req) => !shouldShowGenericPermissionPromptForRequest({ toolName: req.tool, requestKind: req.kind }));
     const hasComposerAttentionRequests = Boolean(
         props.sessionId
         && showComposerPermissionCards
@@ -1947,9 +1957,11 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
     });
     const permissionRequestsMaxHeightPx = React.useMemo(() => {
         const available = Math.max(1, props.maxPanelHeight ?? screenHeight);
-        const desired = Math.round(available * 0.34);
-        return clampNumber(desired, 160, Math.min(320, available));
-    }, [props.maxPanelHeight, screenHeight]);
+        // A question brings its options and a text field, so it may take more of the panel.
+        return composerHasQuestion
+            ? clampNumber(Math.round(available * 0.55), 240, Math.min(440, available))
+            : clampNumber(Math.round(available * 0.34), 160, Math.min(320, available));
+    }, [composerHasQuestion, props.maxPanelHeight, screenHeight]);
 
             const permissionModeOptions = React.useMemo(() => {
                 return getPermissionModeOptionsForSession(engineChipAgentId, permissionMetadata);

@@ -179,6 +179,7 @@ export const ToolInlineBody = React.memo(function ToolInlineBody(props: {
     sessionId?: string;
     messageId?: string;
     interaction?: TranscriptInteraction;
+    answeredInComposer?: boolean;
     detailLevel: 'summary' | 'full';
     sectionSpacing?: 'default' | 'compact';
     setHeaderActions: (node: React.ReactNode | null) => void;
@@ -272,6 +273,7 @@ export const ToolInlineBody = React.memo(function ToolInlineBody(props: {
                             messageId={props.messageId}
                             detailLevel={props.detailLevel}
                             interaction={props.interaction}
+                            answeredInComposer={props.answeredInComposer}
                         />
                     </ToolHeaderActionsContext.Provider>
                     {tool.state === 'error' && tool.result && !hideDefaultError && (

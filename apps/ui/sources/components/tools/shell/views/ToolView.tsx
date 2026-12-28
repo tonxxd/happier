@@ -27,7 +27,7 @@ import {
     type ToolViewExpandedDetailLevelSetting,
 } from '@/components/tools/normalization/policy/resolveToolViewDetailDefaultsForChromeMode';
 import { deriveToolTimelineDensity } from '@/components/tools/normalization/policy/deriveToolTimelineDensity';
-import { resolvePermissionPromptSurface, shouldShowGenericPermissionPromptForRequest } from '@/utils/sessions/permissions/permissionPromptPolicy';
+import { isQuestionAnsweredInComposer, resolvePermissionPromptSurface, shouldShowGenericPermissionPromptForRequest } from '@/utils/sessions/permissions/permissionPromptPolicy';
 import { useEnsureSidechainsLoaded } from '@/hooks/session/useEnsureSidechainsLoaded';
 import { resolveToolTranscriptSidechainId } from './resolveToolTranscriptSidechainId';
 import {
@@ -348,6 +348,12 @@ export const ToolView = React.memo<ToolViewProps>((props) => {
         ? 'transcript'
         : resolvePermissionPromptSurface(permissionPromptSurface);
     const showPermissionPromptsInTranscript = resolvedPermissionPromptSurface === 'transcript';
+    const answeredInComposer = isQuestionAnsweredInComposer({
+        toolName: toolForRendering.name,
+        requestKind: toolForRendering.permission?.kind,
+        promptSurface: resolvedPermissionPromptSurface,
+        canApprovePermissions: props.interaction?.canApprovePermissions ?? true,
+    });
     const matchingApprovalRequests = React.useMemo(() => {
         const requests = props.approvalRequests ?? [];
         if (requests.length === 0) return [];
@@ -486,6 +492,7 @@ export const ToolView = React.memo<ToolViewProps>((props) => {
                         sessionId={sessionId}
                         messageId={messageId}
                         interaction={props.interaction}
+                        answeredInComposer={answeredInComposer}
                         detailLevel={renderBodyDetailLevel}
                         setHeaderActions={setHeaderActions}
                     />

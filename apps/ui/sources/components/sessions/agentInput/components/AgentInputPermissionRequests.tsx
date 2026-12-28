@@ -6,6 +6,8 @@ import { ScrollEdgeFades } from '@/components/ui/scroll/ScrollEdgeFades';
 import { ScrollEdgeIndicators } from '@/components/ui/scroll/ScrollEdgeIndicators';
 import { PermissionPromptCard } from '@/components/tools/shell/permissions/PermissionPromptCard';
 import { ApprovalPromptCard } from '@/components/tools/shell/approvals/ApprovalPromptCard';
+import { QuestionPromptCard } from '@/components/tools/shell/userActions/QuestionPromptCard';
+import { shouldShowGenericPermissionPromptForRequest } from '@/utils/sessions/permissions/permissionPromptPolicy';
 import { Typography } from '@/constants/Typography';
 import type { PendingPermissionRequest } from '@/utils/sessions/sessionUtils';
 import type { PermissionToolCallMessageLocation } from '@/utils/sessions/permissions/permissionToolCallLocationTypes';
@@ -43,12 +45,15 @@ const stylesheet = StyleSheet.create((theme) => ({
 
 type AttentionRequest =
     | Readonly<{ kind: 'provider_permission'; id: string; request: PendingPermissionRequest }>
+    | Readonly<{ kind: 'user_question'; id: string; request: PendingPermissionRequest }>
     | Readonly<{ kind: 'action_approval'; id: string; request: OpenApprovalArtifactForSession }>;
 
 function getAttentionRequestKey(request: AttentionRequest): string {
     switch (request.kind) {
         case 'provider_permission':
             return `permission:${request.id}`;
+        case 'user_question':
+            return `question:${request.id}`;
         case 'action_approval':
             return `approval:${request.id}`;
     }
@@ -77,7 +82,9 @@ export const AgentInputAttentionRequests = React.memo(function AgentInputAttenti
             ...(props.disabledReason === 'inactive'
                 ? []
                 : props.permissionRequests.map((request): AttentionRequest => ({
-                    kind: 'provider_permission',
+                    kind: shouldShowGenericPermissionPromptForRequest({ toolName: request.tool, requestKind: request.kind })
+                        ? 'provider_permission'
+                        : 'user_question',
                     id: request.id,
                     request,
                 }))),
@@ -105,6 +112,7 @@ export const AgentInputAttentionRequests = React.memo(function AgentInputAttenti
                         style={scrollStyle}
                         contentContainerStyle={{ paddingBottom: 2 }}
                         nestedScrollEnabled={true}
+                        keyboardShouldPersistTaps="handled"
                         scrollEventThrottle={16}
                         showsVerticalScrollIndicator={false}
                         onContentSizeChange={props.onContentSizeChange}
@@ -126,6 +134,15 @@ export const AgentInputAttentionRequests = React.memo(function AgentInputAttenti
                                             maxHeightPx={Math.max(0, props.maxHeightPx - 2)}
                                             request={entry.request}
                                             location={props.permissionLocationsById.get(entry.request.id) ?? null}
+                                            sessionId={props.sessionId}
+                                            metadata={props.metadata}
+                                            canApprovePermissions={props.canApprovePermissions}
+                                            disabledReason={props.disabledReason}
+                                        />
+                                    ) : entry.kind === 'user_question' ? (
+                                        <QuestionPromptCard
+                                            maxHeightPx={Math.max(0, props.maxHeightPx - 2)}
+                                            request={entry.request}
                                             sessionId={props.sessionId}
                                             metadata={props.metadata}
                                             canApprovePermissions={props.canApprovePermissions}

@@ -11,6 +11,8 @@ import { buildPermissionToolCallRoute, canOpenPermissionToolCallRoute } from '@/
 import { Text } from '@/components/ui/text/Text';
 import { ToolInlineBody } from '@/components/tools/shell/views/ToolInlineBody';
 import { buildPermissionPromptModel } from '@/components/tools/shell/permissions/presentation/buildPermissionPromptModel';
+import { useSetting } from '@/sync/domains/state/storage';
+import { isQuestionAnsweredInComposer, resolvePermissionPromptSurface } from '@/utils/sessions/permissions/permissionPromptPolicy';
 import { t } from '@/text';
 import { Icon } from '@/components/ui/icons/Icon';
 
@@ -22,10 +24,19 @@ export const UserActionPromptCard = React.memo(function UserActionPromptCard(pro
     canApprovePermissions: boolean;
     disabledReason?: 'public' | 'readOnly' | 'notGranted' | 'inactive';
     chrome?: 'card' | 'inline';
+    /** The card sits in a chat with a message box, which may be where the question is answered. */
+    hasComposer?: boolean;
 }) {
     const { theme } = useUnistyles();
     const router = useRouter();
     const chrome = props.chrome ?? 'card';
+    const permissionPromptSurface = useSetting('permissionPromptSurface');
+    const answeredInComposer = props.hasComposer === true && isQuestionAnsweredInComposer({
+        toolName: props.request.tool,
+        requestKind: props.request.kind,
+        promptSurface: resolvePermissionPromptSurface(permissionPromptSurface),
+        canApprovePermissions: props.canApprovePermissions,
+    });
 
     const model = React.useMemo(() => {
         return buildPermissionPromptModel({ request: props.request, metadata: props.metadata, nowMs: Date.now() });
@@ -85,6 +96,7 @@ export const UserActionPromptCard = React.memo(function UserActionPromptCard(pro
                         canApprovePermissions: props.canApprovePermissions,
                         permissionDisabledReason: props.disabledReason,
                     }}
+                    answeredInComposer={answeredInComposer}
                     detailLevel="full"
                     setHeaderActions={setHeaderActions}
                 />

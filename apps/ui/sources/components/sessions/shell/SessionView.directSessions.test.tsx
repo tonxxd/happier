@@ -3465,7 +3465,7 @@ describe('SessionView (direct sessions)', () => {
     await screen.unmount();
   });
 
-  it('does not pass pending user action requests to AgentInput', async () => {
+  it('passes a pending question to AgentInput', async () => {
     const { storage } = await import('@/sync/domains/state/storage');
     storage.getState().sessions.s1.agentState = {
       requests: {
@@ -3494,7 +3494,9 @@ describe('SessionView (direct sessions)', () => {
     const screen = await renderSessionViewAndSettle();
 
     const agentInput = findAgentInput(screen);
-    expect(agentInput.props.userActionRequests).toBeUndefined();
+    expect(agentInput.props.permissionRequests).toEqual([
+      expect.objectContaining({ id: 'req_question_1', tool: 'AskUserQuestion', kind: 'user_action' }),
+    ]);
   });
 
   it('passes scaffold available panel height to AgentInput when already below the session composer cap', async () => {

@@ -27,7 +27,9 @@ import {
     buildAskUserQuestionAnswerPayload,
     tryBuildAskUserQuestionAnswerPayload,
 } from './buildAskUserQuestionAnswerPayload';
+import { AskUserQuestionComposerBody } from './AskUserQuestionComposerBody';
 import {
+    isAskUserQuestionToolName,
     PUBLIC_RPC_HANDLER_ERROR_CODES,
     RPC_ERROR_CODES,
     readRpcErrorCode,
@@ -110,7 +112,12 @@ function parseAskUserQuestionAnswersFromToolResult(result: unknown): Record<stri
         }
     }
     if (!result || typeof result !== 'object') return null;
-    const maybeAnswers = (result as { answers?: unknown }).answers;
+    const record = result as { answers?: unknown; tool_use_result?: unknown };
+    // Claude's own answers arrive beside the text it gives the model.
+    if (record.answers === undefined && record.tool_use_result !== undefined) {
+        return parseAskUserQuestionAnswersFromToolResult(record.tool_use_result);
+    }
+    const maybeAnswers = record.answers;
     if (!maybeAnswers || typeof maybeAnswers !== 'object' || Array.isArray(maybeAnswers)) return null;
 
     const answers: Record<string, string> = {};
@@ -125,7 +132,7 @@ function parseAskUserQuestionAnswersFromToolResult(result: unknown): Record<stri
 }
 
 function isPendingAskUserQuestionRequest(request: unknown): boolean {
-    if (!request || typeof request !== 'object' || !('tool' in request) || request.tool !== 'AskUserQuestion') return false;
+    if (!request || typeof request !== 'object' || !('tool' in request) || !isAskUserQuestionToolName(request.tool)) return false;
     return resolveAgentRequestKind({ toolName: request.tool, requestKind: 'kind' in request ? request.kind : undefined }) === 'user_action';
 }
 
@@ -282,6 +289,10 @@ const styles = StyleSheet.create((theme) => ({
         fontSize: 14,
         fontWeight: '600',
     },
+    composerFrame: {
+        paddingHorizontal: 14,
+        paddingTop: 12,
+    },
     submittedContainer: {
         gap: 8,
     },
@@ -301,7 +312,25 @@ const styles = StyleSheet.create((theme) => ({
     },
 }));
 
-export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId, interaction }) => {
+function QuestionTexts(props: Readonly<{ questions: readonly Question[] }>) {
+    return (
+        <ToolSectionView>
+            <View testID="ask-user-question.answered-in-composer" style={styles.submittedContainer}>
+                {props.questions.map((question, index) => (
+                    <Text key={index} style={styles.submittedValue}>{question.question || question.header}</Text>
+                ))}
+            </View>
+        </ToolSectionView>
+    );
+}
+
+type AskUserQuestionViewProps = ToolViewProps & Readonly<{
+    /** `composer` shows one question at a time in the card above the message box. */
+    layout?: 'inline' | 'composer';
+    maxHeightPx?: number;
+}>;
+
+export const AskUserQuestionView = React.memo<AskUserQuestionViewProps>(({ tool, sessionId, interaction, answeredInComposer, layout = 'inline', maxHeightPx }) => {
     const { theme } = useUnistyles();
     const [selections, setSelections] = React.useState<Map<number, Set<number>>>(new Map());
     const [freeformAnswers, setFreeformAnswers] = React.useState<Map<number, string>>(new Map());
@@ -356,9 +385,15 @@ export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId,
         attachedSessionTerminal.unavailableReason,
     );
 
+    const showsOnlyQuestionTexts = answeredInComposer === true && isRunning && hasActiveAskUserQuestionRequest;
+    const frame = (content: React.ReactElement) => (
+        layout === 'composer' ? <View style={styles.composerFrame}>{content}</View> : content
+    );
+
     if (isAttachedTerminalNotice && tool.state !== 'completed') {
+        if (showsOnlyQuestionTexts) return <QuestionTexts questions={questions} />;
         const question = questions[0];
-        return (
+        return frame(
             <ToolSectionView>
                 <View testID="ask-user-question" style={styles.container}>
                     <View style={styles.questionSection}>
@@ -398,7 +433,7 @@ export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId,
     }
 
     // Check if all questions have at least one selection
-    const allQuestionsAnswered = questions.every((_, qIndex) => {
+    const answeredQuestions = questions.map((_, qIndex) => {
         const q = questions[qIndex];
         const options = Array.isArray(q?.options) ? q.options : [];
         const hasFreeform = Boolean(q?.freeform);
@@ -412,6 +447,7 @@ export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId,
         const hasSelection = Boolean(selected && selected.size > 0);
         return hasFreeform ? (hasSelection || hasTyped) : hasSelection;
     });
+    const allQuestionsAnswered = answeredQuestions.every(Boolean);
     const prospectivePayload = allQuestionsAnswered
         ? tryBuildAskUserQuestionAnswerPayload({
             questions,
@@ -461,6 +497,23 @@ export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId,
             return next;
         });
     }, [canInteract, questions]);
+
+    const handleFreeformChange = (questionIndex: number, text: string) => {
+        if (!canInteract) return;
+        setFreeformAnswers((prev) => {
+            const next = new Map(prev);
+            next.set(questionIndex, text);
+            return next;
+        });
+        if ((questions[questionIndex]?.options?.length ?? 0) > 0 && text.trim().length > 0) {
+            setSelections((prev) => {
+                if (!prev.has(questionIndex)) return prev;
+                const next = new Map(prev);
+                next.delete(questionIndex);
+                return next;
+            });
+        }
+    };
 
     const handleSubmit = React.useCallback(async () => {
         if (!sessionId || !allQuestionsAnswered || isSubmitting) return;
@@ -588,7 +641,7 @@ export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId,
     }, [sessionId, toolCallId, canInteract]);
 
     if (submissionOutcome === 'dismissed' || tool.permission?.status === 'denied' || (tool.state === 'completed' && isDeclinedQuestionResult(tool.result))) {
-        return (
+        return frame(
             <ToolSectionView>
                 <View style={styles.submittedContainer}>
                     <Text style={styles.submittedValue}>{t('tools.askUserQuestion.dismissed')}</Text>
@@ -601,7 +654,7 @@ export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId,
     // Show submitted state
     if (submissionOutcome === 'answered' || tool.state === 'completed') {
         const answersFromResult = parseAskUserQuestionAnswersFromToolResult(tool.result);
-        return (
+        return frame(
             <ToolSectionView>
                 <View style={styles.submittedContainer}>
                     {questions.map((q, qIndex) => {
@@ -634,6 +687,57 @@ export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId,
         );
     }
 
+    const terminalAction = hasAttachedTerminalSecondaryAction && canOpenAttachedTerminal ? (
+        <TouchableOpacity
+            testID="ask-user-question.open-claude-terminal"
+            accessibilityRole="button"
+            accessibilityLabel={t('tools.askUserQuestion.claudeDialogNotice.openTerminal')}
+            style={styles.optionButton}
+            onPress={attachedSessionTerminal.open}
+            activeOpacity={0.7}
+        >
+            <Icon name="terminal" size={20} color={theme.colors.text.secondary} />
+            <View style={styles.optionContent}>
+                <Text style={styles.optionLabel}>{t('tools.askUserQuestion.claudeDialogNotice.openTerminal')}</Text>
+                <Text style={styles.optionDescription}>{t('tools.askUserQuestion.claudeDialogNotice.description')}</Text>
+            </View>
+        </TouchableOpacity>
+    ) : hasAttachedTerminalSecondaryAction && isRunning && canApprovePermissions && attachedTerminalUnavailableMessage ? (
+        <Text
+            testID="ask-user-question.attached-terminal-unavailable"
+            style={styles.optionDescription}
+        >
+            {attachedTerminalUnavailableMessage}
+        </Text>
+    ) : null;
+
+    if (layout === 'composer') {
+        return (
+            <AskUserQuestionComposerBody
+                questions={questions}
+                answered={answeredQuestions}
+                selections={selections}
+                freeformAnswers={effectiveFreeformAnswers}
+                canInteract={canInteract}
+                canSubmit={canSubmit}
+                isSubmitting={isSubmitting}
+                notice={submissionGuidance
+                    ? t(`tools.askUserQuestion.submissionFailures.${submissionGuidance}`)
+                    : requiresCliUpdate ? t('deps.ui.notAvailableUpdateCli') : null}
+                secondaryAction={terminalAction}
+                maxHeightPx={maxHeightPx}
+                onToggleOption={handleOptionToggle}
+                onChangeFreeform={handleFreeformChange}
+                onSubmit={handleSubmit}
+                onDismiss={handleDismiss}
+            />
+        );
+    }
+
+    if (showsOnlyQuestionTexts) {
+        return <QuestionTexts questions={questions} />;
+    }
+
     return (
         <ToolSectionView>
             <View testID="ask-user-question" style={styles.container}>
@@ -642,29 +746,7 @@ export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId,
                         {disabledMessage}
                     </Text>
                 ) : null}
-                {hasAttachedTerminalSecondaryAction && canOpenAttachedTerminal ? (
-                    <TouchableOpacity
-                        testID="ask-user-question.open-claude-terminal"
-                        accessibilityRole="button"
-                        accessibilityLabel={t('tools.askUserQuestion.claudeDialogNotice.openTerminal')}
-                        style={styles.optionButton}
-                        onPress={attachedSessionTerminal.open}
-                        activeOpacity={0.7}
-                    >
-                        <Icon name="terminal" size={20} color={theme.colors.text.secondary} />
-                        <View style={styles.optionContent}>
-                            <Text style={styles.optionLabel}>{t('tools.askUserQuestion.claudeDialogNotice.openTerminal')}</Text>
-                            <Text style={styles.optionDescription}>{t('tools.askUserQuestion.claudeDialogNotice.description')}</Text>
-                        </View>
-                    </TouchableOpacity>
-                ) : hasAttachedTerminalSecondaryAction && isRunning && canApprovePermissions && attachedTerminalUnavailableMessage ? (
-                    <Text
-                        testID="ask-user-question.attached-terminal-unavailable"
-                        style={styles.optionDescription}
-                    >
-                        {attachedTerminalUnavailableMessage}
-                    </Text>
-                ) : null}
+                {terminalAction}
                 {questions.map((question, qIndex) => {
                     const selectedOptions = selections.get(qIndex) || new Set();
                     const options = Array.isArray(question.options) ? question.options : [];
@@ -683,22 +765,7 @@ export const AskUserQuestionView = React.memo<ToolViewProps>(({ tool, sessionId,
                                             style={styles.freeformInput}
                                             value={effectiveFreeformAnswers.get(qIndex) ?? ''}
                                             onTouchStart={keepFreeformTouchInsideInput}
-                                            onChangeText={(text) => {
-                                                if (!canInteract) return;
-                                                setFreeformAnswers((prev) => {
-                                                    const next = new Map(prev);
-                                                    next.set(qIndex, text);
-                                                    return next;
-                                                });
-                                                if (options.length > 0 && text.trim().length > 0) {
-                                                    setSelections((prev) => {
-                                                        if (!prev.has(qIndex)) return prev;
-                                                        const next = new Map(prev);
-                                                        next.delete(qIndex);
-                                                        return next;
-                                                    });
-                                                }
-                                            }}
+                                            onChangeText={(text) => handleFreeformChange(qIndex, text)}
                                             placeholder={question.freeform?.placeholder ?? t('tools.askUserQuestion.otherPlaceholder')}
                                             placeholderTextColor={theme.colors.input.placeholder}
                                             editable={canInteract}

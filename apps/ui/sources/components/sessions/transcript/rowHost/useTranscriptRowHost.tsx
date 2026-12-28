@@ -214,6 +214,8 @@ export function useTranscriptItemRenderer(deps: TranscriptItemRendererDeps) {
                         location={null}
                         sessionId={sessionId}
                         metadata={metadata}
+                        // The message box holds no requests for an inactive session.
+                        hasComposer={transcriptInteraction.canApprovePermissions}
                         canApprovePermissions={transcriptInteraction.permissionDisabledReason === 'inactive'
                             ? true
                             : transcriptInteraction.canApprovePermissions}

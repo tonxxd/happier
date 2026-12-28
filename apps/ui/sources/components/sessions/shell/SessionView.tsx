@@ -174,7 +174,7 @@ import { trackMessageSent, trackVoiceSessionError, trackVoiceSessionToggled } fr
 import { isRunningOnMac } from '@/utils/platform/platform';
 import { randomUUID } from '@/platform/randomUUID';
 import { useDeviceType, useIsLandscape, useIsTablet } from '@/utils/platform/responsive';
-import { getSessionAvatarId, getSessionName, listPendingPermissionRequests, shouldReadTranscriptForPendingRequests, shouldShowAbortButtonForSessionState, useSessionStatus, type PendingPermissionRequest } from '@/utils/sessions/sessionUtils';
+import { getSessionAvatarId, getSessionName, listPendingPermissionRequests, listPendingUserActionRequests, shouldReadTranscriptForPendingRequests, shouldShowAbortButtonForSessionState, useSessionStatus, type PendingPermissionRequest } from '@/utils/sessions/sessionUtils';
 import { deriveTranscriptInteractionFromSession } from '@/utils/sessions/deriveTranscriptInteraction';
 import { runAfterInteractionsWithFallback } from '@/utils/timing/runAfterInteractionsWithFallback';
 import { isVersionSupported, MINIMUM_CLI_VERSION } from '@/utils/system/versionUtils';
@@ -1334,16 +1334,16 @@ const SessionAgentInputWithUsageAndRequests = React.memo(function SessionAgentIn
 }: SessionAgentInputWithUsageAndRequestsProps) {
     const shouldReadTranscript = shouldReadTranscriptForPendingRequests(session);
     const { messages: committedMessages } = useSessionMessages(props.sessionId, { enabled: shouldReadTranscript });
-    const pendingPermissionRequests = React.useMemo(
-        () => listPendingPermissionRequests(session, shouldReadTranscript ? committedMessages : undefined),
-        [committedMessages, session, shouldReadTranscript],
-    );
-    const stablePendingPermissionRequests = useStableAgentInputRequests(pendingPermissionRequests);
+    const pendingRequests = React.useMemo(() => {
+        const messages = shouldReadTranscript ? committedMessages : undefined;
+        return [...listPendingPermissionRequests(session, messages), ...listPendingUserActionRequests(session, messages)];
+    }, [committedMessages, session, shouldReadTranscript]);
+    const stablePendingRequests = useStableAgentInputRequests(pendingRequests);
 
     return (
         <SessionAgentInputWithUsage
             {...props}
-            permissionRequests={stablePendingPermissionRequests}
+            permissionRequests={stablePendingRequests}
         />
     );
 });

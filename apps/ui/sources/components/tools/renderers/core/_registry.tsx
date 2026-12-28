@@ -46,6 +46,8 @@ export type ToolViewProps = {
     messageId?: string;
     detailLevel?: ToolViewDetailLevel;
     interaction?: TranscriptInteraction;
+    /** The message box shows this pending question, so the chat keeps only its text. */
+    answeredInComposer?: boolean;
 }
 
 // Type for tool view components

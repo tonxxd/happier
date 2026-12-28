@@ -17,6 +17,7 @@ import { deriveToolTimelineDensity } from '@/components/tools/normalization/poli
 import { resolveToolStatusIndicatorKind } from '@/components/tools/shell/presentation/resolveToolStatusIndicatorKind';
 import {
     isPendingUserActionRequest,
+    isQuestionAnsweredInComposer,
     resolvePermissionPromptSurface,
     shouldShowGenericPermissionPromptForRequest,
 } from '@/utils/sessions/permissions/permissionPromptPolicy';
@@ -291,6 +292,12 @@ export const ToolTimelineRow = React.memo((props: {
         ? 'transcript'
         : resolvePermissionPromptSurface(permissionPromptSurface);
     const showPermissionPromptsInTranscript = resolvedPermissionPromptSurface === 'transcript';
+    const answeredInComposer = isQuestionAnsweredInComposer({
+        toolName: toolForRendering.name,
+        requestKind: toolForRendering.permission?.kind,
+        promptSurface: resolvedPermissionPromptSurface,
+        canApprovePermissions: props.interaction?.canApprovePermissions ?? true,
+    });
     const permissionFooter =
         showPermissionPromptsInTranscript &&
         toolForRendering.permission &&
@@ -370,6 +377,7 @@ export const ToolTimelineRow = React.memo((props: {
                             sessionId={props.sessionId}
                             messageId={props.messageId}
                             interaction={props.interaction}
+                            answeredInComposer={answeredInComposer}
                             detailLevel={renderBodyDetailLevel}
                             setHeaderActions={setHeaderActions}
                         />
