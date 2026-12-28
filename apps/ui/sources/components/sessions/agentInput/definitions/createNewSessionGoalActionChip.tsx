@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/icons/Icon';
 import { normalizeNodeForView } from '@/components/ui/rendering/normalizeNodeForView';
 import { hapticsLight } from '@/components/ui/theme/haptics';
 import { t } from '@/text';
-import { AGENT_INPUT_CHIP_ICON_SIZE_PX, AGENT_INPUT_CHIP_ICON_STYLE } from './agentInputChipIconMetrics';
+import { AGENT_INPUT_CHIP_ICON_SIZE_PX, AGENT_INPUT_CHIP_ICON_STYLE, AGENT_INPUT_MENU_ICON_SIZE_PX } from './agentInputChipIconMetrics';
 
 const GOAL_COMMAND = '/goal';
 
@@ -25,19 +25,29 @@ export function createNewSessionGoalActionChip(params: Readonly<{
     getPrompt: () => string;
     setPrompt: (prompt: string) => void;
 }>): AgentInputExtraActionChip {
+    const startGoal = () => {
+        hapticsLight();
+        params.setPrompt(toGoalCommandPrompt(params.getPrompt()));
+    };
     return {
         key: 'new-session-goal',
         controlId: 'goal',
         labelPolicy: 'auto-hide',
+        collapsedAction: ({ tint, dismiss }) => ({
+            id: 'goal',
+            label: t('session.workState.goal.set'),
+            icon: normalizeNodeForView(<Icon name="target" size={AGENT_INPUT_MENU_ICON_SIZE_PX} color={tint} />),
+            onPress: () => {
+                dismiss();
+                startGoal();
+            },
+        }),
         render: ({ chipStyle, iconColor }) => (
             <Pressable
                 testID="agent-input-goal-chip"
                 accessibilityRole="button"
                 accessibilityLabel={t('session.workState.goal.set')}
-                onPress={() => {
-                    hapticsLight();
-                    params.setPrompt(toGoalCommandPrompt(params.getPrompt()));
-                }}
+                onPress={startGoal}
                 hitSlop={{ top: 8, bottom: 10, left: 4, right: 4 }}
                 style={({ pressed }) => chipStyle(Boolean(pressed))}
             >

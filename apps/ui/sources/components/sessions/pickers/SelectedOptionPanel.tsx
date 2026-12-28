@@ -6,6 +6,7 @@ import { StepSlider } from '@/components/ui/forms/StepSlider';
 import { Switch } from '@/components/ui/forms/Switch';
 import { Icon } from '@/components/ui/icons/Icon';
 import { SegmentedTabBar } from '@/components/ui/navigation/SegmentedTabBar';
+import { MarqueeText } from '@/components/ui/text/MarqueeText';
 import { Text } from '@/components/ui/text/Text';
 import { Typography } from '@/constants/Typography';
 import type {
@@ -60,7 +61,7 @@ export function SelectedOptionPanel(props: Readonly<{
                     accessibilityLabel={effortLabel ? `${props.label}, ${effortLabel}` : props.label}
                     style={styles.titleTextRow}
                 >
-                    <Text numberOfLines={1} style={styles.title}>{props.label}</Text>
+                    <MarqueeText repeat="always" textStyle={styles.title}>{props.label}</MarqueeText>
                     {effortLabel ? <Text numberOfLines={1} style={styles.titleEffort}>{effortLabel}</Text> : null}
                 </View>
                 {fast && fastToggle ? (
@@ -165,7 +166,6 @@ const stylesheet = StyleSheet.create((theme) => ({
         gap: 6,
     },
     title: {
-        flexShrink: 1,
         fontSize: 15,
         color: theme.colors.text.primary,
         ...Typography.default('semiBold'),

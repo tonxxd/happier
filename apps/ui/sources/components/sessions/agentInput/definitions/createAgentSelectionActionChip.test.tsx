@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { renderScreen } from '@/dev/testkit';
+
 import { createAgentSelectionActionChip } from './createAgentSelectionActionChip';
 
 vi.mock('@/agents/registry/AgentIcon', () => ({
@@ -12,9 +14,10 @@ vi.mock('@/agents/registry/registryUi', () => ({
 }));
 
 describe('createAgentSelectionActionChip', () => {
-    it('routes pointer, focus, and touch approach through one intent owner', () => {
+    it('routes pointer, focus, and touch approach through one intent owner', async () => {
         const onIntent = vi.fn();
-        const chip = createAgentSelectionActionChip({
+        const onPress = vi.fn();
+        const screen = await renderScreen(<>{createAgentSelectionActionChip({
             anchorRef: React.createRef(),
             agentId: 'codex',
             tint: 'currentColor',
@@ -22,18 +25,17 @@ describe('createAgentSelectionActionChip', () => {
             label: 'Codex',
             chipStyle: () => null,
             textStyle: null,
-            onPress: vi.fn(),
+            onPress,
             onIntent,
-        }) as React.ReactElement<{
-            onHoverIn?: () => void;
-            onPressIn?: () => void;
-            onFocus?: () => void;
-        }>;
+        })}</>);
+        const chip = screen.findByTestId('agent-input-agent-chip')!;
 
         chip.props.onHoverIn?.();
         chip.props.onFocus?.();
         chip.props.onPressIn?.();
+        await screen.pressByTestIdAsync('agent-input-agent-chip');
 
+        expect(onPress).toHaveBeenCalledTimes(1);
         expect(onIntent).toHaveBeenCalledTimes(3);
     });
 });

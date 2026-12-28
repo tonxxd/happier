@@ -228,7 +228,12 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
             return;
         }
 
-        router.navigate(targetRoute);
+        if (targetRoute === TAB_ROUTES[tab]) {
+            router.navigate(targetRoute);
+        } else {
+            // Put the tab's own page underneath, or Back would leave the tab altogether.
+            router.navigate(targetRoute, { withAnchor: true });
+        }
         if (tab !== 'settings') {
             fireAndForget(setActiveTab(tab));
         }

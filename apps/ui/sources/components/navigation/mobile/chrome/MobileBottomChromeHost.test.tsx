@@ -134,7 +134,7 @@ const expoRouterMock = createExpoRouterMock({
     },
     router: {
         back: () => routerState.back(),
-        navigate: (value: unknown) => routerState.navigate(value),
+        navigate: (...args: unknown[]) => routerState.navigate(...args),
         replace: (value: unknown) => routerState.replace(value),
     },
 });
@@ -816,7 +816,8 @@ describe('MobileBottomChromeHost', () => {
             void sessionsBar.props.onTabPress('settings');
         });
 
-        expect(routerState.navigate).toHaveBeenCalledWith('/settings/session');
+        // Anchored, so Back from the reopened page lands on the main settings page.
+        expect(routerState.navigate).toHaveBeenCalledWith('/settings/session', { withAnchor: true });
         expect(tabState.setActiveTab).not.toHaveBeenCalled();
         expect(routerState.replace).not.toHaveBeenCalled();
     });

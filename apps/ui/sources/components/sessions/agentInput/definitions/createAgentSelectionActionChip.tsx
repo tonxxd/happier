@@ -5,7 +5,7 @@ import type { AgentId } from '@/agents/catalog/catalog';
 import { AgentIcon } from '@/agents/registry/AgentIcon';
 import { getAgentPickerIconScale } from '@/agents/registry/registryUi';
 import { normalizeNodeForView } from '@/components/ui/rendering/normalizeNodeForView';
-import { Text } from '@/components/ui/text/Text';
+import { MarqueeText } from '@/components/ui/text/MarqueeText';
 import { ICON_LABEL_OPTICAL_NUDGE_STYLE } from '@/components/ui/icons/iconOpticalAlignment';
 
 const AGENT_CHIP_LOGO_SLOT_SIZE = 16;
@@ -20,7 +20,10 @@ const AGENT_CHIP_LOGO_SLOT_STYLE = {
 // A model name can be any length, so this chip gives up width before its row does.
 const AGENT_CHIP_SHRINK_STYLE = { flexShrink: 1, minWidth: 0 } as const;
 
-export function createAgentSelectionActionChip(params: Readonly<{
+/** Enough to read a cut-off name without the toolbar moving forever. */
+const AGENT_CHIP_NAME_ROUND_TRIPS = 2;
+
+type AgentSelectionActionChipParams = Readonly<{
     anchorRef: React.RefObject<ViewInstance | null>;
     agentId: AgentId | null;
     tint: string;
@@ -30,15 +33,24 @@ export function createAgentSelectionActionChip(params: Readonly<{
     textStyle: any;
     onPress: () => void;
     onIntent?: () => void;
-}>): React.ReactNode {
+}>;
+
+export function createAgentSelectionActionChip(params: AgentSelectionActionChipParams): React.ReactNode {
+    return <AgentSelectionActionChip key="agent" {...params} />;
+}
+
+function AgentSelectionActionChip(params: AgentSelectionActionChipParams) {
+    const [presses, setPresses] = React.useState(0);
     const testID = 'agent-input-agent-chip';
     const iconScale = params.agentId ? getAgentPickerIconScale(params.agentId) : 1;
     return (
         <Pressable
             ref={params.anchorRef}
-            key="agent"
             testID={testID}
-            onPress={params.onPress}
+            onPress={() => {
+                setPresses((count) => count + 1);
+                params.onPress();
+            }}
             onHoverIn={params.onIntent}
             onPressIn={params.onIntent}
             onFocus={params.onIntent}
@@ -59,7 +71,7 @@ export function createAgentSelectionActionChip(params: Readonly<{
                 )}
             </View>
             {params.showLabel ? (
-                <Text numberOfLines={1} style={[params.textStyle, AGENT_CHIP_SHRINK_STYLE]}>{params.label}</Text>
+                <MarqueeText repeat={AGENT_CHIP_NAME_ROUND_TRIPS} playToken={presses} textStyle={params.textStyle}>{params.label}</MarqueeText>
             ) : null}
         </Pressable>
     );

@@ -797,7 +797,7 @@ describe('AgentInput (action menu popover props)', () => {
                     onAgentClick={() => {}}
                     extraActionChips={[{
                         key: 'new-session-mcp',
-                        controlId: 'goal',
+                        controlId: 'engine',
                         collapsedContentPopover: {
                             title: 'newSession.mcpChipLabel',
                             maxHeightCap: 520,

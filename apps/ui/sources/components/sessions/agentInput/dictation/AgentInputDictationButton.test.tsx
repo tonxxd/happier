@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { StyleSheet } from 'react-native';
 import { act } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +14,8 @@ const boundary = vi.hoisted(() => ({
     fetch: vi.fn(),
     push: vi.fn(),
     alert: vi.fn(),
+    recorderOptions: vi.fn(),
+    metering: -160,
 }));
 
 vi.mock('react-native', async () => {
@@ -39,7 +42,9 @@ vi.mock('expo-audio', () => ({
     RecordingPresets: { HIGH_QUALITY: { extension: '.m4a' } },
     AudioModule: {
         AudioRecorder: class {
+            constructor(options: unknown) { boundary.recorderOptions(options); }
             uri = 'file:///recording.m4a';
+            getStatus = () => ({ metering: boundary.metering });
             prepareToRecordAsync = async () => {};
             record = () => {};
             stop = boundary.recorderStop;
@@ -62,9 +67,10 @@ function useSttServer(baseUrl: string | null) {
 async function renderButton() {
     const { AgentInputDictationButton } = await import('./AgentInputDictationButton');
     const onTranscript = vi.fn();
-    const screen = await renderScreen(<AgentInputDictationButton onTranscript={onTranscript} />);
+    const onRecordingChange = vi.fn();
+    const screen = await renderScreen(<AgentInputDictationButton onTranscript={onTranscript} onRecordingChange={onRecordingChange} />);
     const button = () => screen.findByTestId('agent-input-dictation')!;
-    return { screen, onTranscript, button, press: () => screen.pressByTestIdAsync('agent-input-dictation') };
+    return { screen, onTranscript, onRecordingChange, button, press: () => screen.pressByTestIdAsync('agent-input-dictation') };
 }
 
 describe('AgentInputDictationButton', () => {
@@ -126,5 +132,40 @@ describe('AgentInputDictationButton', () => {
         await screen.unmount();
         expect(boundary.recorderStop).toHaveBeenCalledTimes(1);
         expect(boundary.fetch).not.toHaveBeenCalled();
+    });
+
+    it('draws how loud the microphone hears you while it records, and only then', async () => {
+        vi.useFakeTimers();
+        try {
+            boundary.fetch.mockResolvedValue({ ok: true, json: async () => ({ text: 'hi' }) });
+            const { onRecordingChange, press, screen } = await renderButton();
+            expect(screen.findByTestId('agent-input-dictation-waveform')).toBeNull();
+
+            await press();
+            expect(boundary.recorderOptions).toHaveBeenCalledWith(expect.objectContaining({ isMeteringEnabled: true }));
+            expect(onRecordingChange).toHaveBeenLastCalledWith(true);
+            const bars = screen.findByTestId('agent-input-dictation-bars')!;
+            await act(async () => { bars.props.onLayout({ nativeEvent: { layout: { width: 60, height: 32 } } }); });
+            const heights = () => screen.findAllByTestId('agent-input-dictation-bar')
+                .map((bar) => Number(StyleSheet.flatten(bar.props.style).height));
+
+            boundary.metering = -160;
+            await act(async () => { vi.advanceTimersByTime(80); });
+            const silent = heights().at(-1)!;
+            boundary.metering = -6;
+            await act(async () => { vi.advanceTimersByTime(80); });
+            const [previous, loud] = heights().slice(-2);
+            expect(loud).toBeGreaterThan(silent * 4);
+            expect(previous).toBe(silent);
+
+            await act(async () => { vi.advanceTimersByTime(65_000); });
+            expect(screen.getTextContent()).toContain('1:05');
+
+            await press();
+            expect(onRecordingChange).toHaveBeenLastCalledWith(false);
+            expect(screen.findByTestId('agent-input-dictation-waveform')).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

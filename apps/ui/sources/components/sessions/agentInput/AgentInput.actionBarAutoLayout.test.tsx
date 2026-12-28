@@ -153,7 +153,7 @@ describe('AgentInput (action bar auto layout)', () => {
         expect(keyboardMockState.callCount).toBe(0);
     });
 
-    it('shows only the menu, model and goal in auto mode, menu first, on phones and on the web', async () => {
+    it('shows only the menu and model in auto mode, menu first, on phones and on the web', async () => {
         for (const platform of ['ios', 'web'] as const) {
             layoutMockState.platform = platform;
             vi.resetModules();
@@ -196,13 +196,13 @@ describe('AgentInput (action bar auto layout)', () => {
                 .findAll((node: any) => typeof node.type === 'string' && typeof node.props?.testID === 'string')
                 .map((node: any) => node.props.testID as string)
                 .filter((id: string) => id.startsWith('chip-') || /^agent-input-(agent|action-menu|permission|profile|machine|path)-(chip|button)$/.test(id));
-            expect(ids).toEqual(['agent-input-action-menu-button', 'agent-input-agent-chip', 'chip-goal']);
+            expect(ids).toEqual(['agent-input-action-menu-button', 'agent-input-agent-chip']);
             expect(screen.findByTestId('badge-source')).toBeTruthy();
             await screen.unmount();
         }
     });
 
-    it('keeps the menu, a long model name and the goal on one line, shortening the name', async () => {
+    it('keeps the menu and a long model name on one line, shortening the name', async () => {
         layoutMockState.platform = 'ios';
         vi.resetModules();
         const { AgentInput } = await import('./AgentInput');
@@ -217,26 +217,21 @@ describe('AgentInput (action bar auto layout)', () => {
                 onAgentClick={() => {}}
                 onMachineClick={() => {}}
                 machineName="Builder"
-                extraActionChips={[{
-                    key: 'goal',
-                    controlId: 'goal',
-                    render: ({ chipStyle }) => React.createElement('View', { key: 'goal', testID: 'chip-goal', style: [chipStyle(false), { width: 36 }] }),
-                }]}
                 autocompleteKinds={[]}
                 autocompleteSuggestions={async () => []}
             />,
         );
         const host = (testID: string) => screen.tree.root.find((node: any) => typeof node.type === 'string' && node.props?.testID === testID);
-        const [menu, model, goal] = ['agent-input-action-menu-button', 'agent-input-agent-chip', 'chip-goal'].map(host);
+        const [menu, model] = ['agent-input-action-menu-button', 'agent-input-agent-chip'].map(host);
         let row = menu.parent!;
         while (typeof row.type !== 'string') row = row.parent!;
 
         const layout = measureNativeLayout(row, 240, 1);
         try {
-            const bounds = [menu, model, goal].map((node) => layout.rect(node));
-            expect(bounds.map((rect) => rect.top)).toEqual([0, 0, 0]);
-            expect(bounds[2].left).toBeGreaterThanOrEqual(bounds[1].left + bounds[1].width);
-            expect(bounds[2].left + bounds[2].width).toBeLessThanOrEqual(240);
+            const bounds = [menu, model].map((node) => layout.rect(node));
+            expect(bounds.map((rect) => rect.top)).toEqual([0, 0]);
+            expect(bounds[1].left).toBeGreaterThanOrEqual(bounds[0].left + bounds[0].width);
+            expect(bounds[1].left + bounds[1].width).toBeLessThanOrEqual(240);
         } finally {
             layout.free();
         }

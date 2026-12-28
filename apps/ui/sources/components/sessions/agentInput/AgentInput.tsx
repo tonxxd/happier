@@ -968,6 +968,10 @@ const stylesheet = StyleSheet.create((theme, runtime) => ({
         flexWrap: 'nowrap',
         minWidth: 0,
     },
+    // Hidden, not removed: open menus are anchored to these controls.
+    hiddenWhileDictating: {
+        display: 'none',
+    },
     actionButtonsLeftScroll: {
         flex: 1,
         overflow: 'visible',
@@ -1791,6 +1795,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         };
     }, [enterToSendEnabled, isInputFocused, props.disabled]);
 
+    const [dictating, setDictating] = React.useState(false);
     const handleDictatedText = React.useCallback((transcript: string) => {
         const nextState = insertDictatedText(inputStateRef.current, transcript);
         inputRef.current?.setTextAndSelection(nextState.text, nextState.selection);
@@ -3166,7 +3171,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                 >
                     {actionBarShouldScroll ? (
                         <AgentInputScrollableChipRow
-                            containerStyle={styles.actionButtonsLeftScroll}
+                            containerStyle={[styles.actionButtonsLeftScroll, dictating ? styles.hiddenWhileDictating : null]}
                             contentStyle={styles.actionButtonsLeftScrollContent}
                             fadeColor={actionBarFadeColor}
                             indicatorColor={theme.colors.composer.chipTint}
@@ -3181,6 +3186,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                                 styles.actionButtonsLeft,
                                 screenWidth < 420 ? styles.actionButtonsLeftNarrow : null,
                                 actionBarIsCollapsed ? styles.actionButtonsLeftSingleLine : null,
+                                dictating ? styles.hiddenWhileDictating : null,
                             ]}
                         >
                             {renderedActionControlNodes as any}
@@ -3190,6 +3196,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                         key={props.sessionId ?? 'new'}
                         disabled={props.disabled}
                         onTranscript={handleDictatedText}
+                        onRecordingChange={setDictating}
                     />
                     <AgentInputSubmitButton
                         testID={props.sessionId ? AGENT_INPUT_TEST_IDS.sessionSend : AGENT_INPUT_TEST_IDS.newSessionSend}

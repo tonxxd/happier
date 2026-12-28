@@ -6,6 +6,8 @@ import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
 import { SettingsStack } from '@/components/settings/navigation/SettingsStack';
 import { useArtifactsLoaded } from '@/sync/domains/state/storage';
 
+export const unstable_settings = { initialRouteName: 'index' };
+
 const styles = StyleSheet.create({
     loading: {
         flex: 1,

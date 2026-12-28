@@ -1,6 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { MarqueeText } from '@/components/ui/text/MarqueeText';
 import { Text, TextInput } from '@/components/ui/text/Text';
 import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
 import { normalizeNodeForView } from '@/components/ui/rendering/normalizeNodeForView';
@@ -293,11 +294,11 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
                     </View>
                 ) : null}
                 <View style={styles.rowText}>
-                    <Text numberOfLines={1} style={[styles.rowTitle, isSelected ? styles.rowTitleSelected : null]}>
+                    <MarqueeText repeat="always" textStyle={[styles.rowTitle, isSelected ? styles.rowTitleSelected : null]}>
                         {option.label}
-                    </Text>
+                    </MarqueeText>
                     {option.description && repeatedLabels.has(option.label) ? (
-                        <Text numberOfLines={1} style={styles.rowDescription}>{option.description}</Text>
+                        <MarqueeText repeat="always" textStyle={styles.rowDescription}>{option.description}</MarqueeText>
                     ) : null}
                 </View>
                 <View

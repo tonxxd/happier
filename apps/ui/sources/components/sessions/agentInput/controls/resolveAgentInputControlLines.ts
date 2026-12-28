@@ -4,10 +4,10 @@ import { AGENT_INPUT_CONTROL_REGISTRY, findAgentInputControlDescriptor } from '.
 import type { AgentInputControlId, AgentInputResolvedControlLines } from './agentInputControlTypes';
 
 /** Controls the collapsed composer keeps visible, in display order. */
-const COLLAPSED_INLINE_CONTROL_IDS: readonly AgentInputControlId[] = ['actionMenu', 'engine', 'goal'];
+const COLLAPSED_INLINE_CONTROL_IDS: readonly AgentInputControlId[] = ['actionMenu', 'engine'];
 
-/** The menu leads with adding files, then where to run: the one choice the model picker does not make. */
-const COLLAPSED_LEADING_MENU_CONTROL_IDS: readonly AgentInputControlId[] = ['attachments', 'machine', 'path'];
+/** The menu leads with adding files, then where to run (the one choice the model picker does not make), then the goal. */
+const COLLAPSED_LEADING_MENU_CONTROL_IDS: readonly AgentInputControlId[] = ['attachments', 'machine', 'path', 'goal'];
 
 /**
  * Left out of the collapsed composer. Choosing a model already selects its profile and environment;

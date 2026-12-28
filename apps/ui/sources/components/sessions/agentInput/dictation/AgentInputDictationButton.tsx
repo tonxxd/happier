@@ -16,6 +16,7 @@ import { resolveSttFailureCode } from '@/voice/input/sttRequestError';
 import { formatLocalVoiceErrorMessage } from '@/voice/local/localVoiceErrorMessage';
 import { resolveLocalVoiceAdapterSettings } from '@/voice/local/localVoiceSettings';
 import { stopReadAloud } from '@/voice/local/readAloudState';
+import { DictationWaveform } from './DictationWaveform';
 
 /** A dictated message can be minutes long; a conversation turn's timeout would cut it off. */
 const DICTATION_TIMEOUT_MS = 60_000;
@@ -35,6 +36,8 @@ function reportFailure(errorCode: string): void {
 export const AgentInputDictationButton = React.memo(function AgentInputDictationButton(props: Readonly<{
     disabled?: boolean;
     onTranscript: (text: string) => void;
+    /** While recording, the waveform needs the room the composer's other controls take. */
+    onRecordingChange?: (recording: boolean) => void;
 }>) {
     const styles = stylesheet;
     const { theme } = useUnistyles();
@@ -115,10 +118,18 @@ export const AgentInputDictationButton = React.memo(function AgentInputDictation
     };
 
     const recording = phase === 'recording';
+    const { onRecordingChange } = props;
+    React.useEffect(() => {
+        if (!recording) return;
+        onRecordingChange?.(true);
+        return () => onRecordingChange?.(false);
+    }, [onRecordingChange, recording]);
     const busy = phase === 'starting' || phase === 'transcribing';
     // A recording that is already running can always be stopped.
     const disabled = busy || (props.disabled === true && !recording);
     return (
+        <View style={recording ? styles.recordingRow : styles.idleRow}>
+        {recording && recordingRef.current ? <DictationWaveform recording={recordingRef.current} /> : null}
         <Pressable
             testID="agent-input-dictation"
             accessibilityRole="button"
@@ -141,10 +152,20 @@ export const AgentInputDictationButton = React.memo(function AgentInputDictation
                 )}
             </View>
         </Pressable>
+        </View>
     );
 });
 
 const stylesheet = StyleSheet.create((theme) => ({
+    idleRow: {
+        flexShrink: 0,
+    },
+    recordingRow: {
+        flex: 1,
+        minWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
     button: {
         width: 40,
         height: 32,

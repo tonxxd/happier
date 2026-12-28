@@ -20,7 +20,7 @@ export async function startAudioRecording(): Promise<AudioRecording | null> {
     AudioRecorderWeb?: typeof AudioModule.AudioRecorder;
   };
   const Recorder = audioModule.AudioRecorderWeb ?? audioModule.AudioRecorder;
-  const recording = new Recorder(RecordingPresets.HIGH_QUALITY);
+  const recording = new Recorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
   try {
     await recording.prepareToRecordAsync();
     recording.record();
