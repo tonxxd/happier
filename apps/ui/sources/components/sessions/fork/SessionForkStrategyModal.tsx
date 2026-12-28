@@ -74,6 +74,8 @@ const stylesheet = StyleSheet.create((theme) => ({
         color: theme.colors.text.secondary,
     },
     recommendedPill: {
+        alignSelf: 'flex-start',
+        marginTop: 6,
         paddingHorizontal: 8,
         paddingVertical: 2,
         borderRadius: 999,
@@ -269,8 +271,8 @@ export function SessionForkStrategyModal(props: SessionForkStrategyModalProps) {
                     subtitle={nativeSubtitle}
                     subtitleLines={0}
                     icon={<Icon name="git-branch" size={20} color={theme.colors.text.secondary} />}
-                    rightElement={bothSameEngineRoutes ? recommendedPill : undefined}
-                    keepChevronWithRightElement
+                    // Below the text, not beside it: on a phone the pill would squeeze the title.
+                    subtitleAccessory={bothSameEngineRoutes ? recommendedPill : undefined}
                     // The chevron is the promise of forward motion, so only a
                     // route that can actually be taken keeps one.
                     showChevron={nativeAvailable}

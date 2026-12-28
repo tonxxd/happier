@@ -73,7 +73,7 @@ function isChildLaunchIncompleteWithoutNewSession(sessionId: string): boolean {
  *
  * Returns the modal id, or `null` when this Session/cutoff offers no route at
  * all — not merely no *usable* one — or when the source went straight to
- * New Session because a direct child would start without its profile or account. A route the user cannot take today is still
+ * New Session because the child would start without its profile or account. A route the user cannot take today is still
  * a route the modal explains: an Agent without native fork opens the modal with
  * the Native card disabled and its reason shown, rather than leaving the reader
  * with an affordance that does nothing or no affordance at all.
@@ -102,10 +102,13 @@ export function openSessionForkStrategyFlow(params: OpenSessionForkStrategyFlowP
         }));
     };
 
-    // Native and Replay copy the source's account but not its profile, and a child
+    // Replay copies the source's account but not everything its launch had, and a child
     // cannot change either before its first turn. New Session is the route that
     // keeps a profile, and that gives an account to a source that never had one.
-    if (configureNewSession && isChildLaunchIncompleteWithoutNewSession(params.sessionId)) {
+    // A native child instead starts exactly like its parent, on a daemon that says so.
+    const nativeKeepsLaunch = availability.native && params.machineId !== null
+        && storage.getState().machines[params.machineId]?.metadata?.daemonNativeForkKeepsLaunchSupported === true;
+    if (configureNewSession && !nativeKeepsLaunch && isChildLaunchIncompleteWithoutNewSession(params.sessionId)) {
         configureNewSession();
         return null;
     }

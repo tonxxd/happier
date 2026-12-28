@@ -178,6 +178,7 @@ describe('OpenCode attach target authentication', () => {
             credentials: { token: 'fixture', encryption: { type: 'legacy', secret: new Uint8Array(32) } },
             agentId: 'opencode', parentSessionId: 'parent-fixture', parentRawSession: { encryptionMode: 'plain' },
             parentMetadata: metadata, directory: root, forkPoint: { type: 'latest' }, targetSeqInclusive: 0,
+            resolveParentProcessEnv: async () => process.env, resolveOpenTurnStartSeq: async () => null,
           });
           if (targetState === 'missing') {
             await expect(forkResult).rejects.toMatchObject({ name: 'ProviderNativeForkFailedBeforeDispatchError' });

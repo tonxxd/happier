@@ -328,22 +328,16 @@ describe('resolveForkInheritedOverridesFromMetadata', () => {
     });
   });
 
-  it('does not inherit session-agent spawn-only mcp selection or standalone profile id', () => {
-    const result = resolveForkInheritedOverridesFromMetadata({
-      mcpSelectionV1: {
-        v: 1,
-        managedServersEnabled: false,
-        forceIncludeServerIds: ['repo-tools'],
-        forceExcludeServerIds: ['legacy-tool'],
-      },
-      profileId: 'standalone-profile',
-    } as any);
+  it('keeps the MCP selection and profile the parent was launched with', () => {
+    const mcpSelectionV1 = {
+      v: 1,
+      managedServersEnabled: false,
+      forceIncludeServerIds: ['repo-tools'],
+      forceExcludeServerIds: ['legacy-tool'],
+    };
+    const result = resolveForkInheritedOverridesFromMetadata({ mcpSelectionV1, profileId: 'standalone-profile' } as any);
 
-    expect(result.spawn).toEqual({});
-    expect(result.metadata).toEqual({});
-    expect('mcpSelection' in result.spawn).toBe(false);
-    expect('profileId' in result.spawn).toBe(false);
-    expect('mcpSelectionV1' in result.metadata).toBe(false);
-    expect('profileId' in result.metadata).toBe(false);
+    expect(result.spawn).toEqual({ mcpSelection: mcpSelectionV1, profileId: 'standalone-profile' });
+    expect(result.metadata).toEqual({ mcpSelectionV1, profileId: 'standalone-profile' });
   });
 });

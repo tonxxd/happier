@@ -132,6 +132,8 @@ export const agent = {
   hasTerminalAttachmentControlDescriptor: async (params) =>
     await (await import('./endpointRecovery/claudeEndpointArtifacts'))
       .hasClaudeEndpointDescriptorForSession(params),
+  getProviderNativeForkHandler: async () =>
+    (await import('./sessionFork/claudeProviderNativeForkHandler')).claudeProviderNativeForkHandler,
   vendorResumeSupport: AGENTS_CORE.claude.resume.vendorResume,
   buildRuntimeLocalHandoffMetadata: buildClaudeRuntimeLocalHandoffMetadata,
   resolveExistingSessionHandoffState: async (params) =>

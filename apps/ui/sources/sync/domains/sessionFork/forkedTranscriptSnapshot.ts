@@ -43,6 +43,9 @@ function normalizeSeq(seq: unknown): number | null {
 
 function readForkV1(state: MinimalState, sessionId: string): any | null {
   const session = state.sessions[sessionId];
+  // A direct Session reads its history from the provider, where a native fork already
+  // holds a copy of the parent's. Adding the parent's rows would show them twice.
+  if (session?.metadata?.directSessionV1) return null;
   const fork = session?.metadata?.forkV1 as any;
   if (!fork || typeof fork !== 'object') return null;
   if (fork.v !== 1) return null;

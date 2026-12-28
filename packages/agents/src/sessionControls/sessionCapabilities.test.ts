@@ -13,7 +13,7 @@ describe('sessionCapabilities', () => {
     expect(AGENTS_CORE.claude.sessionCapabilities).toEqual({
       sessionListing: 'supported',
       sessionFork: {
-        conversation: 'unsupported',
+        conversation: 'supported',
         fromMessage: 'unsupported',
       },
       sessionRollback: {

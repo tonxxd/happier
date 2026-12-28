@@ -146,6 +146,7 @@ import {
   isProviderNativeForkFailedBeforeDispatchError,
   isProviderNativeForkIndeterminateError,
 } from '@/backends/forking/providerNativeForkHandler';
+import { resolveOpenTurnStartSeq } from '@/session/fork/resolveOpenTurnStartSeq';
 import { dispatchProviderNativeFork } from '@/session/fork/providerNativeForkDispatch';
 import { abandonSpawnedSessionBestEffort, awaitSpawnedSessionId, normalizeDaemonSpawnSessionEnvelope, type AwaitSpawnedSessionIdResult } from '@/session/services/awaitSpawnedSessionId';
 import { createPromptAssetAdapterRegistry } from '@/promptAssets/createPromptAssetAdapterRegistry';
@@ -1680,6 +1681,23 @@ export function registerMachineRpcHandlers(params: Readonly<{
     const shouldAttemptProviderNative =
       (genericNativeIntent || requestedStrategy === 'provider_native');
 
+    // The parent conversation lives in the provider state its own launch saw. A
+    // connected-account parent ran inside that account's daemon materialization, so
+    // a native fork opens there too — through the same daemon owner (refresh, pool
+    // selection, state-sharing policy) existing-state handoff uses — and never in
+    // the machine login.
+    const resolveConnectedParentProcessEnv = async (): Promise<NodeJS.ProcessEnv | null> => {
+      if (!shouldResolveConnectedServiceAuthForSpawn({ connectedServices: parentMetadata.connectedServices })) return null;
+      if (!handlers.resolveExistingStateEnvironment) {
+        throw new Error('Connected-service environment is unavailable for native fork');
+      }
+      return await handlers.resolveExistingStateEnvironment({
+        sessionId: parentSessionId,
+        metadata: parentMetadata,
+        targetPath: normalizedDirectory,
+      });
+    };
+
     if (shouldAttemptProviderNative) {
       try {
         const nativeFork = await dispatchProviderNativeFork({
@@ -1693,16 +1711,28 @@ export function registerMachineRpcHandlers(params: Readonly<{
             ? { type: 'seq', upToSeqInclusive: targetSeqInclusive }
             : { type: 'latest' },
           targetSeqInclusive,
+          ...(inheritedForkMetadataOverrides.summary?.text
+            ? { childTitle: inheritedForkMetadataOverrides.summary.text }
+            : {}),
+          resolveParentProcessEnv: async () => await resolveConnectedParentProcessEnv() ?? process.env,
+          resolveOpenTurnStartSeq: async () => await resolveOpenTurnStartSeq({
+            token: credentials.token,
+            sessionId: parentSessionId,
+            ...(signal ? { signal } : {}),
+          }),
           ...(signal ? { signal } : {}),
         });
         throwIfTrackedActionAborted(signal);
 
         if (nativeFork) {
+          const nativeCutoffSeqInclusive = nativeFork.parentCutoffSeqInclusive ?? effectiveCutoffSeqInclusive;
           const result = await spawnSession({
             directory: normalizedDirectory,
             backendTarget: { kind: 'builtInAgent', agentId: agentRaw },
             approvedNewDirectoryCreation: true,
             spawnNonce: `${baseSpawnNonce}:native`,
+            // A direct parent keeps its history with the provider, and so does its child.
+            ...(parentMetadata.directSessionV1 ? { transcriptStorage: 'direct' as const } : {}),
             ...nativeFork.spawn,
             ...inheritedForkSpawnOverrides,
           } satisfies SpawnSessionOptions);
@@ -1762,9 +1792,9 @@ export function registerMachineRpcHandlers(params: Readonly<{
                         metadata,
                         parentSessionId,
                         requestId: forkRequestId,
-                        fallbackCutoffSeqInclusive: effectiveCutoffSeqInclusive,
+                        fallbackCutoffSeqInclusive: nativeCutoffSeqInclusive,
                       })
-                      : effectiveCutoffSeqInclusive,
+                      : nativeCutoffSeqInclusive,
                     createdAtMs: Date.now(),
                     strategy: 'provider_native',
                     ...(forkRequestId ? { requestId: forkRequestId } : {}),
@@ -1828,24 +1858,7 @@ export function registerMachineRpcHandlers(params: Readonly<{
         const vendorSessionIdRaw = resolveVendorResumeIdFromSessionMetadata(agentRaw as any, parentMetadata) ?? '';
 
         if (vendorSessionIdRaw) {
-          // The parent conversation lives in the provider state its own launch
-          // saw. A connected-account parent ran inside that account's daemon
-          // materialization, so the fork process opens there too — through the
-          // same daemon owner (refresh, pool selection, state-sharing policy)
-          // existing-state handoff uses — and never in the machine login.
-          const parentUsesConnectedServiceAuth = shouldResolveConnectedServiceAuthForSpawn({
-            connectedServices: parentMetadata.connectedServices,
-          });
-          if (parentUsesConnectedServiceAuth && !handlers.resolveExistingStateEnvironment) {
-            throw new Error('Connected-service environment is unavailable for native fork');
-          }
-          const forkProcessEnv = parentUsesConnectedServiceAuth && handlers.resolveExistingStateEnvironment
-            ? await handlers.resolveExistingStateEnvironment({
-              sessionId: parentSessionId,
-              metadata: parentMetadata,
-              targetPath: normalizedDirectory,
-            })
-            : null;
+          const forkProcessEnv = await resolveConnectedParentProcessEnv();
           throwIfTrackedActionAborted(signal);
           const { createCatalogAcpBackend } = await import('@/agent/acp/createCatalogAcpBackend');
           const created = await createCatalogAcpBackend(agentRaw as any, {

@@ -25,8 +25,9 @@ vi.mock('./openSessionForkStrategyModal', () => ({
 
 const sessionsRef = { current: {} as Record<string, unknown> };
 const poolsRef = { current: [] as unknown[] };
+const machinesRef = { current: {} as Record<string, unknown> };
 vi.mock('@/sync/domains/state/storage', () => ({
-    storage: { getState: () => ({ sessions: sessionsRef.current, profile: { connectedServicesV2: poolsRef.current }, settings: {
+    storage: { getState: () => ({ sessions: sessionsRef.current, machines: machinesRef.current, profile: { connectedServicesV2: poolsRef.current }, settings: {
         connectedServicesProfileLabelByKey: {}, connectedServicesDefaultProfileByServiceId: {},
     } }) },
 }));
@@ -42,11 +43,11 @@ const FORK_SOURCE = {
     serverId: 'server-1',
 } as never;
 
-function openFlow(agentSwitchingEnabled: boolean, replayEnabled = true) {
+function openFlow(agentSwitchingEnabled: boolean, replayEnabled = true, source: unknown = FORK_SOURCE) {
     const navigateToNewSession = vi.fn();
     const modalId = openSessionForkStrategyFlow({
         sessionId: SESSION_ID,
-        forkSupportSource: FORK_SOURCE,
+        forkSupportSource: source as never,
         serverId: 'server-1',
         machineId: 'machine-1',
         forkPoint: { type: 'latest' },
@@ -63,6 +64,7 @@ function openFlow(agentSwitchingEnabled: boolean, replayEnabled = true) {
 beforeEach(() => {
     openedModals.length = 0;
     poolsRef.current = [];
+    machinesRef.current = {};
     sessionsRef.current = {};
 });
 
@@ -97,11 +99,11 @@ describe('openSessionForkStrategyFlow source-context gate', () => {
         }));
     });
 
-    it('still opens for a Claude Session with Replay off, carrying the reason Native is closed', () => {
+    it('still opens for a Session without native fork and with Replay off, carrying the reason Native is closed', () => {
         // The shipped narrowing returned null here, so the header item, the info
         // row and the message button all deleted themselves and the user could
         // not reach any fork surface at all.
-        const { modalId, opened } = openFlow(true, false);
+        const { modalId, opened } = openFlow(true, false, { ...(FORK_SOURCE as Record<string, unknown>), metadata: { flavor: 'gemini', machineId: 'machine-1', path: '/repo' } });
 
         expect(modalId).toBe('modal-1');
         expect(opened?.availability).toEqual({
@@ -145,8 +147,25 @@ describe('openSessionForkStrategyFlow source-context gate', () => {
         expect(openFlow(true).modalId).toBe('modal-1');
     });
 
+    it('offers Native for a source with a profile or without an account once the daemon starts the child like its parent', () => {
+        machinesRef.current = { 'machine-1': { metadata: { daemonNativeForkKeepsLaunchSupported: true } } };
+        const source = { ...(FORK_SOURCE as Record<string, unknown>), metadata: { flavor: 'claude', machineId: 'machine-1', path: '/repo', profileId: 'proxy' } };
+        sessionsRef.current[SESSION_ID] = source;
+
+        const { modalId, navigateToNewSession, opened } = openFlow(true, true, source);
+
+        expect(modalId).toBe('modal-1');
+        expect(opened?.availability.native).toBe(true);
+        expect(navigateToNewSession).not.toHaveBeenCalled();
+
+        // Replay and a new session are the only routes for this Agent, and a replay child still starts without an account.
+        const withoutNative = { ...source, metadata: { ...source.metadata, flavor: 'gemini' } };
+        sessionsRef.current[SESSION_ID] = withoutNative;
+        expect(openFlow(true, true, withoutNative).navigateToNewSession).toHaveBeenCalledTimes(1);
+    });
+
     it('opens nothing only when no route exists at all', () => {
-        const { modalId, opened } = openFlow(false, false);
+        const { modalId, opened } = openFlow(false, false, { ...(FORK_SOURCE as Record<string, unknown>), metadata: { flavor: 'gemini', machineId: 'machine-1', path: '/repo' } });
 
         expect(modalId).toBeNull();
         expect(opened).toBeNull();

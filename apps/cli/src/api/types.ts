@@ -337,6 +337,8 @@ export const MachineMetadataSchema = lazySchema(() => z.object({
   happyLibDir: z.string(),
   daemonTerminalSessionAttachSupported: z.boolean().optional(),
   daemonSessionGoalControlsSupported: z.boolean().optional(),
+  /** Native forks start the child with its parent's profile, MCP selection and storage mode. */
+  daemonNativeForkKeepsLaunchSupported: z.boolean().optional(),
   /** K5 — this machine's first-party CLI update facts (plan R13); absent from older daemons. */
   cliUpdate: CliUpdateFactsSchema.optional(),
 }))

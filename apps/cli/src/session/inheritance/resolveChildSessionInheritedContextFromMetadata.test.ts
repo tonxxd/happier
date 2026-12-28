@@ -6,7 +6,7 @@ import {
 } from './resolveChildSessionInheritedContextFromMetadata';
 
 describe('resolveChildSessionInheritedContextFromMetadata', () => {
-  it('keeps fork inheritance limited to permission, model, mode, config, and connected services', () => {
+  it('starts a fork with everything its parent was launched with', () => {
     const inherited = resolveChildSessionInheritedContextFromMetadata({
       metadata: {
         permissionMode: 'safe-yolo',
@@ -61,6 +61,13 @@ describe('resolveChildSessionInheritedContextFromMetadata', () => {
         },
       },
       connectedServicesUpdatedAt: 105,
+      mcpSelection: {
+        v: 1,
+        managedServersEnabled: false,
+        forceIncludeServerIds: ['repo-tools'],
+        forceExcludeServerIds: [],
+      },
+      profileId: 'standalone-profile',
     });
     expect(inherited.metadata).toEqual({
       permissionMode: 'safe-yolo',
@@ -85,13 +92,17 @@ describe('resolveChildSessionInheritedContextFromMetadata', () => {
         },
       },
       connectedServicesUpdatedAt: 105,
+      mcpSelectionV1: {
+        v: 1,
+        managedServersEnabled: false,
+        forceIncludeServerIds: ['repo-tools'],
+        forceExcludeServerIds: [],
+      },
+      profileId: 'standalone-profile',
     });
-    expect(inherited.sources.mcpSelection).toBeUndefined();
-    expect(inherited.sources.profileId).toBeUndefined();
-    expect('mcpSelection' in inherited.spawn).toBe(false);
-    expect('profileId' in inherited.spawn).toBe(false);
-    expect('mcpSelectionV1' in inherited.metadata).toBe(false);
-    expect('profileId' in inherited.metadata).toBe(false);
+    // A child that lost its profile or MCP servers would not run like its parent.
+    expect(inherited.sources.mcpSelection).toEqual({ kind: 'metadata', key: 'mcpSelectionV1' });
+    expect(inherited.sources.profileId).toEqual({ kind: 'metadata', key: 'profileId' });
   });
 
   it('inherits session-agent spawn mcpSelectionV1 and standalone profileId from metadata with sources', () => {

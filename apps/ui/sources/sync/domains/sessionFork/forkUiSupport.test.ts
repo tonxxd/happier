@@ -73,15 +73,15 @@ describe('forkUiSupport', () => {
   });
 
   it('returns false only when no route at all is offerable', () => {
-    const session = makeSession({ machineId: 'm1', flavor: 'claude' });
+    const session = makeSession({ machineId: 'm1', flavor: 'gemini' });
     expect(canForkConversation({ session, replayEnabled: false, agentSwitchingEnabled: false })).toBe(false);
     expect(canForkFromMessage({ session, messageSeq: 5, replayEnabled: false, agentSwitchingEnabled: false })).toBe(false);
   });
 
   it('keeps the fork affordance for an Agent with no native fork and Replay off, because Configure is still a route', () => {
-    // The exact Claude-shaped case that lost every entry point: the affordance
+    // The exact case that once lost every entry point: the affordance
     // must survive so the modal can open and explain why Native is closed.
-    const session = makeSession({ machineId: 'm1', flavor: 'claude' });
+    const session = makeSession({ machineId: 'm1', flavor: 'gemini' });
     expect(canForkConversation({ session, replayEnabled: false, agentSwitchingEnabled: true })).toBe(true);
     expect(canForkFromMessage({ session, messageSeq: 5, replayEnabled: false, agentSwitchingEnabled: true })).toBe(true);
   });
@@ -89,7 +89,7 @@ describe('forkUiSupport', () => {
 
 describe('resolveSessionForkStrategyAvailability', () => {
   it('names the two routes separately instead of collapsing them into one boolean', () => {
-    const session = makeSession({ machineId: 'm1', flavor: 'claude' });
+    const session = makeSession({ machineId: 'm1', flavor: 'gemini' });
     expect(resolveSessionForkStrategyAvailability({
       session,
       forkPoint: { type: 'latest' },
@@ -128,6 +128,14 @@ describe('resolveSessionForkStrategyAvailability', () => {
     });
   });
 
+  it('forks a Claude Session natively at its latest point, and says why a message is not one', () => {
+    const session = makeSession({ machineId: 'm1', flavor: 'claude' });
+    const at = (forkPoint: Parameters<typeof resolveSessionForkStrategyAvailability>[0]['forkPoint']) =>
+      resolveSessionForkStrategyAvailability({ session, forkPoint, replayEnabled: false, agentSwitchingEnabled: false });
+    expect(at({ type: 'latest' })).toMatchObject({ native: true, nativeUnavailableReason: null });
+    expect(at({ type: 'seq', upToSeqInclusive: 5 })).toMatchObject({ native: false, nativeUnavailableReason: 'agent_conversation_only' });
+  });
+
   it('offers both routes when the Agent forks natively and Replay is enabled', () => {
     const session = makeSession({ machineId: 'm1', flavor: 'opencode', opencodeBackendMode: 'acp' });
     expect(resolveSessionForkStrategyAvailability({
@@ -138,8 +146,8 @@ describe('resolveSessionForkStrategyAvailability', () => {
     })).toEqual({ native: true, replay: true, configure: false, nativeUnavailableReason: null });
   });
 
-  it('offers Configure as its own route, so a Claude Session with Replay off still has one', () => {
-    const session = makeSession({ machineId: 'm1', flavor: 'claude' });
+  it('offers Configure as its own route, so a Session without native fork and with Replay off still has one', () => {
+    const session = makeSession({ machineId: 'm1', flavor: 'gemini' });
     expect(resolveSessionForkStrategyAvailability({
       session,
       forkPoint: { type: 'latest' },

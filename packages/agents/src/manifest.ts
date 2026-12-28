@@ -59,7 +59,8 @@ export const AGENTS_CORE = {
         sessionStorage: { direct: true, persisted: true },
         sessionCapabilities: {
             sessionListing: 'supported',
-            sessionFork: { conversation: 'unsupported', fromMessage: 'unsupported' },
+            // Claude forks its own transcript at the latest completed turn, without a prompt.
+            sessionFork: { conversation: 'supported', fromMessage: 'unsupported' },
             sessionRollback: { conversation: 'unsupported' },
             usageLimitRecovery: { checkNow: 'supported' },
         },

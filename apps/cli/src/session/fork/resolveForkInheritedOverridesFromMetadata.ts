@@ -7,10 +7,7 @@ import {
   type ChildSessionInheritedSpawnOverrides,
 } from '../inheritance/resolveChildSessionInheritedContextFromMetadata';
 
-type ForkInheritedSpawnOverrides = Omit<
-  ChildSessionInheritedSpawnOverrides,
-  'mcpSelection' | 'profileId'
->;
+type ForkInheritedSpawnOverrides = ChildSessionInheritedSpawnOverrides;
 
 type ForkInheritedMetadataOverrides = Pick<
   ChildSessionInheritedMetadataOverrides,
@@ -29,6 +26,8 @@ type ForkInheritedMetadataOverrides = Pick<
   | 'acpConfigOptionOverridesV1'
   | 'connectedServices'
   | 'connectedServicesUpdatedAt'
+  | 'mcpSelectionV1'
+  | 'profileId'
 > & Pick<Metadata, 'summary'>;
 
 const FORK_TITLE_SUFFIX_PATTERN = /^(.*) \(fork ([1-9]\d*)\)$/i;

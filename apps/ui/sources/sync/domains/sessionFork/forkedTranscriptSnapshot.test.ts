@@ -130,6 +130,26 @@ describe('getForkedTranscriptSnapshotCached', () => {
     expect(getForkedTranscriptSnapshotCached(state, 'child')).toBeNull();
   });
 
+  it('shows a direct child from its own provider history, which already holds the copied messages', () => {
+    const state = createState({
+      sessions: {
+        parent: sessionRow('parent', { path: '/tmp', host: 'h' }),
+        child: sessionRow('child', {
+          path: '/tmp', host: 'h',
+          directSessionV1: { v: 1, providerId: 'claude', machineId: 'm', remoteSessionId: 'claude-child', source: { kind: 'claudeConfig' }, linkedAtMs: 1 },
+          forkV1: { v: 1, parentSessionId: 'parent', parentCutoffSeqInclusive: 5, createdAtMs: 1, strategy: 'provider_native' },
+        }),
+      },
+      sessionMessages: {
+        parent: sessionMessagesRow({ idsOldestFirst: ['p1'], messagesById: { p1: userMessage('p1', 1, 'one') }, messagesVersion: 1, isLoaded: true }),
+        child: sessionMessagesRow({ idsOldestFirst: ['c1'], messagesById: { c1: userMessage('c1', 1, 'one') }, messagesVersion: 1, isLoaded: true }),
+      },
+      sessionMessagesHistoryStartLoaded: { child: true },
+    });
+
+    expect(getForkedTranscriptSnapshotCached(state, 'child')).toBeNull();
+  });
+
   it('builds a root-to-child transcript with ancestor cutoffs applied', () => {
     const parentMessagesById: Record<string, Message> = {
       p1: userMessage('p1', 1, 'one'),

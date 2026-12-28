@@ -39,6 +39,8 @@ describe('dispatchProviderNativeFork', () => {
       directory: '/tmp/project',
       forkPoint: { type: 'latest' },
       targetSeqInclusive: 17,
+      resolveParentProcessEnv: async () => process.env,
+      resolveOpenTurnStartSeq: async () => null,
     });
 
     expect(forkCodexAppServerConversationNativeMock).toHaveBeenCalledWith({
@@ -105,6 +107,8 @@ describe('dispatchProviderNativeFork', () => {
         directory: '/tmp/project',
         forkPoint: { type: 'latest' },
         targetSeqInclusive: 17,
+        resolveParentProcessEnv: async () => process.env,
+        resolveOpenTurnStartSeq: async () => null,
       }),
     ).toBeNull();
 
@@ -121,6 +125,8 @@ describe('dispatchProviderNativeFork', () => {
         directory: '/tmp/project',
         forkPoint: { type: 'seq', upToSeqInclusive: 17 },
         targetSeqInclusive: 17,
+        resolveParentProcessEnv: async () => process.env,
+        resolveOpenTurnStartSeq: async () => null,
       }),
     ).toBeNull();
   });
@@ -153,6 +159,8 @@ describe('dispatchProviderNativeFork', () => {
       directory: '/tmp/project',
       forkPoint: { type: 'seq', upToSeqInclusive: 42 },
       targetSeqInclusive: 42,
+      resolveParentProcessEnv: async () => process.env,
+      resolveOpenTurnStartSeq: async () => null,
     });
 
     expect(forkOpenCodeSessionNativeMock).toHaveBeenCalledWith({
@@ -208,6 +216,8 @@ describe('dispatchProviderNativeFork', () => {
         directory: '/tmp/project',
         forkPoint: { type: 'latest' },
         targetSeqInclusive: 17,
+        resolveParentProcessEnv: async () => process.env,
+        resolveOpenTurnStartSeq: async () => null,
       }),
     ).rejects.toMatchObject({
       name: 'HttpStatusError',

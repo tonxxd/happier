@@ -31,6 +31,11 @@ export type ProviderNativeForkDispatchResult = Readonly<{
   vendorSessionId: string;
   spawn: Partial<SpawnSessionOptions>;
   metadata: Record<string, unknown>;
+  /**
+   * The last parent row the child knows about, when that is earlier than the admitted
+   * fork point because a turn still in progress was left out of the child.
+   */
+  parentCutoffSeqInclusive?: number;
   providerHint: {
     providerId: string;
     backendMode?: string;
@@ -38,7 +43,7 @@ export type ProviderNativeForkDispatchResult = Readonly<{
   };
 }>;
 
-export type ProviderNativeForkHandler = (params: Readonly<{
+export type ProviderNativeForkParams = Readonly<{
   credentials: Credentials;
   agentId: string;
   parentSessionId: string;
@@ -47,5 +52,18 @@ export type ProviderNativeForkHandler = (params: Readonly<{
   directory: string;
   forkPoint: ProviderNativeForkPoint;
   targetSeqInclusive: number;
+  /** The child's Happier title, for providers that keep a title of their own. */
+  childTitle?: string;
+  /**
+   * The environment the parent's own launch resolves to. A connected account's home and
+   * credentials come from the daemon owner, never from the daemon's process environment.
+   */
+  resolveParentProcessEnv: () => Promise<NodeJS.ProcessEnv>;
+  /** Where the parent's running turn starts in its Happier history, or null when none is running. */
+  resolveOpenTurnStartSeq: () => Promise<number | null>;
   signal?: AbortSignal;
-}>) => Promise<ProviderNativeForkDispatchResult | null>;
+}>;
+
+export type ProviderNativeForkHandler = (
+  params: ProviderNativeForkParams,
+) => Promise<ProviderNativeForkDispatchResult | null>;

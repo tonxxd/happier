@@ -1,4 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RPC_METHODS } from '@happier-dev/protocol/rpc';
 import { SPAWN_SESSION_ERROR_CODES } from '@happier-dev/protocol';
@@ -18,6 +22,7 @@ const fetchSessionById = vi.hoisted(() => vi.fn());
 const resolveReplaySeedDraft = vi.hoisted(() => vi.fn());
 const spawnDaemonSession = vi.hoisted(() => vi.fn());
 const archiveSessionByIdBestEffort = vi.hoisted(() => vi.fn(async () => {}));
+const updateSessionMetadataWithRetry = vi.hoisted(() => vi.fn());
 const psList = vi.hoisted(() => vi.fn(async () => [] as unknown[]));
 
 vi.mock('ps-list', () => ({ default: psList }));
@@ -56,6 +61,11 @@ vi.mock('@/session/transport/http/sessionsHttp', async (importOriginal) => ({
 vi.mock('@/session/replay/resolveReplaySeedDraft', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/session/replay/resolveReplaySeedDraft')>(),
   resolveReplaySeedDraft,
+}));
+
+vi.mock('@/session/metadata/updateSessionMetadataWithRetry', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/session/metadata/updateSessionMetadataWithRetry')>(),
+  updateSessionMetadataWithRetry,
 }));
 
 vi.mock('@/daemon/controlClient', async (importOriginal) => ({
@@ -428,5 +438,109 @@ describe('session.fork replay branch — canonical creation delegation', () => {
     });
     expect(getOrCreateSessionByTag).not.toHaveBeenCalled();
     expect(spawnSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('session.fork native branch — Claude', () => {
+  const CLAUDE_PARENT_ID = '11111111-1111-4111-8111-111111111111';
+  let configDir: string;
+  let previousConfigDir: string | undefined;
+
+  beforeEach(async () => {
+    vi.restoreAllMocks();
+    for (const mock of [readCredentials, fetchSessionByIdCompat, getOrCreateSessionByTag, fetchSessionById,
+      resolveReplaySeedDraft, spawnDaemonSession, updateSessionMetadataWithRetry]) mock.mockReset();
+    readCredentials.mockResolvedValue({
+      token: 'token-1',
+      encryption: { type: 'legacy', secret: new Uint8Array(32).fill(5) },
+    } as Credentials);
+    resolveReplaySeedDraft.mockResolvedValue({
+      status: 'seeded', seedDraft: 'replayed dialog', dialog: [], summaryText: null, sourceCutoffSeqInclusive: 5,
+    });
+    primeChildRow();
+    configDir = await mkdtemp(join(tmpdir(), 'session-fork-native-'));
+    previousConfigDir = process.env.CLAUDE_CONFIG_DIR;
+    process.env.CLAUDE_CONFIG_DIR = configDir;
+  });
+
+  afterEach(async () => {
+    if (previousConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = previousConfigDir;
+    await rm(configDir, { recursive: true, force: true });
+  });
+
+  const parentMetadata = {
+    machineId: 'machine-1',
+    claudeSessionId: CLAUDE_PARENT_ID,
+    profileId: 'work-profile',
+    mcpSelectionV1: { v: 1, managedServersEnabled: false, forceIncludeServerIds: ['docs'], forceExcludeServerIds: [] },
+    modelOverrideV1: { v: 1, updatedAt: 2_000, modelId: 'opus' },
+    directSessionV1: { v: 1, providerId: 'claude', machineId: 'machine-1', remoteSessionId: CLAUDE_PARENT_ID, linkedAtMs: 1 },
+  };
+
+  async function writeClaudeParent(): Promise<string> {
+    const projectDir = join(configDir, 'projects', '-repo');
+    await mkdir(projectDir, { recursive: true });
+    const base = { sessionId: CLAUDE_PARENT_ID, isSidechain: false, cwd: '/repo', timestamp: '2026-01-01T00:00:00.000Z' };
+    await writeFile(join(projectDir, `${CLAUDE_PARENT_ID}.jsonl`), [
+      { ...base, type: 'user', uuid: 'aaaaaaaa-0000-4000-8000-000000000001', parentUuid: null, message: { role: 'user', content: 'Remember ORCHID-42' } },
+      { ...base, type: 'assistant', uuid: 'aaaaaaaa-0000-4000-8000-000000000002', parentUuid: 'aaaaaaaa-0000-4000-8000-000000000001', message: { role: 'assistant', content: [{ type: 'text', text: 'Remembered' }], stop_reason: 'end_turn' } },
+    ].map((value) => JSON.stringify(value)).join('\n'));
+    return projectDir;
+  }
+
+  it('creates the child from Claude\'s own fork, keeps the launch settings and never builds a replay', async () => {
+    primeParent('claude', parentMetadata);
+    const projectDir = await writeClaudeParent();
+    const spawnSession = vi.fn(async (_options: Record<string, unknown>) => ({ type: 'success', sessionId: 'sess_child' } as const));
+
+    const result = await registerForkHandler(spawnSession)({
+      v: 1, parentSessionId: 'sess_parent', forkPoint: { type: 'latest' }, requestId: 'fork-native-1',
+    });
+
+    expect(result).toMatchObject({ ok: true, childSessionId: 'sess_child' });
+    expect(resolveReplaySeedDraft).not.toHaveBeenCalled();
+    expect(getOrCreateSessionByTag).not.toHaveBeenCalled();
+
+    const spawned = spawnSession.mock.calls[0]![0];
+    const childClaudeId = String(spawned.resume);
+    expect(await readdir(projectDir)).toContain(`${childClaudeId}.jsonl`);
+    expect(childClaudeId).not.toBe(CLAUDE_PARENT_ID);
+    expect(spawned).toMatchObject({
+      directory: '/repo',
+      transcriptStorage: 'direct',
+      permissionMode: 'plan',
+      modelId: 'opus',
+      profileId: 'work-profile',
+      mcpSelection: parentMetadata.mcpSelectionV1,
+    });
+    expect(spawned).not.toHaveProperty('initialPrompt');
+    expect(spawned).not.toHaveProperty('existingSessionId');
+
+    const { updater } = updateSessionMetadataWithRetry.mock.calls[0]![0] as { updater: (value: object) => Record<string, unknown> };
+    const child = updater({ path: '/repo', flavor: 'claude' });
+    expect(child).toMatchObject({
+      claudeSessionId: childClaudeId,
+      profileId: 'work-profile',
+      directSessionV1: { remoteSessionId: childClaudeId },
+      forkV1: {
+        parentSessionId: 'sess_parent', parentCutoffSeqInclusive: PARENT_HEAD_SEQ, strategy: 'provider_native',
+        requestId: 'fork-native-1', providerHint: { providerId: 'claude', vendorSessionId: childClaudeId },
+      },
+    });
+    expect(child).not.toHaveProperty('replaySeedV1');
+  });
+
+  it('marks the child as a replay only when Claude has no conversation to fork, and never for an explicit native request', async () => {
+    primeParent('claude', { claudeSessionId: CLAUDE_PARENT_ID });
+    const spawnSession = vi.fn(async () => ({ type: 'success', sessionId: 'sess_child' } as const));
+    const handler = registerForkHandler(spawnSession);
+
+    expect(await handler({ v: 1, parentSessionId: 'sess_parent', forkPoint: { type: 'latest' }, strategy: 'native' })).toMatchObject({ ok: false });
+    expect(spawnSession).not.toHaveBeenCalled();
+
+    expect(await handler({ v: 1, parentSessionId: 'sess_parent', forkPoint: { type: 'latest' } })).toMatchObject({ ok: true });
+    const creation = getOrCreateSessionByTag.mock.calls[0]![0] as { metadata: Record<string, unknown> };
+    expect(creation.metadata).toMatchObject({ forkV1: { strategy: 'replay' }, replaySeedV1: { seedText: 'replayed dialog' } });
   });
 });
