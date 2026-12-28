@@ -2,6 +2,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderScreen } from '@/dev/testkit';
+import { measureNativeLayout } from '@/dev/testkit/render/measureNativeLayout';
 import { installAgentInputCommonModuleMocks } from './agentInputTestHelpers';
 import { settingsDefaults, type Settings } from '@/sync/domains/settings/settings';
 import { createUseSettingMock } from '@/dev/testkit/mocks/storage';
@@ -164,6 +165,13 @@ describe('AgentInput (action bar auto layout)', () => {
                 render: () => React.createElement('View', { key: controlId, testID: `chip-${controlId}` }),
             });
 
+            // Shown as an attachment above the text, so a second copy would only take the model's room.
+            const attached = {
+                key: 'source',
+                composerAttachmentBadge: { key: 'source', label: 'From a session', testID: 'badge-source', accessibilityLabel: 'source', icon: () => null, onPress: () => {} },
+                render: () => React.createElement('View', { key: 'source', testID: 'chip-source' }),
+            };
+
             const screen = await renderScreen(
                 <AgentInput
                     value=""
@@ -178,7 +186,7 @@ describe('AgentInput (action bar auto layout)', () => {
                     machineName="Builder"
                     onPathClick={() => {}}
                     currentPath="/tmp"
-                    extraActionChips={[chip('mcp'), chip('goal'), chip('attachments')]}
+                    extraActionChips={[chip('mcp'), chip('goal'), chip('attachments'), attached]}
                     autocompleteKinds={[]}
                     autocompleteSuggestions={async () => []}
                 />,
@@ -189,8 +197,51 @@ describe('AgentInput (action bar auto layout)', () => {
                 .map((node: any) => node.props.testID as string)
                 .filter((id: string) => id.startsWith('chip-') || /^agent-input-(agent|action-menu|permission|profile|machine|path)-(chip|button)$/.test(id));
             expect(ids).toEqual(['agent-input-action-menu-button', 'agent-input-agent-chip', 'chip-goal']);
+            expect(screen.findByTestId('badge-source')).toBeTruthy();
             await screen.unmount();
         }
+    });
+
+    it('keeps the menu, a long model name and the goal on one line, shortening the name', async () => {
+        layoutMockState.platform = 'ios';
+        vi.resetModules();
+        const { AgentInput } = await import('./AgentInput');
+        const screen = await renderScreen(
+            <AgentInput
+                value=""
+                placeholder="Type"
+                onChangeText={() => {}}
+                onSend={() => {}}
+                agentType="codex"
+                agentLabel="some-gateway/a-model-with-a-very-long-identifier-20991001"
+                onAgentClick={() => {}}
+                onMachineClick={() => {}}
+                machineName="Builder"
+                extraActionChips={[{
+                    key: 'goal',
+                    controlId: 'goal',
+                    render: ({ chipStyle }) => React.createElement('View', { key: 'goal', testID: 'chip-goal', style: [chipStyle(false), { width: 36 }] }),
+                }]}
+                autocompleteKinds={[]}
+                autocompleteSuggestions={async () => []}
+            />,
+        );
+        const host = (testID: string) => screen.tree.root.find((node: any) => typeof node.type === 'string' && node.props?.testID === testID);
+        const [menu, model, goal] = ['agent-input-action-menu-button', 'agent-input-agent-chip', 'chip-goal'].map(host);
+        let row = menu.parent!;
+        while (typeof row.type !== 'string') row = row.parent!;
+
+        const layout = measureNativeLayout(row, 240, 1);
+        try {
+            const bounds = [menu, model, goal].map((node) => layout.rect(node));
+            expect(bounds.map((rect) => rect.top)).toEqual([0, 0, 0]);
+            expect(bounds[2].left).toBeGreaterThanOrEqual(bounds[1].left + bounds[1].width);
+            expect(bounds[2].left + bounds[2].width).toBeLessThanOrEqual(240);
+        } finally {
+            layout.free();
+        }
+        const label = model.findAll((node: any) => node.type === 'Text')[0];
+        expect(label.props.numberOfLines).toBe(1);
     });
 
     it('uses the scrollable action bar layout when it is selected', async () => {

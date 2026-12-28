@@ -43,11 +43,9 @@ If only one engine is available, Happier can skip most of the picker chrome and 
 
 ## Choose a model
 
-Most model pickers start with **Use CLI settings**.
+Until you choose a model, Happier sets no override and the provider CLI/runtime decides from its own settings. The composer chip then names the model the session is really on, or the engine until the runtime reports one, and the picker marks that model as the current one.
 
-Use this when you want Happier to avoid setting a model override and let the provider CLI/runtime decide from its own settings.
-
-In the current development version, the composer chip shows the model reported by the running session while **Use CLI settings** is selected. If you choose a specific model, the chip shows your choice and the picker still shows the running model when the runtime reports it.
+The picker lists only named models. **Use CLI settings** appears as a choice only when an engine reports no models at all.
 
 The models are one list with a search field on top. Below the list, the chosen model's settings stay
 in view: reasoning effort on a slider, and a lightning bolt that turns **Fast** on for models that

@@ -9,6 +9,8 @@ import {
   isClaude1mContextOptInModelId,
   toClaude1mModelId,
 } from './providers/claude/contextWindow.js';
+import { formatClaudeModelIdDisplayName } from './providers/claude/modelDisplayName.js';
+import { normalizeCodexModelDisplayName } from './providers/codex/modelDisplayName.js';
 
 export type AgentModelNonAcpApplyScope = 'spawn_only' | 'next_prompt';
 export type AgentModelOptionValueId = string;
@@ -105,6 +107,11 @@ export type AgentModelConfig = Readonly<{
    * option with the same id; the reported one always wins.
    */
   assumedModelOptions?: readonly AgentAssumedModelOption[];
+  /**
+   * Names a model from its id while neither discovery nor `staticModels` can, for example a new
+   * model before the machine has answered. Null when the id does not follow the provider's scheme.
+   */
+  describeModelId?: (modelId: string) => string | null;
 }>;
 
 export type AgentAssumedModelOption = Readonly<{
@@ -283,6 +290,7 @@ export const AGENT_MODEL_CONFIG: Readonly<Record<AgentId, AgentModelConfig>> = O
       ...CLAUDE_STATIC_MODELS.map((model) => model.id),
     ],
     staticModels: CLAUDE_STATIC_MODELS,
+    describeModelId: formatClaudeModelIdDisplayName,
   },
   codex: {
     supportsSelection: true,
@@ -291,6 +299,7 @@ export const AGENT_MODEL_CONFIG: Readonly<Record<AgentId, AgentModelConfig>> = O
     dynamicProbe: 'auto',
     defaultMode: 'default',
     allowedModes: ['default'],
+    describeModelId: (modelId) => (/^gpt-\d/i.test(modelId) ? normalizeCodexModelDisplayName(modelId) : null),
     // Discovery reports speed only for ChatGPT logins, but an API-key or proxy login accepts the
     // Fast service tier on the same models.
     assumedModelOptions: [{

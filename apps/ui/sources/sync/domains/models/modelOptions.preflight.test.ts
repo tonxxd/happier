@@ -5,7 +5,7 @@ vi.mock('@/text', async () => {
     return createTextModuleMock({ translate: (key: string) => key });
 });
 
-import { getModelOptionsForAgentTypeOrPreflight } from './modelOptions';
+import { getModelOptionsForAgentTypeOrPreflight, getModelOptionsForSession, resolveUnlistedModelLabel } from './modelOptions';
 
 describe('modelOptions preflight', () => {
     it('keeps a successful empty discovery authoritative while missing discovery uses the static fallback', () => {
@@ -13,6 +13,26 @@ describe('modelOptions preflight', () => {
             agentType: 'claude', preflight: { availableModels: [], supportsFreeform: true },
         }).map((row) => row.value)).toEqual(['default']);
         expect(getModelOptionsForAgentTypeOrPreflight({ agentType: 'claude', preflight: null }).length).toBeGreaterThan(1);
+    });
+
+    it('names a model the app does not know yet from its id, and leaves ids it cannot read alone', () => {
+        expect(resolveUnlistedModelLabel('claude', 'claude-opus-9-1')).toBe('Opus 9.1');
+        expect(resolveUnlistedModelLabel('claude', 'claude-haiku-9-20991001')).toBe('Haiku 9');
+        expect(resolveUnlistedModelLabel('codex', 'gpt-9.3-astra')).toBe('GPT 9.3 Astra');
+        for (const unreadable of ['claude-3-5-sonnet-20241022', 'claude-opus-9-1[1m]', 'my-gateway/claude-opus-9-1', 'deepseek-v4']) {
+            expect(resolveUnlistedModelLabel('claude', unreadable)).toBe(unreadable);
+        }
+        expect(resolveUnlistedModelLabel('opencode', 'claude-opus-9-1')).toBe('claude-opus-9-1');
+
+        // A requested model stays named while the machine has not answered, or answered with a bare id.
+        const labelOf = (options: ReturnType<typeof getModelOptionsForSession>) => (
+            options.find((option) => option.value === 'claude-opus-9-1')?.label
+        );
+        expect(labelOf(getModelOptionsForSession('claude', null, { selectedModelId: 'claude-opus-9-1' }))).toBe('Opus 9.1');
+        expect(labelOf(getModelOptionsForAgentTypeOrPreflight({
+            agentType: 'claude',
+            preflight: { availableModels: [{ id: 'claude-opus-9-1', name: 'claude-opus-9-1' }], supportsFreeform: true },
+        }))).toBe('Opus 9.1');
     });
 
     it('offers Fast on Codex models that accept it when the machine does not report a speed choice', () => {

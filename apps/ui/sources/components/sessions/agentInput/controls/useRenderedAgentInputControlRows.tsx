@@ -90,6 +90,7 @@ export function useRenderedAgentInputControlRows(params: Readonly<{
     return React.useMemo(() => {
         const extraControlNodesById = resolveRenderedExtraActionChipNodes({
             chips: params.chips,
+            omitChipsShownAsAttachments: params.actionBarIsCollapsed,
             renderContext: {
                 chipStyle: params.chipStyle,
                 showLabel: params.showChipLabels,

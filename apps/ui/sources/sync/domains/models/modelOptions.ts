@@ -194,6 +194,17 @@ function withAssumedModelOptions(agentType: AgentType, option: ModelOption): Mod
     return { ...option, modelOptions: [...(option.modelOptions ?? []), ...missing.map((assumed) => assumed.option)] };
 }
 
+/** The readable name of a model no list has named yet, or its id when the provider's scheme does not fit. */
+export function resolveUnlistedModelLabel(agentType: AgentType, modelId: string): string {
+    return getAgentCore(agentType).model.describeModelId?.(modelId) ?? modelId;
+}
+
+function withReadableModelLabel(agentType: AgentType, option: ModelOption): ModelOption {
+    if (option.label !== option.value) return option;
+    const label = resolveUnlistedModelLabel(agentType, option.value);
+    return label === option.label ? option : { ...option, label };
+}
+
 function mergeModelOptionsWithCatalog(params: Readonly<{
     options: readonly ModelOption[];
     catalogOptions: readonly ModelOption[];
@@ -205,6 +216,7 @@ function mergeModelOptionsWithCatalog(params: Readonly<{
 }
 
 function appendRequestedModelOption(params: Readonly<{
+    agentType: AgentType;
     options: readonly ModelOption[];
     selectedModelId: string;
 }>): readonly ModelOption[] {
@@ -212,7 +224,7 @@ function appendRequestedModelOption(params: Readonly<{
     if (findModelOptionForEffectiveModelId(params.options, params.selectedModelId)) return params.options;
     return [
         ...params.options,
-        { value: params.selectedModelId, label: params.selectedModelId, description: '' },
+        { value: params.selectedModelId, label: resolveUnlistedModelLabel(params.agentType, params.selectedModelId), description: '' },
     ];
 }
 
@@ -222,6 +234,12 @@ function readSelectedModelOverrideId(metadata: Metadata | null | undefined): str
 
 function supportsDynamicSessionModelList(agentType: AgentType): boolean {
     return getAgentCore(agentType).model.dynamicProbe !== 'static-only';
+}
+
+/** The models a picker offers. "Default" is only a choice when the engine names nothing else. */
+export function resolveListedModelOptions(modelOptions: readonly ModelOption[]): readonly ModelOption[] {
+    const named = modelOptions.filter((option) => option.value !== 'default');
+    return named.length > 0 ? named : modelOptions;
 }
 
 export function getModelOptionsForPreflightModelList(list: PreflightModelList): readonly ModelOption[] {
@@ -334,7 +352,7 @@ export function getModelOptionsForAgentTypeOrPreflight(params: {
         return mergeModelOptionsWithCatalog({
             options: preflightOptions,
             catalogOptions,
-        }).map((option) => withAssumedModelOptions(params.agentType, option));
+        }).map((option) => withReadableModelLabel(params.agentType, withAssumedModelOptions(params.agentType, option)));
     }
     return getModelOptionsForAgentType(params.agentType);
 }
@@ -384,7 +402,7 @@ function resolveModelOptionsForSession(
     if (options.length === 0) return options;
     // Catalog membership determines new choices. An already requested id remains visible
     // independently of discovery, and must not be confused with the runtime's applied id.
-    return appendRequestedModelOption({ options, selectedModelId });
+    return appendRequestedModelOption({ agentType, options, selectedModelId });
 }
 
 export function getSelectableModelIdsForSession(agentType: AgentType, metadata: Metadata | null | undefined, context?: SessionModelOptionsContext): readonly string[] {

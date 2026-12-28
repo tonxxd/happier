@@ -24,9 +24,11 @@ export function measureNativeLayout(root: ReactTestInstance, width: number, text
     function build(instance: ReactTestInstance): Node {
         const node = Yoga.Node.createWithConfig(config);
         nodes.set(instance, node);
-        const style = flattenStyle(instance.props.style);
+        const styleProp = instance.props.style;
+        const style = flattenStyle(typeof styleProp === 'function' ? styleProp({ pressed: false }) : styleProp);
         if (style.position === 'absolute') node.setPositionType(Yoga.POSITION_TYPE_ABSOLUTE);
         if (style.flexDirection === 'row') node.setFlexDirection(Yoga.FLEX_DIRECTION_ROW);
+        if (style.flexWrap === 'wrap') node.setFlexWrap(Yoga.WRAP_WRAP);
         if (style.alignItems === 'center') node.setAlignItems(Yoga.ALIGN_CENTER);
         if (style.alignItems === 'flex-start') node.setAlignItems(Yoga.ALIGN_FLEX_START);
         if (style.justifyContent === 'center') node.setJustifyContent(Yoga.JUSTIFY_CENTER);

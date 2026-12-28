@@ -10,3 +10,16 @@ export function normalizeClaudeModelDisplayName(nameRaw: unknown, fallback: stri
   const prefixed = /^claude\s+(.+)$/iu.exec(name);
   return prefixed?.[1]?.trim() || name || fallback.trim();
 }
+
+/**
+ * Name a Claude model from its id alone: `claude-opus-5-6` is `Opus 5.6`.
+ *
+ * Covers the `claude-<family>-<major>[-<minor>][-<date>]` ids only. Anything else, such as a gateway
+ * alias or an extended-context variant, returns null so the caller keeps showing the exact id.
+ */
+export function formatClaudeModelIdDisplayName(modelId: string): string | null {
+  const match = /^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/u.exec(modelId);
+  if (!match) return null;
+  const [, family, major, minor] = match;
+  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${major}${minor ? `.${minor}` : ''}`;
+}

@@ -14,7 +14,7 @@ import { resolveComposerSelectionRestore } from './composerSelectionRestore';
 import { COMPOSER_SURFACE_RADIUS } from './composerContentInset';
 import { Typography } from '@/constants/Typography';
 import type { PermissionMode, ModelMode } from '@/sync/domains/permissions/permissionTypes';
-import { findModelOptionForEffectiveModelId, getModelOptionsForSession, type ModelOption, type SessionModelOptionsContext } from '@/sync/domains/models/modelOptions';
+import { findModelOptionForEffectiveModelId, getModelOptionsForSession, resolveListedModelOptions, resolveUnlistedModelLabel, type ModelOption, type SessionModelOptionsContext } from '@/sync/domains/models/modelOptions';
 import { describeEffectiveModelMode } from '@/sync/domains/models/describeEffectiveModelMode';
 import { Modal } from '@/modal';
 import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
@@ -962,6 +962,11 @@ const stylesheet = StyleSheet.create((theme, runtime) => ({
         flex: 1,
         flexWrap: 'wrap',
         overflow: 'visible',
+    },
+    // The collapsed composer is one line: the model name gives way instead of pushing a control below it.
+    actionButtonsLeftSingleLine: {
+        flexWrap: 'nowrap',
+        minWidth: 0,
     },
     actionButtonsLeftScroll: {
         flex: 1,
@@ -1973,10 +1978,8 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                 ? t('agentInput.model.extendedContextLabel', { model: found.label })
                 : found.label;
         }
-        return effectiveModelPolicy.selectedModelId === 'default'
-            ? t('agentInput.model.useCliSettings')
-            : effectiveModelPolicy.selectedModelId;
-    }, [effectiveModelPolicy.selectedModelId, modelOptions]);
+        return resolveUnlistedModelLabel(agentId, effectiveModelPolicy.selectedModelId);
+    }, [agentId, effectiveModelPolicy.selectedModelId, modelOptions]);
 
     const appliedModelPresentation = React.useMemo(() => {
         const appliedModelId = effectiveModelPolicy.appliedModelId;
@@ -1986,7 +1989,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
             ? (found.extendedContextModelId === appliedModelId
                 ? t('agentInput.model.extendedContextLabel', { model: found.label })
                 : found.label)
-            : appliedModelId;
+            : resolveUnlistedModelLabel(agentId, appliedModelId);
         // Both the status and its glyph come from the shared owner, because the
         // Agent rail in the same popover draws the same mark beside the Session's
         // Agent and the two columns must not disagree about one Session.
@@ -1998,7 +2001,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
             iconName: APPLIED_RUNTIME_MARKER_ICON[status],
             summary: t(`agentInput.model.${status}`, { model: label }),
         };
-    }, [effectiveModelPolicy.appliedModelId, modelOptions, props.sessionActive]);
+    }, [agentId, effectiveModelPolicy.appliedModelId, modelOptions, props.sessionActive]);
 
     // One line under the section label: what is running, and when a change to it
     // takes effect. Anything a provider adds beyond that stays a note, so the
@@ -2159,12 +2162,16 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         sessionModeOptionsOverrideProbe,
     ]);
 
+    // Until a model is chosen, the one the Session is really on is the current one.
+    const currentModelId = effectiveModelPolicy.selectedModelId === 'default'
+        ? effectiveModelPolicy.appliedModelId ?? 'default'
+        : effectiveModelPolicy.selectedModelId;
     const renderResolvedEngineDetail = React.useCallback(({ modelOptions, modelOptionsContext, probe, canEnterCustomModel }: AgentInputModelDetailState) => {
         const selectModel = (value: string) => {
             if (modelOptionsContext) props.onModelModeChange?.(value, modelOptionsContext);
             else props.onModelModeChange?.(value);
         };
-        const selectedModelForControls = findModelOptionForEffectiveModelId(modelOptions, effectiveModelPolicy.selectedModelId);
+        const selectedModelForControls = findModelOptionForEffectiveModelId(modelOptions, currentModelId);
 
         const selectedModelOptionControls = (() => {
             if (!props.onSessionConfigOptionChange) return null;
@@ -2180,7 +2187,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
             // Extended-context (e.g. Claude `[1m]`) is a MODEL-ID VARIANT, not a config option:
             // the toggle is synthesized here and routed through the model-override pipeline.
             if (selectedModel.extendedContextModelId && props.onModelModeChange) {
-                const extendedSelected = effectiveModelPolicy.selectedModelId === selectedModel.extendedContextModelId;
+                const extendedSelected = currentModelId === selectedModel.extendedContextModelId;
                 const value = extendedSelected ? 'true' : 'false';
                 baseControls.push({
                     option: {
@@ -2209,17 +2216,9 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
             props.onSessionConfigOptionChange?.(configId, valueId);
         };
 
-        const shouldShowModelOptionDescriptions = (() => {
-            return modelOptions.some((option) => {
-                if (option.value === 'default') return false;
-                return typeof option.description === 'string' && option.description.trim().length > 0;
-            });
-        })();
-
-
         return (
             <AgentInputEngineDetail
-                modelOptions={modelOptions.map((option) => ({
+                modelOptions={resolveListedModelOptions(modelOptions).map((option) => ({
                     value: option.value,
                     label: option.label,
                     ...(appliedModelPresentation?.optionValue === option.value
@@ -2234,15 +2233,10 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                             accessibilityLabel: appliedModelPresentation.summary,
                         }
                         : {}),
-                    description:
-                        option.value === 'default'
-                        && shouldShowModelOptionDescriptions
-                        && (typeof option.description !== 'string' || option.description.trim().length === 0)
-                            ? t('agentInput.model.configureInCli')
-                            : option.description,
+                    description: option.description,
                     ...(option.modelOptions ? { modelOptions: option.modelOptions } : {}),
                 }))}
-                selectedModelId={effectiveModelPolicy.selectedModelId}
+                selectedModelId={currentModelId}
                 modelSummary={appliedModelPresentation?.summary
                     ? `${appliedModelPresentation.summary} · ${modelApplyTiming}`
                     : modelApplyTiming}
@@ -2277,7 +2271,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         agentId,
         acpConfigOptionControls,
         props.acpConfigOptionOverridesOverride,
-        effectiveModelPolicy.selectedModelId,
+        currentModelId,
         modelNotes,
         modelApplyTiming,
         appliedModelPresentation,
@@ -2533,8 +2527,9 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
             return armedComposerTarget.modelLabel ?? armedComposerTarget.label;
         }
         if (!engineChipMarkAgentId) return t('status.unknown');
-        if (effectiveModelPolicy.selectedModelId === 'default' && appliedModelPresentation?.status === 'running') {
-            return appliedModelPresentation.label;
+        // Nothing chosen yet: name the model the Session is really on, or the Agent until one is known.
+        if (effectiveModelPolicy.selectedModelId === 'default') {
+            return appliedModelPresentation?.label ?? resolvedAgentLabel;
         }
         return hasAgentPickerOptions ? selectedModelLabel : resolvedAgentLabel;
     }, [appliedModelPresentation, armedComposerTarget, effectiveModelPolicy.selectedModelId, engineChipMarkAgentId, hasAgentPickerOptions, resolvedAgentLabel, selectedModelLabel]);
@@ -3181,7 +3176,13 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                             {renderedActionControlNodes as any}
                         </AgentInputScrollableChipRow>
                     ) : (
-                        <View style={[styles.actionButtonsLeft, screenWidth < 420 ? styles.actionButtonsLeftNarrow : null]}>
+                        <View
+                            style={[
+                                styles.actionButtonsLeft,
+                                screenWidth < 420 ? styles.actionButtonsLeftNarrow : null,
+                                actionBarIsCollapsed ? styles.actionButtonsLeftSingleLine : null,
+                            ]}
+                        >
                             {renderedActionControlNodes as any}
                         </View>
                     )}

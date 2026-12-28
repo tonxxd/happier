@@ -358,36 +358,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
         await screen.pressByTestIdAsync('agent-input-agent-chip');
 
         expect(lastModelPickerOverlayProps).not.toBeNull();
-        expect((lastModelPickerOverlayProps.options ?? []).map((o: any) => o.value)).toEqual(['default', 'override-model']);
-    });
-
-    it('adds a description to the CLI settings option when other models include descriptions', async () => {
-
-        lastModelPickerOverlayProps = null;
-
-        const screen = await renderScreen(React.createElement(AgentInput, {
-            value: 'hello',
-            placeholder: 'placeholder',
-            onChangeText: () => {},
-            onSend: () => {},
-            autocompleteKinds: [],
-            autocompleteSuggestions: async () => [],
-            agentType: 'codex',
-            permissionMode: 'default',
-            onPermissionModeChange: () => {},
-            modelMode: 'default',
-            onModelModeChange: () => {},
-            modelOptionsOverride: [
-                { value: 'default', label: 'Use CLI settings', description: '' },
-                { value: 'override-model', label: 'Override Model', description: 'A described model' },
-            ],
-        }));
-        await screen.pressByTestIdAsync('agent-input-agent-chip');
-
-        const defaultOption = (lastModelPickerOverlayProps?.options ?? []).find((o: any) => o.value === 'default');
-        expect(defaultOption).toBeTruthy();
-        expect(typeof defaultOption.description).toBe('string');
-        expect(String(defaultOption.description).trim().length).toBeGreaterThan(0);
+        expect((lastModelPickerOverlayProps.options ?? []).map((o: any) => o.value)).toEqual(['override-model']);
     });
 
     it('passes probe lifecycle and visible failure through the shared engine detail', async () => {
@@ -594,7 +565,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
         });
 
         expect(lastModelPickerOverlayProps?.probe).toBeUndefined();
-        expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['default', 'session-model']);
+        expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['session-model']);
     });
 
     it('honors an explicitly empty published catalog without retaining omitted rows', async () => {
@@ -638,7 +609,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
         expect(screen.findByTestId('agent-input-action-menu-button')).toBeNull();
         await screen.pressByTestIdAsync('agent-input-agent-chip');
 
-        expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['default', 'session-model']);
+        expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['session-model']);
         expect(lastModelPickerOverlayProps?.probe).toBeUndefined();
 
         await act(async () => {
@@ -1093,6 +1064,24 @@ describe('AgentInput (modelOptionsOverride)', () => {
         expect(screen.findByTestId('agent-input-chip-picker.option:agent:codex') !== null).toBe(offersOtherAgent);
     });
 
+    it('names the chosen model before the machine has listed its models', async () => {
+        const screen = await renderScreen(React.createElement(AgentInput, {
+            value: '',
+            placeholder: 'placeholder',
+            onChangeText: () => {},
+            onSend: () => {},
+            autocompleteKinds: [],
+            autocompleteSuggestions: async () => [],
+            agentType: 'claude',
+            modelMode: 'claude-opus-9-1',
+            onModelModeChange: () => {},
+            modelOptionsOverride: [{ value: 'default', label: 'Use CLI settings', description: '' }],
+        } as any));
+
+        const chip = screen.findByTestId('agent-input-agent-chip')!;
+        expect(findTestInstanceByTypeContainingText(chip, 'Text', 'Opus 9.1')).toBeTruthy();
+    });
+
     it('renders a single refresh control in the model section that refreshes the engine popover probes', async () => {
         const onRefresh = vi.fn();
 
@@ -1250,7 +1239,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
 
         expect(onAgentClick).not.toHaveBeenCalled();
         expect(screen.findByTestId('agent-input-chip-picker-popover')).toBeTruthy();
-        expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['default', 'session-model']);
+        expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['session-model']);
     });
 
     it('opens the agent chip with a live engine detail picker when model selection is available', async () => {
@@ -1293,7 +1282,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
         expect(lastPopoverProps?.anchorRef).toBe(agentChip.props.ref);
         // When the engine rail is hidden (running sessions), keep the popover narrower.
         expect(lastPopoverProps?.maxWidthCap).toBe(570);
-        expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['default', 'session-model']);
+        expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['session-model']);
 
         await act(async () => {
             lastModelPickerOverlayProps.onSelect('session-model');
@@ -1302,7 +1291,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
         expect(onModelModeChange).toHaveBeenCalledWith('session-model');
     });
 
-    it('marks the last-used applied model without moving selection away from the requested model', async () => {
+    it('marks and highlights the last-used model while none has been chosen', async () => {
 
         lastModelPickerOverlayProps = null;
 
@@ -1340,7 +1329,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
             screen.pressByTestId('agent-input-agent-chip');
         });
 
-        expect(lastModelPickerOverlayProps?.selectedValue).toBe('default');
+        expect(lastModelPickerOverlayProps?.selectedValue).toBe('session-model');
         const currentOption = lastModelPickerOverlayProps?.options?.find((option: any) => option.value === 'session-model');
         expect(currentOption?.trailingStatusIcon?.props?.name).toBe('clock');
         expect(currentOption?.icon).toBeUndefined();
@@ -1349,7 +1338,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
         expect(lastModelPickerOverlayProps?.notes).toEqual(['agentInput.model.selectedForResume']);
     });
 
-    it('keeps the check/background on the selected model while the running icon stays on the applied model', async () => {
+    it('highlights the running model while none has been chosen', async () => {
         lastModelPickerOverlayProps = null;
 
         const screen = await renderScreen(React.createElement(AgentInput, {
@@ -1386,7 +1375,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
             screen.pressByTestId('agent-input-agent-chip');
         });
 
-        expect(lastModelPickerOverlayProps?.selectedValue).toBe('default');
+        expect(lastModelPickerOverlayProps?.selectedValue).toBe('session-model');
         expect(lastModelPickerOverlayProps?.options?.map((option: any) => option.value)).toContain('session-model');
         const appliedOption = lastModelPickerOverlayProps?.options?.find(
             (option: any) => option.value === 'session-model',
@@ -1560,7 +1549,7 @@ describe('AgentInput (modelOptionsOverride)', () => {
 
             expect(screen.findByTestId('agent-input-chip-picker-popover')).toBeTruthy();
             expect(lastPopoverProps?.anchorRef).toBe(screen.findByTestId('agent-input-agent-chip')!.props.ref);
-            expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['default', 'session-model']);
+            expect((lastModelPickerOverlayProps?.options ?? []).map((o: any) => o.value)).toEqual(['session-model']);
         } finally {
             mockAgentInputActionBarLayout = 'wrap';
         }

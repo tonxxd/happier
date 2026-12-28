@@ -15,7 +15,10 @@ const AGENT_CHIP_LOGO_SLOT_STYLE = {
     height: AGENT_CHIP_LOGO_SLOT_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
 } as const;
+// A model name can be any length, so this chip gives up width before its row does.
+const AGENT_CHIP_SHRINK_STYLE = { flexShrink: 1, minWidth: 0 } as const;
 
 export function createAgentSelectionActionChip(params: Readonly<{
     anchorRef: React.RefObject<ViewInstance | null>;
@@ -40,7 +43,7 @@ export function createAgentSelectionActionChip(params: Readonly<{
             onPressIn={params.onIntent}
             onFocus={params.onIntent}
             hitSlop={{ top: 5, bottom: 10, left: 0, right: 0 }}
-            style={(state) => params.chipStyle(state.pressed)}
+            style={(state) => [params.chipStyle(state.pressed), AGENT_CHIP_SHRINK_STYLE]}
         >
             <View style={AGENT_CHIP_LOGO_SLOT_STYLE}>
                 {normalizeNodeForView(
@@ -56,7 +59,7 @@ export function createAgentSelectionActionChip(params: Readonly<{
                 )}
             </View>
             {params.showLabel ? (
-                <Text style={params.textStyle}>{params.label}</Text>
+                <Text numberOfLines={1} style={[params.textStyle, AGENT_CHIP_SHRINK_STYLE]}>{params.label}</Text>
             ) : null}
         </Pressable>
     );

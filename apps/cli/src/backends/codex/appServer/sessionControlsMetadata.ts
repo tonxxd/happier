@@ -1,4 +1,5 @@
 import {
+    providers,
     SESSION_CONFIG_OPTIONS_STATE_KEY,
     SESSION_MODELS_STATE_KEY,
     SESSION_MODES_STATE_KEY,
@@ -80,22 +81,6 @@ function normalizeString(value: unknown): string | null {
     if (typeof value !== 'string') return null;
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : null;
-}
-
-function normalizeCodexModelDisplayName(value: string): string {
-    const normalizedSeparators = value.replace(/[_-]+/g, ' ').trim();
-    if (!normalizedSeparators) return value;
-
-    return normalizedSeparators
-        .split(/\s+/)
-        .map((token) => {
-            if (/^gpt$/i.test(token)) return 'GPT';
-            if (/^[a-z]+$/.test(token)) {
-                return token.charAt(0).toUpperCase() + token.slice(1);
-            }
-            return token;
-        })
-        .join(' ');
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -240,7 +225,7 @@ function normalizeSessionModelMasks(params: Readonly<{
         if (!record) continue;
         const id = normalizeString(record.id) ?? normalizeString(record.slug);
         const rawName = normalizeString(record.displayName) ?? normalizeString(record.name) ?? normalizeString(record.label) ?? id;
-        const name = rawName ? normalizeCodexModelDisplayName(rawName) : null;
+        const name = rawName ? providers.codex.normalizeCodexModelDisplayName(rawName) : null;
         if (!id || !name) continue;
         const description = normalizeString(record.description)
             ?? (() => {
@@ -604,7 +589,7 @@ export async function publishCodexAppServerRuntimeModelContextWindowMetadata(par
             didChange = true;
             nextAvailableModels.push({
                 id: currentModelId,
-                name: normalizeCodexModelDisplayName(currentModelId),
+                name: providers.codex.normalizeCodexModelDisplayName(currentModelId),
                 contextWindowTokens,
             });
         }

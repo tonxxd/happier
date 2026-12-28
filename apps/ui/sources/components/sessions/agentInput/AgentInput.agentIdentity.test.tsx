@@ -73,7 +73,7 @@ describe('AgentInput agent identity', () => {
         expect(readEngineAgent(await renderComposer({ metadata: null }))).toBe('codex');
     });
 
-    it('updates the closed engine chip from the observed model while using CLI settings', async () => {
+    it('names the observed model, or the engine until one is known, while no model is chosen', async () => {
         const props = {
             sessionId: 'running-session',
             sessionActive: true,
@@ -95,7 +95,7 @@ describe('AgentInput agent identity', () => {
             const chip = screen.findByTestId('agent-input-agent-chip');
             expect(chip && findTestInstanceByTypeContainingText(chip, 'Text', label)).toBeTruthy();
         };
-        expectChipLabel('Use CLI settings');
+        expectChipLabel('agentInput.agent.codex');
 
         await screen.update(composer({ ...props, metadata: observed('model-a', 1) }));
         expectChipLabel('Model A');
@@ -107,7 +107,7 @@ describe('AgentInput agent identity', () => {
         expectChipLabel('Model A');
 
         await screen.update(composer({ ...props, metadata: observed('model-b', 2), sessionActive: false }));
-        expectChipLabel('Use CLI settings');
+        expectChipLabel('Model B');
     });
 
     it.each([['codex', 'claude'], ['claude', 'codex']] as const)('keeps %s distinct after arming %s', async (source, target) => {

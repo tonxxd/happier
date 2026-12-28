@@ -10,6 +10,8 @@ export function resolveRenderedExtraActionChipNodes(params: Readonly<{
     chips?: readonly AgentInputExtraActionChip[];
     renderContext: AgentInputExtraActionChipRenderContext;
     autoHideRenderContext: AgentInputExtraActionChipRenderContext;
+    /** The one-line bar leaves out a chip whose attachment badge above the text already shows it. */
+    omitChipsShownAsAttachments: boolean;
 }>): Readonly<{
     extraChips: readonly React.ReactNode[];
     extraControlNodesById: Partial<Record<AgentInputControlId, ReadonlyArray<React.ReactNode>>>;
@@ -32,6 +34,7 @@ export function resolveRenderedExtraActionChipNodes(params: Readonly<{
         );
 
         if (!chip.controlId) {
+            if (params.omitChipsShownAsAttachments && chip.composerAttachmentBadge) continue;
             extraChips.push(node);
             continue;
         }
