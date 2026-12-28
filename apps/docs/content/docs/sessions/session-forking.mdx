@@ -22,6 +22,12 @@ work. You can choose a **Native fork** when the Agent and fork point support one
 start a child with a bounded transcript seed, or **Configure a new session** to continue through the
 normal new-session screen.
 
+Two kinds of session skip the chooser and open the new-session screen with their model and folder
+filled in, because a direct fork would start without what they need: a session that runs under a
+profile, which stays selected, and a session that never had an account while your
+[connected services](/accounts/connected-services) give new sessions one. The chooser still opens
+when configuring a new session is not available.
+
 An explicit Native choice is strict: if the provider-native fork is unavailable or fails, Happier
 reports that outcome instead of silently creating a replay child. Existing callers that explicitly
 use the compatibility `auto` strategy may still let the daemon choose its established native-or-replay

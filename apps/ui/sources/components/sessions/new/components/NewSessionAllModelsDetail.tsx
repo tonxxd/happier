@@ -16,7 +16,7 @@ import { useNewSessionPreflightModelsState } from '@/components/sessions/new/hoo
 import { resolveNewSessionCapabilityProbeContext } from '@/components/sessions/new/modules/newSessionCapabilityProbeContext';
 import { sanitizeNewSessionConfigOverridesForModelSelection } from '@/components/sessions/new/modules/newSessionConfigOptionOverrideSanitization';
 import type { NewSessionModelRoute } from '@/components/sessions/new/modules/newSessionModelRoutes';
-import type { ModelOption } from '@/sync/domains/models/modelOptions';
+import { resolveListedModelOptions, type ModelOption } from '@/sync/domains/models/modelOptions';
 import { computeSessionConfigOptionControlsForProvider } from '@/sync/domains/sessionControl/configOptionsControl';
 import type { Settings } from '@/sync/domains/settings/settings';
 import { t } from '@/text';
@@ -39,7 +39,7 @@ export type NewSessionAllModelsDetailProps = Readonly<{
     capabilityServerId: string;
     cwd: string | null;
     settings: Settings;
-    connectedServicesByTargetKey: Readonly<Record<string, ConnectedServiceBindingsV1 | null>>;
+    connectedServicesByRouteKey: Readonly<Record<string, ConnectedServiceBindingsV1 | null>>;
     refreshProbe: OptionPickerProbeState | null;
     onSelectModel: (
         route: NewSessionModelRoute,
@@ -56,12 +56,6 @@ function resolveProviderId(route: NewSessionModelRoute): string {
     return route.entry.target.kind === 'configuredAcpBackend'
         ? route.entry.target.backendId
         : route.entry.target.agentId;
-}
-
-/** Models a route can offer. "Default" is only a choice when the engine names nothing else. */
-function resolveListedModels(modelOptions: readonly ModelOption[]): readonly ModelOption[] {
-    const named = modelOptions.filter((option) => option.value !== DEFAULT_MODEL_ID);
-    return named.length > 0 ? named : modelOptions;
 }
 
 /** Each route probes its own models, because the same engine lists different ones per profile. */
@@ -97,7 +91,7 @@ function RouteModelsCollector(props: Readonly<{
         && preflightModels === null
         && getAgentCore(route.entry.providerAgentId).model.dynamicProbe !== 'static-only'
             ? (probe.error ? modelOptions.filter((option) => option.value === DEFAULT_MODEL_ID) : [])
-            : resolveListedModels(modelOptions)
+            : resolveListedModelOptions(modelOptions)
     ), [modelOptions, preflightModels, probe.error, route]);
 
     React.useEffect(() => {
@@ -165,7 +159,7 @@ export function NewSessionAllModelsDetail(props: NewSessionAllModelsDetailProps)
                     capabilityServerId={props.capabilityServerId}
                     cwd={props.cwd}
                     settings={props.settings}
-                    connectedServices={props.connectedServicesByTargetKey[route.entry.targetKey] ?? null}
+                    connectedServices={props.connectedServicesByRouteKey[route.key] ?? null}
                     onModels={handleModels}
                 />
             ))}

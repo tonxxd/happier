@@ -41,6 +41,40 @@ describe('Antigravity saved default selection', () => {
     });
 });
 
+describe('agent without a saved account choice', () => {
+    const pool = (groupId: string) => ({ groupId, displayName: groupId, activeProfileId: 'one', memberProfileIds: ['one'], generation: 1 });
+    const resolve = (params: Partial<Parameters<typeof resolveNewSessionConnectedServicesBindingsForAgent>[0]> & { pools?: string[] }) => {
+        const { pools = ['main'], ...overrides } = params;
+        return resolveNewSessionConnectedServicesBindingsForAgent({
+            agentId: 'claude', agentCore: AGENTS_CORE.claude, agentOptionState: null,
+            accountProfileConnectedServicesV2: AccountProfileSchema.shape.connectedServicesV2.parse([{
+                serviceId: 'claude-subscription',
+                profiles: [{ profileId: 'one', status: 'connected', kind: 'oauth' }],
+                groups: pools.map(pool),
+            }]),
+            settings: { connectedServicesProfileLabelByKey: {}, connectedServicesDefaultProfileByServiceId: {} },
+            connectedServicesFeatureEnabled: true, accountGroupsFeatureEnabled: true,
+            ...overrides,
+        }).connectedServicesBindingsPayload?.bindingsByServiceId['claude-subscription'] ?? null;
+    };
+
+    it('runs on the only pool of its own service', () => {
+        expect(resolve({})).toEqual({ source: 'connected', selection: 'group', groupId: 'main' });
+    });
+
+    it('stays on the machine login when the pool is ambiguous, declined, or not what the launch uses', () => {
+        expect(resolve({ pools: ['main', 'spare'] })).toBeNull();
+        expect(resolve({ launchProfileId: 'proxy' })).toBeNull();
+        expect(resolve({ agentId: 'opencode', agentCore: AGENTS_CORE.opencode })).toBeNull();
+        expect(resolve({ settings: {
+            connectedServicesProfileLabelByKey: {}, connectedServicesDefaultProfileByServiceId: {},
+            connectedServicesDefaultAuthByAgentIdV1: { v: 1, bindingsByAgentId: {
+                claude: { v: 1, bindingsByServiceId: { 'claude-subscription': { source: 'native' } } },
+            } },
+        } })).toEqual({ source: 'native' });
+    });
+});
+
 describe('buildConnectedServicesBindingsPayload', () => {
     it('emits a group binding without using the stored fallback profile id', () => {
         const payload = buildConnectedServicesBindingsPayload({

@@ -10,6 +10,8 @@ import { installNewSessionModulesCommonModuleMocks } from '@/components/sessions
 
 const useFeatureEnabledMock = vi.hoisted(() => vi.fn());
 const setSessionConnectedServiceAuthBindingMock = vi.hoisted(() => vi.fn());
+const sessionStopMock = vi.hoisted(() => vi.fn());
+const refreshSessionMock = vi.hoisted(() => vi.fn());
 const modalAlertMock = vi.hoisted(() => vi.fn());
 const modalConfirmMock = vi.hoisted(() => vi.fn());
 const routerPushMock = vi.hoisted(() => vi.fn());
@@ -117,6 +119,14 @@ vi.mock('@/sync/store/hooks', () => ({
     useProfile: () => profileState.current,
 }));
 
+vi.mock('@/sync/sync', () => ({
+    sync: { refreshSessionForSubmit: (...args: unknown[]) => refreshSessionMock(...args) },
+}));
+
+vi.mock('@/sync/ops/sessions', () => ({
+    sessionStopWithServerScope: (...args: unknown[]) => sessionStopMock(...args),
+}));
+
 vi.mock('@/sync/ops/connectedServices/sessionAuthSwitch', () => ({
     setSessionConnectedServiceAuthBinding: (...args: unknown[]) => setSessionConnectedServiceAuthBindingMock(...args),
 }));
@@ -177,6 +187,10 @@ describe('useSessionConnectedServicesAuthSwitch', () => {
         };
         useFeatureEnabledMock.mockReset();
         useFeatureEnabledMock.mockReturnValue(true);
+        sessionStopMock.mockReset();
+        refreshSessionMock.mockReset();
+        refreshSessionMock.mockResolvedValue({ id: 'session-1', active: true, metadata: { connectedServices: { v: 1 } } });
+        sessionStopMock.mockResolvedValue({ success: true });
         setSessionConnectedServiceAuthBindingMock.mockReset();
         setSessionConnectedServiceAuthBindingMock.mockResolvedValue({ ok: true, action: 'restart_requested' });
         modalAlertMock.mockReset();
@@ -238,6 +252,68 @@ describe('useSessionConnectedServicesAuthSwitch', () => {
         expect(renderedChip.props.testID).toBe('session-connected-services-auth-chip');
         expect(renderedChip.props.dataSet?.authSource).toBe('connected');
         await hook.unmount();
+    });
+
+    describe('ensureAccountForSend', () => {
+        const renderSwitch = (overrides: Record<string, unknown> = {}) => renderHook(() => useSessionConnectedServicesAuthSwitch({
+            sessionId: 'session-1', agentId: 'claude', machineId: 'machine-1', serverId: 'server-1',
+            agentCore: { ...AGENTS_CORE.claude, connectedServices: {
+                ...AGENTS_CORE.claude.connectedServices, supportedServiceIds: ['anthropic'],
+            } },
+            sessionMetadata: {},
+            settings: { connectedServicesProfileLabelByKey: {}, connectedServicesDefaultProfileByServiceId: {} },
+            switchingDisabledReason: null,
+            ...overrides,
+        } as never));
+
+        it('moves a session that never chose an account onto the only pool, once', async () => {
+            const hook = await renderSwitch();
+            await act(async () => { await expect(hook.getCurrent().ensureAccountForSend()).resolves.toMatchObject({ active: true }); });
+            await act(async () => { await expect(hook.getCurrent().ensureAccountForSend()).resolves.toBeNull(); });
+            expect(setSessionConnectedServiceAuthBindingMock).toHaveBeenCalledTimes(1);
+            expect(setSessionConnectedServiceAuthBindingMock).toHaveBeenCalledWith(expect.objectContaining({
+                sessionId: 'session-1', agentId: 'claude', machineId: 'machine-1',
+                bindings: { v: 1, bindingsByServiceId: { anthropic: { source: 'connected', selection: 'group', groupId: 'team' } } },
+            }));
+            expect(modalConfirmMock).not.toHaveBeenCalled();
+            await hook.unmount();
+        });
+
+        it('stops a running session the daemon will not restart, then attaches the pool', async () => {
+            setSessionConnectedServiceAuthBindingMock
+                .mockResolvedValueOnce({ ok: false, errorCode: 'restart_disallowed_by_execution_policy' })
+                .mockResolvedValueOnce({ ok: true, action: 'metadata_updated' });
+            const hook = await renderSwitch();
+            await act(async () => {
+                await expect(hook.getCurrent().ensureAccountForSend()).resolves.toEqual({
+                    id: 'session-1', active: false, metadata: { connectedServices: { v: 1 } },
+                });
+            });
+            expect(sessionStopMock).toHaveBeenCalledWith('session-1', { serverId: 'server-1' });
+            expect(setSessionConnectedServiceAuthBindingMock).toHaveBeenCalledTimes(2);
+            expect(modalAlertMock).not.toHaveBeenCalled();
+            await hook.unmount();
+        });
+
+        it('says when the pool could not be attached and still lets the message go', async () => {
+            setSessionConnectedServiceAuthBindingMock.mockResolvedValue({ ok: false, errorCode: 'restart_failed' });
+            refreshSessionMock.mockRejectedValue(new Error('offline'));
+            const hook = await renderSwitch();
+            await act(async () => { await expect(hook.getCurrent().ensureAccountForSend()).resolves.toBeNull(); });
+            expect(modalAlertMock).toHaveBeenCalledTimes(1);
+            await hook.unmount();
+        });
+
+        it.each([
+            ['chose the machine login', { sessionMetadata: { connectedServices: { v: 1, bindingsByServiceId: { anthropic: { source: 'native' } } } } }],
+            ['runs under a profile', { sessionMetadata: { profileId: 'proxy' } }],
+            ['is in the middle of a turn', { switchingDisabledReason: 'active_turn' }],
+        ])('leaves a session alone that %s', async (_label, overrides) => {
+            const hook = await renderSwitch(overrides);
+            await act(async () => { await hook.getCurrent().ensureAccountForSend(); });
+            expect(setSessionConnectedServiceAuthBindingMock).not.toHaveBeenCalled();
+            await hook.unmount();
+        });
     });
 
     it('updates the session account label from applied identity without changing the pool default or fallback', async () => {

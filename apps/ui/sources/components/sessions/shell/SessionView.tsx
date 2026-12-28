@@ -5832,6 +5832,10 @@ function SessionViewLoaded({
                             presentRefusedArmedSend(attachmentSendDestination);
                             return;
                         }
+                        // Not when the message starts another Agent: this Session's account is left as it is.
+                        const attachmentSessionWithNewAccount = attachmentSendDestination.kind === 'armedAgentContinuation'
+                            ? null
+                            : await sessionConnectedServicesAuthSwitch.ensureAccountForSend();
                         const { uploaded } = await uploadAttachmentDraftsToSession({
                             sessionId,
                             drafts: attachmentDrafts,
@@ -5926,7 +5930,7 @@ function SessionViewLoaded({
                         }
                         const result = await submitSessionUserMessage(sessionSubmitPort, {
                             sessionId,
-                            session: sessionRuntimeStatusSource,
+                            session: attachmentSessionWithNewAccount ?? sessionRuntimeStatusSource,
                             text: outbound.text,
                             displayText: outbound.displayText,
                             metaOverrides: steerWithoutConfigMetaOverrides
@@ -6158,9 +6162,10 @@ function SessionViewLoaded({
                         return;
                     }
 
+                    const sessionWithNewAccount = await sessionConnectedServicesAuthSwitch.ensureAccountForSend();
                     const result = await submitSessionUserMessage(sessionSubmitPort, {
                         sessionId,
-                        session: sessionRuntimeStatusSource,
+                        session: sessionWithNewAccount ?? sessionRuntimeStatusSource,
                         text: outbound.text,
                         displayText: outbound.displayText,
                         metaOverrides: steerWithoutConfigMetaOverrides

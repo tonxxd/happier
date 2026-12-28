@@ -45,7 +45,11 @@ import {
     isConnectedServiceProfileOptionSelectable,
     resolveAgentSupportedConnectedServiceIds,
     resolveNewSessionConnectedServicesBindingsForAgent,
+    resolveUnchosenSessionAccount,
 } from '@/components/sessions/new/modules/connectedServicesNewSessionBindings';
+import type { Session } from '@/sync/domains/state/storageTypes';
+import { sessionStopWithServerScope } from '@/sync/ops/sessions';
+import { sync } from '@/sync/sync';
 import { useProfile } from '@/sync/store/hooks';
 import { t } from '@/text';
 import {
@@ -79,6 +83,13 @@ export type SessionConnectedServicesAuthSwitchResult = Readonly<{
     statusBadges: ReadonlyArray<AgentInputStatusBadge>;
     restartState: SessionConnectedServicesAuthSwitchRestartState;
     actionableState: SessionConnectedServicesAuthSwitchActionableState;
+    /**
+     * Gives a session that never had an account its Agent's default one before a message starts it.
+     * Resolves to the session to send to once it changed, because a running one may have been stopped and
+     * the caller's own state shows that later; null when nothing changed. Never blocks the message: a
+     * failure is presented and the send goes ahead.
+     */
+    ensureAccountForSend: () => Promise<Session | null>;
 }>;
 
 export const CONNECTED_SERVICES_AUTH_SWITCH_RESTART_FAILSAFE_MS = SESSION_INTENTIONAL_RESTART_FAILSAFE_MS;
@@ -185,6 +196,8 @@ type SetBindingForServiceOptions = Readonly<{
     skipConfirm?: boolean;
     /** Re-apply even when the target equals the current optimistic binding — used by Revert to reconverge a diverged live session. */
     forceReapply?: boolean;
+    /** Stops an idle Session the daemon will not restart itself, so that the switch can be retried. */
+    stopWhenRestartRefused?: () => Promise<boolean>;
 }>;
 
 function readRecord(value: unknown): Record<string, unknown> | null {
@@ -526,7 +539,14 @@ export function useSessionConnectedServicesAuthSwitch(params: Readonly<{
         ));
     }, [metadataBindingsByServiceId]);
 
-    const setBindingForService = React.useCallback((serviceId: string, binding: ConnectedServicesServiceBinding, options?: SetBindingForServiceOptions) => {
+    // The failure alerts offer Retry, which re-enters the apply path they were raised from.
+    const applyBindingForServiceRef = React.useRef<
+        (serviceId: string, binding: ConnectedServicesServiceBinding, options?: SetBindingForServiceOptions) => Promise<void>
+    >(async () => {});
+    const applyBindingForService = React.useCallback(async (serviceId: string, binding: ConnectedServicesServiceBinding, options?: SetBindingForServiceOptions): Promise<void> => {
+        const setBindingForService = (...args: Parameters<typeof applyBindingForServiceRef.current>) => {
+            void applyBindingForServiceRef.current(...args);
+        };
         const machineId = params.machineId;
         const rematerializeServiceId = options?.rematerializeServiceId;
         const forceReapply = options?.forceReapply ?? false;
@@ -539,217 +559,224 @@ export function useSessionConnectedServicesAuthSwitch(params: Readonly<{
             current: optimisticBindingsByServiceId[serviceId],
             next: binding,
         })) return;
-        void (async () => {
-            if (!options?.skipConfirm && params.sessionActive !== false) {
-                const confirmed = await Modal.confirm(
-                    t('connectedServices.authSwitch.confirmTitle'),
-                    t('connectedServices.authSwitch.confirmBody'),
-                    { confirmText: t('connectedServices.authSwitch.confirmAction') },
-                );
-                if (!confirmed) return;
-            }
+        if (!options?.skipConfirm && params.sessionActive !== false) {
+            const confirmed = await Modal.confirm(
+                t('connectedServices.authSwitch.confirmTitle'),
+                t('connectedServices.authSwitch.confirmBody'),
+                { confirmText: t('connectedServices.authSwitch.confirmAction') },
+            );
+            if (!confirmed) return;
+        }
 
-            const previousBindings = optimisticBindingsByServiceId;
-            const nextBindings = {
-                ...optimisticBindingsByServiceId,
-                [serviceId]: binding,
-            };
-            const attemptId = switchAttemptIdRef.current + 1;
-            switchAttemptIdRef.current = attemptId;
-            setManualRestartSignal(null);
-            setManualRestartExpectedBindingsByServiceId(null);
-            setActionableState(null);
-            setProviderSessionDiagnosticActionState(null);
-            setMetadataUpdatedNoticeVisible(false);
-            setPartialApplicationNotice(null);
-            setOptimisticBindingsByServiceId(nextBindings);
+        const previousBindings = optimisticBindingsByServiceId;
+        const nextBindings = {
+            ...optimisticBindingsByServiceId,
+            [serviceId]: binding,
+        };
+        const attemptId = switchAttemptIdRef.current + 1;
+        switchAttemptIdRef.current = attemptId;
+        setManualRestartSignal(null);
+        setManualRestartExpectedBindingsByServiceId(null);
+        setActionableState(null);
+        setProviderSessionDiagnosticActionState(null);
+        setMetadataUpdatedNoticeVisible(false);
+        setPartialApplicationNotice(null);
+        setOptimisticBindingsByServiceId(nextBindings);
 
-            const bindings = buildSessionConnectedServicesBindings({
-                supportedServiceIds: supportedConnectedServiceIds,
-                bindingsByServiceId: nextBindings,
+        const bindings = buildSessionConnectedServicesBindings({
+            supportedServiceIds: supportedConnectedServiceIds,
+            bindingsByServiceId: nextBindings,
+        });
+        const expectedGroupGenerationByServiceId = buildExpectedGroupGenerationByServiceId({
+            bindingsByServiceId: nextBindings,
+            accountGroupOptionsByServiceId,
+        });
+        const requestSwitch = () => setSessionConnectedServiceAuthBinding({
+            sessionId: params.sessionId,
+            agentId: params.agentId,
+            machineId,
+            serverId: params.serverId ?? null,
+            bindings,
+            ...(rematerializeServiceId ? { rematerializeServiceId } : {}),
+            ...(expectedGroupGenerationByServiceId
+                ? { expectedGroupGenerationByServiceId }
+                : {}),
+        }).catch(() => null);
+        let result = await requestSwitch();
+        if (
+            options?.stopWhenRestartRefused
+            && result?.ok === false
+            && result.errorCode === 'restart_disallowed_by_execution_policy'
+            && await options.stopWhenRestartRefused()
+        ) {
+            result = await requestSwitch();
+        }
+        if (result?.ok) {
+            if (switchAttemptIdRef.current === attemptId) {
+                const nowMs = Date.now();
+                setRestartClockMs(nowMs);
+                setManualRestartSignal(result.action === 'restart_requested'
+                    ? createManualAuthSwitchRestartSignal({ attemptId, startedAtMs: nowMs })
+                    : null);
+                setManualRestartExpectedBindingsByServiceId(result.action === 'restart_requested'
+                    ? nextBindings
+                    : null);
+                setMetadataUpdatedNoticeVisible(result.action === 'metadata_updated');
+            }
+            return;
+        }
+        if (switchAttemptIdRef.current !== attemptId) return;
+        setManualRestartSignal(null);
+        setManualRestartExpectedBindingsByServiceId(null);
+        setMetadataUpdatedNoticeVisible(false);
+        const partialNotice = resolvePartialAuthSwitchApplicationNotice(result, {
+            primaryServiceId: serviceId,
+            attemptedBindingsByServiceId: nextBindings,
+            previousBindingsByServiceId: previousBindings,
+        });
+        setPartialApplicationNotice(partialNotice);
+        setProviderSessionDiagnosticActionState(null);
+        setOptimisticBindingsByServiceId(previousBindings);
+        if (result?.errorCode === 'provider_state_sharing_required') {
+            const providerStateSharingRoute: ConnectedServicesProviderStateSharingRoute = '/settings/connected-services/provider-state-sharing';
+            setActionableState({
+                kind: 'provider_state_sharing_required',
+                serviceId: result.serviceId ?? serviceId,
+                route: providerStateSharingRoute,
             });
-            const expectedGroupGenerationByServiceId = buildExpectedGroupGenerationByServiceId({
-                bindingsByServiceId: nextBindings,
-                accountGroupOptionsByServiceId,
+            const openSettings = await Modal.confirm(
+                t('connectedServices.providerStateSharing.title'),
+                t('connectedServices.providerStateSharing.stateDisabledSubtitle'),
+                { confirmText: t('modals.openSettings') },
+            );
+            if (openSettings) {
+                router.push(providerStateSharingRoute);
+            }
+            return;
+        }
+        const failureServiceId = result?.serviceId ?? serviceId;
+        const actionRequired = result?.diagnostics?.actionRequired;
+        if (result?.errorCode === 'profile_action_required' && actionRequired?.kind === 'reconnect_profile' && actionRequired.profileId) {
+            const route = resolveProfileActionRoute(failureServiceId, actionRequired.profileId);
+            setActionableState({
+                kind: 'reconnect_profile',
+                serviceId: failureServiceId,
+                profileId: actionRequired.profileId,
+                route,
             });
-            const result = await setSessionConnectedServiceAuthBinding({
-                sessionId: params.sessionId,
-                agentId: params.agentId,
-                machineId,
-                serverId: params.serverId ?? null,
-                bindings,
-                ...(rematerializeServiceId ? { rematerializeServiceId } : {}),
-                ...(expectedGroupGenerationByServiceId
-                    ? { expectedGroupGenerationByServiceId }
-                    : {}),
-            }).catch(() => null);
-            if (result?.ok) {
-                if (switchAttemptIdRef.current === attemptId) {
-                    const nowMs = Date.now();
-                    setRestartClockMs(nowMs);
-                    setManualRestartSignal(result.action === 'restart_requested'
-                        ? createManualAuthSwitchRestartSignal({ attemptId, startedAtMs: nowMs })
-                        : null);
-                    setManualRestartExpectedBindingsByServiceId(result.action === 'restart_requested'
-                        ? nextBindings
-                        : null);
-                    setMetadataUpdatedNoticeVisible(result.action === 'metadata_updated');
-                }
-                return;
-            }
-            if (switchAttemptIdRef.current !== attemptId) return;
-            setManualRestartSignal(null);
-            setManualRestartExpectedBindingsByServiceId(null);
-            setMetadataUpdatedNoticeVisible(false);
-            const partialNotice = resolvePartialAuthSwitchApplicationNotice(result, {
-                primaryServiceId: serviceId,
-                attemptedBindingsByServiceId: nextBindings,
-                previousBindingsByServiceId: previousBindings,
+            router.push(route);
+            return;
+        }
+        if (
+            result?.errorCode === 'connected_service_required'
+            || result?.errorCode === 'not_group_selection'
+            || result?.errorCode === 'profile_action_required'
+        ) {
+            const route: ConnectedServicesSettingsRoute = '/settings/connected-services';
+            setActionableState({
+                kind: result.errorCode,
+                serviceId: failureServiceId,
+                ...(actionRequired?.profileId ? { profileId: actionRequired.profileId } : {}),
+                route,
             });
-            setPartialApplicationNotice(partialNotice);
-            setProviderSessionDiagnosticActionState(null);
-            setOptimisticBindingsByServiceId(previousBindings);
-            if (result?.errorCode === 'provider_state_sharing_required') {
-                const providerStateSharingRoute: ConnectedServicesProviderStateSharingRoute = '/settings/connected-services/provider-state-sharing';
-                setActionableState({
-                    kind: 'provider_state_sharing_required',
-                    serviceId: result.serviceId ?? serviceId,
-                    route: providerStateSharingRoute,
-                });
-                const openSettings = await Modal.confirm(
-                    t('connectedServices.providerStateSharing.title'),
-                    t('connectedServices.providerStateSharing.stateDisabledSubtitle'),
-                    { confirmText: t('modals.openSettings') },
-                );
-                if (openSettings) {
-                    router.push(providerStateSharingRoute);
-                }
-                return;
-            }
-            const failureServiceId = result?.serviceId ?? serviceId;
-            const actionRequired = result?.diagnostics?.actionRequired;
-            if (result?.errorCode === 'profile_action_required' && actionRequired?.kind === 'reconnect_profile' && actionRequired.profileId) {
-                const route = resolveProfileActionRoute(failureServiceId, actionRequired.profileId);
-                setActionableState({
-                    kind: 'reconnect_profile',
-                    serviceId: failureServiceId,
-                    profileId: actionRequired.profileId,
-                    route,
-                });
-                router.push(route);
-                return;
-            }
-            if (
-                result?.errorCode === 'connected_service_required'
-                || result?.errorCode === 'not_group_selection'
-                || result?.errorCode === 'profile_action_required'
-            ) {
-                const route: ConnectedServicesSettingsRoute = '/settings/connected-services';
-                setActionableState({
-                    kind: result.errorCode,
-                    serviceId: failureServiceId,
-                    ...(actionRequired?.profileId ? { profileId: actionRequired.profileId } : {}),
-                    route,
-                });
-                router.push(route);
-                return;
-            }
-            if (result?.errorCode === 'provider_session_state_unavailable_for_resume') {
-                const diagnostic = result.diagnostics?.uxDiagnostic;
-                setActionableState({
-                    kind: 'provider_session_state_unavailable_for_resume',
-                    serviceId: failureServiceId,
-                    recovery: 'retry_required',
-                    ...(diagnostic ? { diagnostic } : {}),
-                });
-                if (diagnostic) {
-                    setProviderSessionDiagnosticActionState({
-                        diagnostic,
-                        serviceId,
-                        binding,
-                        failureServiceId,
-                    });
-                    const diagnosticPresentation = resolveConnectedServiceUxDiagnosticPresentation(diagnostic);
-                    if (diagnosticPresentation) {
-                        const dismiss = () => {
-                            setActionableState(null);
-                            setProviderSessionDiagnosticActionState(null);
-                        };
-                        const diagnosticServiceId = resolveDiagnosticConnectedServiceId({
-                            diagnostic,
-                            fallbackServiceId: failureServiceId,
-                        });
-                        const diagnosticProfileId = readDiagnosticProfileId(diagnostic);
-                        presentAuthSwitchDiagnosticAlert({
-                            presentation: diagnosticPresentation,
-                            retry: () => setBindingForService(serviceId, binding),
-                            startFreshUnderSelectedAccount: diagnosticServiceId
-                                ? () => setBindingForService(serviceId, binding, { rematerializeServiceId: diagnosticServiceId })
-                                : undefined,
-                            resumeCurrentAccount: dismiss,
-                            openConnectedAccounts: () => router.push('/settings/connected-services'),
-                            reconnectProfile: () => {
-                                if (diagnosticProfileId) {
-                                    router.push(resolveProfileActionRoute(failureServiceId, diagnosticProfileId));
-                                    return;
-                                }
-                                router.push('/settings/connected-services');
-                            },
-                            enableStateSharing: () => router.push('/settings/connected-services/provider-state-sharing'),
-                            dismiss,
-                        });
-                    }
-                }
-                return;
-            }
-            const diagnostic = result?.diagnostics?.uxDiagnostic;
-            const diagnosticPresentation = resolveConnectedServiceUxDiagnosticPresentation(diagnostic);
-            if (diagnosticPresentation) {
-                const dismiss = () => {
-                    setActionableState(null);
-                    setProviderSessionDiagnosticActionState(null);
-                };
-                const diagnosticServiceId = resolveDiagnosticConnectedServiceId({
+            router.push(route);
+            return;
+        }
+        if (result?.errorCode === 'provider_session_state_unavailable_for_resume') {
+            const diagnostic = result.diagnostics?.uxDiagnostic;
+            setActionableState({
+                kind: 'provider_session_state_unavailable_for_resume',
+                serviceId: failureServiceId,
+                recovery: 'retry_required',
+                ...(diagnostic ? { diagnostic } : {}),
+            });
+            if (diagnostic) {
+                setProviderSessionDiagnosticActionState({
                     diagnostic,
-                    fallbackServiceId: failureServiceId,
+                    serviceId,
+                    binding,
+                    failureServiceId,
                 });
-                const diagnosticProfileId = readDiagnosticProfileId(diagnostic);
-                presentAuthSwitchDiagnosticAlert({
-                    presentation: diagnosticPresentation,
-                    retry: () => setBindingForService(serviceId, binding),
-                    startFreshUnderSelectedAccount: diagnosticServiceId
-                        ? () => setBindingForService(serviceId, binding, { rematerializeServiceId: diagnosticServiceId })
-                        : undefined,
-                    resumeCurrentAccount: dismiss,
-                    openConnectedAccounts: () => router.push('/settings/connected-services'),
-                    reconnectProfile: () => {
-                        if (diagnosticProfileId) {
-                            router.push(resolveProfileActionRoute(failureServiceId, diagnosticProfileId));
-                            return;
-                        }
-                        router.push('/settings/connected-services');
-                    },
-                    enableStateSharing: () => router.push('/settings/connected-services/provider-state-sharing'),
-                    dismiss,
-                });
-                return;
+                const diagnosticPresentation = resolveConnectedServiceUxDiagnosticPresentation(diagnostic);
+                if (diagnosticPresentation) {
+                    const dismiss = () => {
+                        setActionableState(null);
+                        setProviderSessionDiagnosticActionState(null);
+                    };
+                    const diagnosticServiceId = resolveDiagnosticConnectedServiceId({
+                        diagnostic,
+                        fallbackServiceId: failureServiceId,
+                    });
+                    const diagnosticProfileId = readDiagnosticProfileId(diagnostic);
+                    presentAuthSwitchDiagnosticAlert({
+                        presentation: diagnosticPresentation,
+                        retry: () => setBindingForService(serviceId, binding),
+                        startFreshUnderSelectedAccount: diagnosticServiceId
+                            ? () => setBindingForService(serviceId, binding, { rematerializeServiceId: diagnosticServiceId })
+                            : undefined,
+                        resumeCurrentAccount: dismiss,
+                        openConnectedAccounts: () => router.push('/settings/connected-services'),
+                        reconnectProfile: () => {
+                            if (diagnosticProfileId) {
+                                router.push(resolveProfileActionRoute(failureServiceId, diagnosticProfileId));
+                                return;
+                            }
+                            router.push('/settings/connected-services');
+                        },
+                        enableStateSharing: () => router.push('/settings/connected-services/provider-state-sharing'),
+                        dismiss,
+                    });
+                }
             }
-            if (result?.diagnostics?.accountSettingsFreshness?.status === 'failed') {
-                Modal.alert(
-                    t('common.error'),
-                    t('connectedServices.authSwitch.errors.accountSettingsRefreshFailed'),
-                );
-                return;
-            }
-            // A partial hot-apply is surfaced by the actionable Retry/Revert status badge
-            // (the session-scope mirror of the pool divergence surface). Suppress the generic
-            // one-shot error alert so the failure is not double-surfaced and stays recoverable.
-            if (partialNotice) return;
+            return;
+        }
+        const diagnostic = result?.diagnostics?.uxDiagnostic;
+        const diagnosticPresentation = resolveConnectedServiceUxDiagnosticPresentation(diagnostic);
+        if (diagnosticPresentation) {
+            const dismiss = () => {
+                setActionableState(null);
+                setProviderSessionDiagnosticActionState(null);
+            };
+            const diagnosticServiceId = resolveDiagnosticConnectedServiceId({
+                diagnostic,
+                fallbackServiceId: failureServiceId,
+            });
+            const diagnosticProfileId = readDiagnosticProfileId(diagnostic);
+            presentAuthSwitchDiagnosticAlert({
+                presentation: diagnosticPresentation,
+                retry: () => setBindingForService(serviceId, binding),
+                startFreshUnderSelectedAccount: diagnosticServiceId
+                    ? () => setBindingForService(serviceId, binding, { rematerializeServiceId: diagnosticServiceId })
+                    : undefined,
+                resumeCurrentAccount: dismiss,
+                openConnectedAccounts: () => router.push('/settings/connected-services'),
+                reconnectProfile: () => {
+                    if (diagnosticProfileId) {
+                        router.push(resolveProfileActionRoute(failureServiceId, diagnosticProfileId));
+                        return;
+                    }
+                    router.push('/settings/connected-services');
+                },
+                enableStateSharing: () => router.push('/settings/connected-services/provider-state-sharing'),
+                dismiss,
+            });
+            return;
+        }
+        if (result?.diagnostics?.accountSettingsFreshness?.status === 'failed') {
             Modal.alert(
                 t('common.error'),
-                t(resolveSessionConnectedServiceAuthSwitchErrorMessageKey(result?.errorCode)),
+                t('connectedServices.authSwitch.errors.accountSettingsRefreshFailed'),
             );
-        })();
+            return;
+        }
+        // A partial hot-apply is surfaced by the actionable Retry/Revert status badge
+        // (the session-scope mirror of the pool divergence surface). Suppress the generic
+        // one-shot error alert so the failure is not double-surfaced and stays recoverable.
+        if (partialNotice) return;
+        Modal.alert(
+            t('common.error'),
+            t(resolveSessionConnectedServiceAuthSwitchErrorMessageKey(result?.errorCode)),
+        );
     }, [
         accountGroupOptionsByServiceId,
         optimisticBindingsByServiceId,
@@ -764,6 +791,43 @@ export function useSessionConnectedServicesAuthSwitch(params: Readonly<{
         router,
         supportedConnectedServiceIds,
     ]);
+    applyBindingForServiceRef.current = applyBindingForService;
+
+    const setBindingForService = React.useCallback((serviceId: string, binding: ConnectedServicesServiceBinding, options?: SetBindingForServiceOptions) => {
+        void applyBindingForService(serviceId, binding, options);
+    }, [applyBindingForService]);
+
+    const accountEnsuredForSessionIdRef = React.useRef<string | null>(null);
+    const ensureAccountForSendNow = async (): Promise<Session | null> => {
+        if (params.switchingDisabledReason || !params.machineId) return null;
+        if (accountEnsuredForSessionIdRef.current === params.sessionId) return null;
+        const account = resolveUnchosenSessionAccount({
+            sessionMetadata: params.sessionMetadata,
+            agentId: params.agentId,
+            agentCore: params.agentCore,
+            accountProfileConnectedServicesV2: accountProfile?.connectedServicesV2 ?? [],
+            settings: params.settings,
+            connectedServicesFeatureEnabled,
+            accountGroupsFeatureEnabled,
+        });
+        if (!account) return null;
+        accountEnsuredForSessionIdRef.current = params.sessionId;
+        let stopped = false;
+        await applyBindingForService(account.serviceId, account.binding, {
+            skipConfirm: true,
+            stopWhenRestartRefused: async () => {
+                stopped = (await sessionStopWithServerScope(params.sessionId, { serverId: params.serverId ?? null })).success;
+                return stopped;
+            },
+        });
+        const session = await sync.refreshSessionForSubmit(params.sessionId, { serverId: params.serverId ?? null })
+            .catch(() => null);
+        return session && stopped ? { ...session, active: false } : session;
+    };
+    // A send awaits a direct session's takeover first, so it must see the state of the latest render.
+    const ensureAccountForSendRef = React.useRef(ensureAccountForSendNow);
+    ensureAccountForSendRef.current = ensureAccountForSendNow;
+    const ensureAccountForSend = React.useCallback(() => ensureAccountForSendRef.current(), []);
 
     /**
      * Session-scope reconcile for a partial hot-apply — the mirror of the pool-level
@@ -1132,5 +1196,5 @@ export function useSessionConnectedServicesAuthSwitch(params: Readonly<{
         setBindingForService,
     ]);
 
-    return { connectedServicesAuthChip, statusBadges, restartState, actionableState };
+    return { connectedServicesAuthChip, statusBadges, restartState, actionableState, ensureAccountForSend };
 }

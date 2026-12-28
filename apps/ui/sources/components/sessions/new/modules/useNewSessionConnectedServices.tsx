@@ -63,6 +63,8 @@ export function useNewSessionConnectedServices(params: Readonly<{
   };
   targetServerId: string | null;
   targetMachineId?: string | null;
+  /** The profile this launch runs under; it brings its own credentials. */
+  launchProfileId?: string | null;
   router: {
     push: (path: string | {
       pathname: string;
@@ -72,6 +74,7 @@ export function useNewSessionConnectedServices(params: Readonly<{
   setAgentOptionStateForCurrentAgent: (key: string, value: unknown) => void;
 }>): NewSessionConnectedServicesResult {
   const { agentCore, agentOptionState, settings, targetServerId, router, setAgentOptionStateForCurrentAgent } = params;
+  const launchProfileId = params.launchProfileId ?? null;
   const accountProfile = useProfile();
   const connectedServicesFeatureEnabled = useFeatureEnabled('connectedServices', {
     scopeKind: 'spawn',
@@ -91,6 +94,7 @@ export function useNewSessionConnectedServices(params: Readonly<{
       settings,
       connectedServicesFeatureEnabled,
       accountGroupsFeatureEnabled,
+      launchProfileId,
     });
   }, [
     accountGroupsFeatureEnabled,
@@ -99,6 +103,7 @@ export function useNewSessionConnectedServices(params: Readonly<{
     agentId,
     agentOptionState,
     connectedServicesFeatureEnabled,
+    launchProfileId,
     settings,
   ]);
   const [optimisticBindingsByServiceId, setOptimisticBindingsByServiceId] = React.useState(
@@ -122,6 +127,7 @@ export function useNewSessionConnectedServices(params: Readonly<{
       settings,
       connectedServicesFeatureEnabled,
       accountGroupsFeatureEnabled,
+      launchProfileId,
       connectedServicesBindingsByServiceIdOverride: optimisticBindingsByServiceId,
     });
   }, [
@@ -131,6 +137,7 @@ export function useNewSessionConnectedServices(params: Readonly<{
     agentId,
     agentOptionState,
     connectedServicesFeatureEnabled,
+    launchProfileId,
     optimisticBindingsByServiceId,
     settings,
   ]);

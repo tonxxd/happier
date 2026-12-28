@@ -1,6 +1,8 @@
 import type { SessionForkPoint } from '@happier-dev/protocol';
 
 import { buildNewSessionSourceContextNavigation } from '@/components/sessions/new/navigation/newSessionSourceContextNavigation';
+import { resolveUnchosenSessionAccount } from '@/components/sessions/new/modules/connectedServicesNewSessionBindings';
+import { getAgentCore, resolveAgentIdFromFlavor } from '@/agents/catalog/catalog';
 import { storage } from '@/sync/domains/state/storage';
 import {
     resolveSessionForkStrategyAvailability,
@@ -46,13 +48,32 @@ export type OpenSessionForkStrategyFlowParams = Readonly<{
     ) => void;
 }>;
 
+function isChildLaunchIncompleteWithoutNewSession(sessionId: string): boolean {
+    const state = storage.getState();
+    const metadata = state.sessions[sessionId]?.metadata;
+    if (!metadata) return false;
+    if (metadata.profileId) return true;
+    const agentId = resolveAgentIdFromFlavor(metadata.flavor);
+    return agentId !== null && resolveUnchosenSessionAccount({
+        sessionMetadata: metadata,
+        agentId,
+        agentCore: getAgentCore(agentId),
+        accountProfileConnectedServicesV2: state.profile.connectedServicesV2,
+        settings: state.settings,
+        // New Session applies the real gates; a pool in the Account is enough to send the reader there.
+        connectedServicesFeatureEnabled: true,
+        accountGroupsFeatureEnabled: true,
+    }) !== null;
+}
+
 /**
  * The single UI entry into forking. Every fork surface — the Session header, the
  * Session info screen and a transcript message — routes through here, so no
  * surface can commit a fork before the user has chosen a strategy.
  *
  * Returns the modal id, or `null` when this Session/cutoff offers no route at
- * all — not merely no *usable* one. A route the user cannot take today is still
+ * all — not merely no *usable* one — or when the source went straight to
+ * New Session because a direct child would start without its profile or account. A route the user cannot take today is still
  * a route the modal explains: an Agent without native fork opens the modal with
  * the Native card disabled and its reason shown, rather than leaving the reader
  * with an affordance that does nothing or no affordance at all.
@@ -65,6 +86,29 @@ export function openSessionForkStrategyFlow(params: OpenSessionForkStrategyFlowP
         agentSwitchingEnabled: params.agentSwitchingEnabled,
     });
     if (!availability.native && !availability.replay && !availability.configure) return null;
+
+    const configureNewSession = !availability.configure ? null : () => {
+        // Read the Session at the moment the user chooses Configure, so the
+        // seed reflects current configuration rather than menu-open state.
+        const session = storage.getState().sessions[params.sessionId] ?? null;
+        if (!session) return;
+        params.navigateToNewSession(buildNewSessionSourceContextNavigation({
+            session,
+            sourceSessionId: params.sessionId,
+            forkPoint: params.forkPoint,
+            serverId: params.serverId,
+            machineId: params.machineId,
+            restoredDraftText: params.restoredDraftText ?? null,
+        }));
+    };
+
+    // Native and Replay copy the source's account but not its profile, and a child
+    // cannot change either before its first turn. New Session is the route that
+    // keeps a profile, and that gives an account to a source that never had one.
+    if (configureNewSession && isChildLaunchIncompleteWithoutNewSession(params.sessionId)) {
+        configureNewSession();
+        return null;
+    }
 
     const replayOptions = resolveSessionForkReplayOptions({
         settings: params.settings,
@@ -92,20 +136,7 @@ export function openSessionForkStrategyFlow(params: OpenSessionForkStrategyFlowP
         // decision, resolved beside Native and Replay so this flow and the entry
         // points that decide whether to render an affordance at all can never
         // disagree about how many routes exist.
-        configureNewSession: !availability.configure ? null : () => {
-            // Read the Session at the moment the user chooses Configure, so the
-            // seed reflects current configuration rather than menu-open state.
-            const session = storage.getState().sessions[params.sessionId] ?? null;
-            if (!session) return;
-            params.navigateToNewSession(buildNewSessionSourceContextNavigation({
-                session,
-                sourceSessionId: params.sessionId,
-                forkPoint: params.forkPoint,
-                serverId: params.serverId,
-                machineId: params.machineId,
-                restoredDraftText: params.restoredDraftText ?? null,
-            }));
-        },
+        configureNewSession,
     };
 
     return openSessionForkStrategyModal(modalParams);

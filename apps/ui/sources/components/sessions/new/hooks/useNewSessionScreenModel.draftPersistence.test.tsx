@@ -810,6 +810,25 @@ describe('useNewSessionScreenModel (draft hydration — core)', () => {
         expect(loadNewSessionDraftMock).toHaveBeenCalled();
     });
 
+    it('does not put a seeded session without a profile under the last used one', async () => {
+        settingsState.useProfiles = true;
+        settingsState.lastUsedProfile = 'proxy';
+        settingsState.profiles = [{ id: 'proxy', name: 'Proxy', isBuiltIn: false, compatibility: { codex: true } } as never];
+        searchParamsState.value = { dataId: 'session-config-seed' };
+        tempSessionDataState.value = {
+            prompt: '',
+            machineId: 'machine-1',
+            directory: '/repo/from-session',
+            agentType: 'claude',
+            backendTarget: { kind: 'builtInAgent', agentId: 'claude' },
+            replacePersistedDraftSelections: true,
+        };
+
+        await renderNewSessionScreenModel(() => {});
+
+        expect(useCreateNewSessionArgsRef.current).toEqual(expect.objectContaining({ selectedProfileId: null }));
+    });
+
     it('re-hydrates prompt and resume selection coherently when a newer draft is loaded on focus', async () => {
         persistedDraft.input = 'Old persisted prompt';
         persistedDraft.resumeSessionId = 'sess_old';

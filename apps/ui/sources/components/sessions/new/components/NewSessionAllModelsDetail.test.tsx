@@ -74,7 +74,7 @@ async function renderDetail(onSelectModel = vi.fn()) {
             capabilityServerId="server"
             cwd={null}
             settings={settingsParse({})}
-            connectedServicesByTargetKey={{}}
+            connectedServicesByRouteKey={{}}
             refreshProbe={null}
             onSelectModel={onSelectModel}
         />,

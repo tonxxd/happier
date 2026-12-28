@@ -519,12 +519,13 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         const tempProfileId = typeof hydratedTempAuthoringDraft?.profileId === 'string'
             ? hydratedTempAuthoringDraft.profileId.trim()
             : '';
-        if (tempProfileId.length > 0) {
+        // A configuration seed is complete: carrying no profile says the source ran without one.
+        if (tempProfileId.length > 0 || shouldReplacePersistedDraftSelections) {
             return true;
         }
         const draftProfileId = hydratedPersistedAuthoringDraft?.profileId;
         return Boolean(draftProfileId && selectableProfileMap.has(draftProfileId));
-    }, [hydratedPersistedAuthoringDraft?.profileId, hydratedTempAuthoringDraft?.profileId, selectableProfileMap, useProfiles]);
+    }, [hydratedPersistedAuthoringDraft?.profileId, hydratedTempAuthoringDraft?.profileId, selectableProfileMap, shouldReplacePersistedDraftSelections, useProfiles]);
     const initialImplicitProfileId = React.useMemo(() => {
         if (!useProfiles) {
             return null;
@@ -535,6 +536,9 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         if (tempProfileId.length > 0) {
             return tempProfileId;
         }
+        if (shouldReplacePersistedDraftSelections) {
+            return null;
+        }
         const draftProfileId = hydratedPersistedAuthoringDraft?.profileId;
         if (draftProfileId && selectableProfileMap.has(draftProfileId)) {
             return draftProfileId;
@@ -543,7 +547,7 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
             return lastUsedProfile;
         }
         return null;
-    }, [hydratedPersistedAuthoringDraft?.profileId, hydratedTempAuthoringDraft?.profileId, lastUsedProfile, selectableProfileMap, useProfiles]);
+    }, [hydratedPersistedAuthoringDraft?.profileId, hydratedTempAuthoringDraft?.profileId, lastUsedProfile, selectableProfileMap, shouldReplacePersistedDraftSelections, useProfiles]);
 
     // Wizard state
     const [selectedProfileId, setSelectedProfileId] = React.useState<string | null>(() => initialImplicitProfileId);
@@ -800,6 +804,7 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         settings,
         targetServerId,
         targetMachineId: selectedMachineId,
+        launchProfileId: useProfiles ? selectedProfileId : null,
         router,
         setAgentOptionStateForCurrentAgent,
     });

@@ -2,6 +2,7 @@ import type { ConnectedServiceId } from '@happier-dev/agents';
 import type { AccountProfile, ConnectedServiceBindingsV1, ConnectedServicesDefaultAuthByAgentIdV1 } from '@happier-dev/protocol';
 import { readConnectedServicesDefaultAuthSettings, type ConnectedServicesDefaultAuthSettings } from '@happier-dev/protocol';
 import {
+  readSessionMetadataConnectedServiceBindings,
   buildConnectedServiceAccountGroupOptionsByServiceId,
   buildConnectedServiceProfileOptionsByServiceId as buildCoreConnectedServiceProfileOptionsByServiceId,
   buildConnectedServicesBindingsPayload,
@@ -90,6 +91,25 @@ export function buildConnectedServiceProfileOptionsByServiceId(
   return out;
 }
 
+/**
+ * The account for an Agent nobody has chosen one for: the only usable pool of the Agent's own service.
+ * Two pools, or a secondary service another Agent owns, stay a choice for the reader to make.
+ */
+function resolveOnlyPoolBindings(params: Readonly<{
+  primaryServiceId: ConnectedServiceId | undefined;
+  accountGroupSwitchingEnabled: boolean;
+  accountGroupOptionsByServiceId: ConnectedServicesAccountGroupOptionsByServiceId;
+}>): Readonly<Record<string, ConnectedServicesServiceBinding | undefined>> | null {
+  if (!params.primaryServiceId || !params.accountGroupSwitchingEnabled) return null;
+  const usablePools = (params.accountGroupOptionsByServiceId[params.primaryServiceId] ?? [])
+    .filter((group) => group.enabledMemberCount > 0);
+  const [onlyPool] = usablePools;
+  if (!onlyPool || usablePools.length > 1) return null;
+  return {
+    [params.primaryServiceId]: { source: 'connected', selection: 'group', groupId: onlyPool.groupId },
+  };
+}
+
 export type NewSessionConnectedServicesBindingsResolution = Readonly<{
   supportedConnectedServiceIds: ReadonlyArray<ConnectedServiceId>;
   connectedServiceProfileOptionsByServiceId: ConnectedServicesProfileOptionsByServiceId;
@@ -114,6 +134,8 @@ export function resolveNewSessionConnectedServicesBindingsForAgent(params: Reado
   connectedServicesFeatureEnabled: boolean;
   accountGroupsFeatureEnabled: boolean;
   connectedServicesBindingsByServiceIdOverride?: Readonly<Record<string, ConnectedServicesServiceBinding | undefined>> | null;
+  /** The profile the launch runs under. It brings its own credentials, so no pool is assumed beside it. */
+  launchProfileId?: string | null;
 }>): NewSessionConnectedServicesBindingsResolution {
   const supportedConnectedServiceIds = resolveAgentSupportedConnectedServiceIds({
     connectedServicesFeatureEnabled: params.connectedServicesFeatureEnabled,
@@ -141,14 +163,19 @@ export function resolveNewSessionConnectedServicesBindingsForAgent(params: Reado
     params.settings,
   );
   const normalizedAgentId = params.agentId.trim();
+  const accountGroupSwitchingEnabled = Boolean(params.agentCore.connectedServices?.sessionAuthSwitch);
+  const resolveUnchosenBindings = () => (params.launchProfileId ? null : resolveOnlyPoolBindings({
+    primaryServiceId: supportedConnectedServiceIds[0],
+    accountGroupSwitchingEnabled,
+    accountGroupOptionsByServiceId: connectedServiceAccountGroupOptionsByServiceId,
+  })) ?? explicitConnectedServicesBindingsByServiceId;
   const connectedServicesBindingsByServiceId = params.connectedServicesBindingsByServiceIdOverride
     ?? (
       hasExplicitConnectedServicesBindings || !normalizedAgentId
         ? explicitConnectedServicesBindingsByServiceId
         : connectedServicesDefaultAuthSettings.bindingsByAgentId[normalizedAgentId]?.bindingsByServiceId
-          ?? explicitConnectedServicesBindingsByServiceId
+          ?? resolveUnchosenBindings()
     );
-  const accountGroupSwitchingEnabled = Boolean(params.agentCore.connectedServices?.sessionAuthSwitch);
   const connectedServicesBindingsPayload = buildConnectedServicesBindingsPayload({
     supportedConnectedServiceIds,
     connectedServiceProfileOptionsByServiceId,
@@ -168,4 +195,29 @@ export function resolveNewSessionConnectedServicesBindingsForAgent(params: Reado
     accountGroupsFeatureEnabled: params.accountGroupsFeatureEnabled,
     accountGroupSwitchingEnabled,
   };
+}
+
+/**
+ * The account a Session should move onto because nobody ever chose one for it: the Agent's default.
+ * Null when a choice was recorded (the machine's own login is one), when the Session runs under a
+ * profile that brings its own credentials, or when the default is the machine's login anyway.
+ */
+export function resolveUnchosenSessionAccount(params: Readonly<{
+  sessionMetadata: unknown;
+}> & Omit<
+  Parameters<typeof resolveNewSessionConnectedServicesBindingsForAgent>[0],
+  'agentOptionState' | 'connectedServicesBindingsByServiceIdOverride' | 'launchProfileId'
+>): Readonly<{ serviceId: string; binding: ConnectedServicesServiceBinding }> | null {
+  const { sessionMetadata, ...agent } = params;
+  if (!sessionMetadata || typeof sessionMetadata !== 'object') return null;
+  if (Object.prototype.hasOwnProperty.call(sessionMetadata, 'connectedServices')) return null;
+  const profileId = 'profileId' in sessionMetadata ? sessionMetadata.profileId : null;
+  if (typeof profileId === 'string' && profileId.trim()) return null;
+  if (Object.keys(readSessionMetadataConnectedServiceBindings(sessionMetadata, agent.agentId)).length > 0) return null;
+
+  const defaults = resolveNewSessionConnectedServicesBindingsForAgent({ ...agent, agentOptionState: null });
+  for (const [serviceId, binding] of Object.entries(defaults.connectedServicesBindingsPayload?.bindingsByServiceId ?? {})) {
+    if (binding.source === 'connected') return { serviceId, binding };
+  }
+  return null;
 }

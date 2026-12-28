@@ -304,7 +304,10 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
     handleAgentClick: () => void;
 }> {
     const params = useShallowStableObject(rawParams);
-    const resolveConnectedServicesForEntry = React.useCallback((entry: ResolvedBackendCatalogEntry): ConnectedServiceBindingsV1 | null => {
+    const resolveConnectedServicesForEntry = React.useCallback((
+        entry: ResolvedBackendCatalogEntry,
+        launchProfileId: string | null,
+    ): ConnectedServiceBindingsV1 | null => {
         const providerAgentId = resolveProviderAgentIdForPickerEntry(entry);
         if (!providerAgentId) return null;
         return resolveNewSessionConnectedServicesBindingsForAgent({
@@ -320,6 +323,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
             },
             connectedServicesFeatureEnabled: params.connectedServicesFeatureEnabled === true,
             accountGroupsFeatureEnabled: params.connectedServicesAccountGroupsFeatureEnabled === true,
+            launchProfileId,
         }).connectedServicesBindingsPayload;
     }, [
         params.accountProfileConnectedServicesV2,
@@ -584,8 +588,8 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
     const agentPickerOptions = React.useMemo<ReadonlyArray<AgentInputChipPickerOption> | undefined>(() => {
         if (modelRoutes) {
             if (modelRoutes.length === 0) return undefined;
-            const connectedServicesByTargetKey = Object.fromEntries(
-                modelRoutes.map(({ entry }) => [entry.targetKey, resolveConnectedServicesForEntry(entry)]),
+            const connectedServicesByRouteKey = Object.fromEntries(
+                modelRoutes.map(({ key, entry, profileId }) => [key, resolveConnectedServicesForEntry(entry, profileId)]),
             );
             return [{
                 id: ALL_MODELS_AGENT_PICKER_OPTION_ID,
@@ -599,7 +603,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
                     params.selectedMachineId ?? '',
                     params.selectedPath ?? '',
                     stableJsonStringify(modelRoutes.map((route) => [route.key, route.description])),
-                    stableJsonStringify(connectedServicesByTargetKey),
+                    stableJsonStringify(connectedServicesByRouteKey),
                 ].join(':'),
                 preserveFocusOnExternalSelectionChange: true,
                 renderDetailContent: () => {
@@ -615,7 +619,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
                             capabilityServerId={params.capabilityServerId}
                             cwd={params.selectedPath}
                             settings={params.settings}
-                            connectedServicesByTargetKey={connectedServicesByTargetKey}
+                            connectedServicesByRouteKey={connectedServicesByRouteKey}
                             refreshProbe={params.refreshProbe ?? null}
                             onSelectModel={handleSelectRouteModel}
                         />
@@ -638,7 +642,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
         const favoriteConnectedServicesByTargetKey = Object.fromEntries(
             favoriteBackendEntries.map((entry) => [
                 entry.targetKey,
-                resolveConnectedServicesForEntry(entry),
+                resolveConnectedServicesForEntry(entry, effectiveProfileId),
             ]),
         );
         const favoriteConnectedServicesCacheKeyPart = stableJsonStringify(favoriteConnectedServicesByTargetKey);
@@ -723,7 +727,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
                     entry.targetKey,
                     params.selectedPath ?? '',
                     effectiveProfileId ?? '',
-                    buildConnectedServicesPayloadCacheKeyPart(resolveConnectedServicesForEntry(entry)),
+                    buildConnectedServicesPayloadCacheKeyPart(resolveConnectedServicesForEntry(entry, effectiveProfileId)),
                 ].join(':'),
                 onSelectImmediate: () => {
                     if (presentation.disabled) return;
@@ -746,7 +750,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
                         capabilityServerId: params.capabilityServerId,
                         cwd: params.selectedPath,
                         profileId: effectiveProfileId,
-                        connectedServices: resolveConnectedServicesForEntry(entry),
+                        connectedServices: resolveConnectedServicesForEntry(entry, effectiveProfileId),
                         settings: params.settings,
                         refreshProbe: params.refreshProbe,
                         selection: { ...selection, modelLabel: null },

@@ -24,8 +24,11 @@ vi.mock('./openSessionForkStrategyModal', () => ({
 }));
 
 const sessionsRef = { current: {} as Record<string, unknown> };
+const poolsRef = { current: [] as unknown[] };
 vi.mock('@/sync/domains/state/storage', () => ({
-    storage: { getState: () => ({ sessions: sessionsRef.current }) },
+    storage: { getState: () => ({ sessions: sessionsRef.current, profile: { connectedServicesV2: poolsRef.current }, settings: {
+        connectedServicesProfileLabelByKey: {}, connectedServicesDefaultProfileByServiceId: {},
+    } }) },
 }));
 
 import { openSessionForkStrategyFlow } from './openSessionForkStrategyFlow';
@@ -59,6 +62,7 @@ function openFlow(agentSwitchingEnabled: boolean, replayEnabled = true) {
 
 beforeEach(() => {
     openedModals.length = 0;
+    poolsRef.current = [];
     sessionsRef.current = {};
 });
 
@@ -107,6 +111,38 @@ describe('openSessionForkStrategyFlow source-context gate', () => {
             nativeUnavailableReason: 'agent_unsupported',
         });
         expect(typeof opened?.configureNewSession).toBe('function');
+    });
+
+    it('goes straight to New Session when the source runs under a profile a direct fork would drop', () => {
+        sessionsRef.current[SESSION_ID] = {
+            ...(FORK_SOURCE as Record<string, unknown>),
+            metadata: { flavor: 'codex', machineId: 'machine-1', path: '/repo', profileId: 'proxy' },
+        };
+
+        const { modalId, navigateToNewSession, opened } = openFlow(true);
+        expect(opened).toBeNull();
+        expect(modalId).toBeNull();
+        expect(navigateToNewSession).toHaveBeenCalledTimes(1);
+
+        // Without New Session continuation the direct routes are still better than none.
+        expect(openFlow(false).modalId).toBe('modal-1');
+    });
+
+    it('goes straight to New Session when the source never had the account a new session would get', () => {
+        poolsRef.current = [{
+            serviceId: 'claude-subscription',
+            profiles: [{ profileId: 'one', status: 'connected', kind: 'oauth' }],
+            groups: [{ groupId: 'main', displayName: 'Main', activeProfileId: 'one', memberProfileIds: ['one'], generation: 1 }],
+        }];
+        const metadata = { flavor: 'claude', machineId: 'machine-1', path: '/repo' };
+        sessionsRef.current[SESSION_ID] = { ...(FORK_SOURCE as Record<string, unknown>), metadata };
+        expect(openFlow(true).navigateToNewSession).toHaveBeenCalledTimes(1);
+
+        sessionsRef.current[SESSION_ID] = {
+            ...(FORK_SOURCE as Record<string, unknown>),
+            metadata: { ...metadata, connectedServices: { v: 1, bindingsByServiceId: { 'claude-subscription': { source: 'native' } } } },
+        };
+        expect(openFlow(true).modalId).toBe('modal-1');
     });
 
     it('opens nothing only when no route exists at all', () => {

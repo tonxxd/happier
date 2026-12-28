@@ -517,6 +517,12 @@ For each service you can:
 - override the default at session start
 - assign a friendly label so the auth picker can show something clearer than just `work` or `default`
 
+When you have made no choice for an engine and its own service has exactly one usable pool, Happier
+uses that pool: for new sessions, and for an existing session the next time you send it a message
+(for example one that began in a terminal). An idle session that is still running is
+stopped and resumed for this. Choosing the machine's own login, a specific account, or
+a profile that brings its own credentials always wins. With two or more pools nothing is assumed.
+
 ## Account pools
 
 A pool groups several accounts for the same service and decides which one should
