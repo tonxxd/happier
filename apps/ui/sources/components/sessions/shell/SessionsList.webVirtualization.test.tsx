@@ -627,14 +627,11 @@ describe('SessionsList web virtualization', () => {
             ? { ...item, headerKind: 'active' }
             : item);
         const screen = await renderSessionsList();
-        await act(async () => {
-            screen.findByTestId('session-list-search-trigger')?.props.onPress?.({ stopPropagation: vi.fn() });
-        });
         const input = screen.findByTestId('session-list-search-input');
         expect(input).toBeTruthy();
         await act(async () => { input?.props.onChangeText?.('no-matching-session'); });
         expect(screen.findByTestId('session-list-search-input')).toBe(input);
-        expect(capturedWebFlashListProps?.data).toHaveLength(1);
+        expect(capturedWebFlashListProps?.data).toHaveLength(0);
         await act(async () => { input?.props.onChangeText?.(''); });
         expect(screen.findByTestId('session-list-search-input')).toBe(input);
         expect(capturedWebFlashListProps?.data).toHaveLength(LARGE_SESSION_COUNT + 1);

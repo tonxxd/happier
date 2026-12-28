@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { View, Pressable } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { useSocketStatus } from '@/sync/domains/state/storage';
 import { ActivitySpinner, HERO_SPINNER_SIZE } from '@/components/ui/feedback/ActivitySpinner';
 import {
     useVisibleSessionListPaneState,
@@ -20,25 +19,16 @@ import {
     SESSION_LIST_SURFACE_OWNER_SIDEBAR,
 } from '@/components/sessions/shell/surface/sessionListSurfaceOwnership';
 import { FABWide } from '@/components/ui/buttons/FABWide';
-import { InboxView } from '@/components/navigation/shell/InboxView';
-import { FriendsView } from '@/components/navigation/shell/FriendsView';
 import { SessionsListWrapper } from '@/components/sessions/shell/SessionsListWrapper';
 import { useScreenSafeAreaBackdrop } from '@/components/navigation/safeArea/HorizontalSafeArea';
 import { Header } from '@/components/navigation/Header';
 import { HeaderLogo } from '@/components/ui/navigation/HeaderLogo';
 import { VoiceSurface } from '@/components/voice/surface/VoiceSurface';
-import { StatusDot } from '@/components/ui/status/StatusDot';
 import { Typography } from '@/constants/Typography';
 import { t } from '@/text';
-import { isUsingCustomServer } from '@/sync/domains/server/serverConfig';
 import { ConnectionStatusControl } from '@/components/navigation/ConnectionStatusControl';
 import { ActionOperationActivityButton } from '@/components/inbox/actionOperations/ActionOperationActivityButton';
-import { useFriendsEnabled } from '@/hooks/server/useFriendsEnabled';
-import { FriendsAddButton } from '@/components/friends/FriendsAddButton';
-import { useAutomationsSupport } from '@/hooks/server/useAutomationsSupport';
 import { useFeatureEnabled } from '@/hooks/server/useFeatureEnabled';
-import { useInboxAvailable } from '@/hooks/inbox/useInboxAvailable';
-import { useTabState } from '@/hooks/ui/useTabState';
 import { Text } from '@/components/ui/text/Text';
 import { getFeatureBuildPolicyDecision } from '@/sync/domains/features/featureBuildPolicy';
 import type { FeatureId } from '@happier-dev/protocol';
@@ -138,26 +128,15 @@ const styles = StyleSheet.create((theme) => ({
         color: theme.colors.chrome.header.foreground,
         ...Typography.default('semiBold'),
     },
-    statusContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: -2,
-    },
-    statusText: {
-        fontSize: 11,
-        lineHeight: 16,
-        ...Typography.default(),
-    },
     headerButton: {
-        width: 32,
-        height: 32,
+        width: 40,
+        height: 40,
         alignItems: 'center',
         justifyContent: 'center',
     },
     headerButtonsRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 2,
     },
     primaryPaneFallback: {
         flex: 1,
@@ -179,39 +158,22 @@ const styles = StyleSheet.create((theme) => ({
 
 const SESSION_GETTING_STARTED_GUIDANCE_FEATURE_ID = 'app.ui.sessionGettingStartedGuidance' as const satisfies FeatureId;
 
-// Tab header configuration (zen excluded as that tab is disabled)
-const TAB_TITLES = {
-    sessions: 'tabs.sessions',
-    inbox: 'tabs.inbox',
-    friends: 'tabs.friends',
-    settings: 'tabs.settings',
-} as const;
+// Neighbouring header buttons touch, so their extra touch area only grows up and down.
+const HEADER_BUTTON_HIT_SLOP = { top: 8, bottom: 8 } as const;
 
-// Active tabs (excludes zen which is disabled)
-type ActiveTabType = 'sessions' | 'inbox' | 'friends' | 'settings';
-
-// Header title component with connection status
-const HeaderTitle = React.memo(({ activeTab }: { activeTab: ActiveTabType }) => {
-    const { theme } = useUnistyles();
-
+const HeaderTitle = React.memo(function HeaderTitle() {
     return (
         <View style={styles.titleContainer}>
-            <Text style={styles.titleText}>
-                {t(TAB_TITLES[activeTab])}
-            </Text>
-            <ConnectionStatusControl variant="header" />
+            <Text style={styles.titleText} numberOfLines={1}>{t('tabs.sessions')}</Text>
         </View>
     );
 });
 
-// Header right button - varies by tab
-const HeaderRight = React.memo(({ activeTab }: { activeTab: ActiveTabType }) => {
+// The chats are the phone's home, so their header leads everywhere else.
+const HeaderRight = React.memo(function HeaderRight() {
     const router = useRouter();
     const resolveNewSessionOrdinaryEntryRoute = useResolveNewSessionOrdinaryEntryRoute();
     const { theme } = useUnistyles();
-    const isCustomServer = isUsingCustomServer();
-    const automationsSupport = useAutomationsSupport();
-    const showAutomations = automationsSupport?.enabled !== false;
     const handleNewSession = React.useCallback((event?: unknown) => {
         const { draftId, draftOrigin } = resolveNewSessionOrdinaryEntryRoute({
             forceFresh: shouldForceFreshNewSessionEntryFromPressEvent(event),
@@ -219,64 +181,32 @@ const HeaderRight = React.memo(({ activeTab }: { activeTab: ActiveTabType }) => 
         router.push({ pathname: '/new', params: { draftId, draftOrigin } });
     }, [resolveNewSessionOrdinaryEntryRoute, router]);
 
-    if (activeTab === 'sessions') {
-        return (
-            <View style={styles.headerButtonsRow}>
-                <ActionOperationActivityButton testID="main-header-action-operations" />
-                {showAutomations ? (
-                    <Pressable
-                        onPress={() => router.push('/automations')}
-                        hitSlop={15}
-                        style={styles.headerButton}
-                    >
-                        <Icon name="timer" size={20} color={theme.colors.chrome.header.foreground} />
-                    </Pressable>
-                ) : null}
-                <Pressable
-                    testID="main-header-start-new-session"
-                    onPress={handleNewSession}
-                    hitSlop={15}
-                    style={styles.headerButton}
-                >
-                    <Icon name="plus" size={29} color={theme.colors.chrome.header.foreground} />
-                </Pressable>
-            </View>
-        );
-    }
-
-    if (activeTab === 'friends') {
-        return (
-            <View style={styles.headerButtonsRow}>
-                <ActionOperationActivityButton testID="main-header-action-operations" />
-                <FriendsAddButton />
-            </View>
-        );
-    }
-
-    if (activeTab === 'inbox') {
-        return <ActionOperationActivityButton testID="main-header-action-operations" />;
-    }
-
-    if (activeTab === 'settings') {
-        if (!isCustomServer) {
-            // Empty view to maintain header centering
-            return <ActionOperationActivityButton testID="main-header-action-operations" />;
-        }
-        return (
-            <View style={styles.headerButtonsRow}>
-                <ActionOperationActivityButton testID="main-header-action-operations" />
-                <Pressable
-                    onPress={() => router.push('/settings/server')}
-                    hitSlop={15}
-                    style={styles.headerButton}
-                >
-                    <Icon name="hard-drives" size={24} color={theme.colors.chrome.header.foreground} />
-                </Pressable>
-            </View>
-        );
-    }
-
-    return null;
+    return (
+        <View style={styles.headerButtonsRow}>
+            <ActionOperationActivityButton testID="main-header-action-operations" />
+            <ConnectionStatusControl variant="header" />
+            <Pressable
+                testID="main-header-settings"
+                onPress={() => router.push('/settings')}
+                hitSlop={HEADER_BUTTON_HIT_SLOP}
+                style={styles.headerButton}
+                accessibilityRole="button"
+                accessibilityLabel={t('settings.title')}
+            >
+                <Icon name="sliders-horizontal" size={22} color={theme.colors.chrome.header.foreground} />
+            </Pressable>
+            <Pressable
+                testID="main-header-start-new-session"
+                onPress={handleNewSession}
+                hitSlop={HEADER_BUTTON_HIT_SLOP}
+                style={styles.headerButton}
+                accessibilityRole="button"
+                accessibilityLabel={t('newSession.title')}
+            >
+                <Icon name="plus" size={26} color={theme.colors.chrome.header.foreground} />
+            </Pressable>
+        </View>
+    );
 });
 
 const SidebarMainViewContent = React.memo(function SidebarMainViewContent({
@@ -321,7 +251,7 @@ const SidebarMainViewContent = React.memo(function SidebarMainViewContent({
             directSessionsEnabled={directSessionsEnabled}
             storageKind={storageKind}
             onSelectStorageKind={setStorageKind}
-            listHasNoHeader={sessionListViewData !== null && visibleSessionCount === 0}
+            listHasNoControls={sessionListViewData !== null && visibleSessionCount === 0}
         />
     );
 
@@ -384,66 +314,14 @@ const SidebarMainViewContent = React.memo(function SidebarMainViewContent({
 
 const PhoneMainViewContent = React.memo(function PhoneMainViewContent({
     isTablet,
-    pathname,
 }: Readonly<{
     isTablet: boolean;
-    pathname: string;
-}>) {
-    return <PhoneTabbedMainViewContent isTablet={isTablet} pathname={pathname} />;
-});
-
-const PhoneTabbedMainViewContent = React.memo(function PhoneTabbedMainViewContent({
-    isTablet,
-    pathname,
-}: Readonly<{
-    isTablet: boolean;
-    pathname: string;
 }>) {
     const { theme } = useUnistyles();
-    const friendsEnabled = useFriendsEnabled();
-    const inboxEnabled = useInboxAvailable();
     const voiceEnabled = useFeatureEnabled('voice');
-    // Tab state management
-    // NOTE: Zen tab removed - the feature never got to a useful state
-    const { activeTab, setActiveTab } = useTabState();
-    const routePinnedPhoneTab: ActiveTabType | null = pathname === '/' ? 'sessions' : null;
-    const effectiveActiveTab = routePinnedPhoneTab ?? activeTab;
-
-    React.useEffect(() => {
-        if (routePinnedPhoneTab !== null) return;
-        if (!inboxEnabled && activeTab === 'inbox') {
-            void setActiveTab('sessions');
-            return;
-        }
-
-        if (friendsEnabled) return;
-        if (activeTab !== 'friends') return;
-        void setActiveTab('sessions');
-    }, [activeTab, friendsEnabled, inboxEnabled, routePinnedPhoneTab, setActiveTab]);
-
-    const headerTab: ActiveTabType = React.useMemo(() => {
-        const normalized = (effectiveActiveTab === 'inbox' || effectiveActiveTab === 'friends' || effectiveActiveTab === 'sessions' || effectiveActiveTab === 'settings')
-            ? effectiveActiveTab
-            : 'sessions';
-        if (!inboxEnabled && normalized === 'inbox') return 'sessions';
-        if (!friendsEnabled && normalized === 'friends') return 'sessions';
-        return normalized;
-    }, [effectiveActiveTab, friendsEnabled, inboxEnabled]);
 
     // The phone home is a canvas screen: extend it under the side safe-area insets.
     useScreenSafeAreaBackdrop(theme.colors.background.canvas);
-
-    const renderTabContent = React.useCallback(() => {
-        switch (effectiveActiveTab) {
-            case 'inbox':
-                return inboxEnabled ? <InboxView /> : <SessionsListWrapper />;
-            case 'friends':
-                return friendsEnabled ? <FriendsView /> : <SessionsListWrapper />;
-            case 'sessions':
-            default:
-                return <SessionsListWrapper pathname="/" />;
-        }
-    }, [effectiveActiveTab, friendsEnabled, inboxEnabled]);
 
     if (isTablet) {
         const buildPolicyDecision = getFeatureBuildPolicyDecision(SESSION_GETTING_STARTED_GUIDANCE_FEATURE_ID);
@@ -463,8 +341,8 @@ const PhoneTabbedMainViewContent = React.memo(function PhoneTabbedMainViewConten
         <View style={styles.phoneContainer}>
             <View style={{ backgroundColor: theme.colors.background.canvas }}>
                 <Header
-                    title={<HeaderTitle activeTab={headerTab} />}
-                    headerRight={() => <HeaderRight activeTab={headerTab} />}
+                    title={<HeaderTitle />}
+                    headerRight={() => <HeaderRight />}
                     headerLeft={() => <HeaderLogo />}
                     headerContentStyle={styles.phoneHeaderContent}
                     headerShadowVisible={false}
@@ -472,7 +350,7 @@ const PhoneTabbedMainViewContent = React.memo(function PhoneTabbedMainViewConten
                 />
                 {voiceEnabled ? <VoiceSurface variant="sidebar" /> : null}
             </View>
-            {renderTabContent()}
+            <SessionsListWrapper pathname="/" />
         </View>
     );
 });
@@ -481,7 +359,7 @@ const MainViewLoaded = React.memo(({ variant, isTablet, pathname }: MainViewLoad
     if (variant === 'sidebar') {
         return <SidebarMainViewContent isTablet={isTablet} pathname={pathname} />;
     }
-    return <PhoneMainViewContent isTablet={isTablet} pathname={pathname} />;
+    return <PhoneMainViewContent isTablet={isTablet} />;
 });
 
 export const MainView = React.memo((props: MainViewProps) => {

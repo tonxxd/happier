@@ -3,6 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Header } from '@/components/navigation/Header';
+import { HomeBackButton } from '@/components/navigation/HeaderBackButton';
 import { InboxContent } from '@/components/inbox/InboxContent';
 import {
     useInboxContentModel,
@@ -13,6 +14,7 @@ import { useLayoutMaxWidth } from '@/components/ui/layout/layout';
 import { Text } from '@/components/ui/text/Text';
 import { Typography } from '@/constants/Typography';
 import { t } from '@/text';
+import { useIsTablet } from '@/utils/platform/responsive';
 
 const styles = StyleSheet.create((theme) => ({
     container: {
@@ -37,6 +39,7 @@ function InboxHeaderTitle() {
 
 const InboxViewFrame = React.memo(function InboxViewFrame(props: Readonly<{ children: React.ReactNode }>) {
     const contentMaxWidth = useLayoutMaxWidth();
+    const isTablet = useIsTablet();
     const scrollContentStyle = React.useMemo(
         () => [styles.scrollContent, { maxWidth: contentMaxWidth }],
         [contentMaxWidth],
@@ -45,7 +48,7 @@ const InboxViewFrame = React.memo(function InboxViewFrame(props: Readonly<{ chil
         <View style={styles.container}>
             <Header
                 title={<InboxHeaderTitle />}
-                headerLeft={() => null}
+                headerLeft={() => (isTablet ? null : <HomeBackButton />)}
                 headerRight={() => null}
                 headerShadowVisible={false}
                 headerTransparent

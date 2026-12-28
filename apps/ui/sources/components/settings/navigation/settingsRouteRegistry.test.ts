@@ -17,6 +17,15 @@ describe('settingsRouteRegistry', () => {
         expect(prompts.some((entry) => entry.name === 'account')).toBe(false);
     });
 
+    it('gives only the main settings page the way back home, and only when asked for', () => {
+        const headerLeft = () => null;
+        const withHome = getSettingsStackScreenDefinitions((key) => key, 'settings', headerLeft);
+        expect(withHome.filter((entry) => entry.options.headerLeft).map((entry) => entry.name)).toEqual(['index']);
+        expect(withHome.find((entry) => entry.name === 'index')?.options.headerLeft).toBe(headerLeft);
+        expect(getSettingsStackScreenDefinitions((key) => key).some((entry) => entry.options.headerLeft)).toBe(false);
+        expect(getSettingsStackScreenDefinitions((key) => key, 'prompts', headerLeft).some((entry) => entry.options.headerLeft)).toBe(false);
+    });
+
     it('registers the actions detail route chrome', () => {
         const definitions = getSettingsStackScreenDefinitions((key) => key);
         const routeNames = definitions.map((definition) => definition.name);

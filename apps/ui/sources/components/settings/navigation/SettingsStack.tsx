@@ -7,8 +7,12 @@ import { createAppStackScreenOptions } from '@/components/navigation/createAppSt
 import { composeAppStackScreenLayout } from '@/components/navigation/appStackScreenLayout';
 import { NavigatorSafeAreaBleed } from '@/components/navigation/safeArea/HorizontalSafeArea';
 import { getSettingsStackScreenDefinitions, type SettingsStackScope } from './settingsRouteRegistry';
+import { HomeBackButton } from '@/components/navigation/HeaderBackButton';
 import { t } from '@/text';
 import { isRunningOnMac } from '@/utils/platform/platform';
+import { useIsTablet } from '@/utils/platform/responsive';
+
+const renderHomeBackButton = () => <HomeBackButton />;
 
 export function SettingsStack({ scope = 'settings', screenLayout }: Readonly<{
     scope?: SettingsStackScope;
@@ -21,7 +25,12 @@ export function SettingsStack({ scope = 'settings', screenLayout }: Readonly<{
         shouldUseCustomHeader,
         theme,
     }), [shouldUseCustomHeader, theme]);
-    const screenDefinitions = React.useMemo(() => getSettingsStackScreenDefinitions(t, scope), [scope]);
+    // The sidebar already leads home on wide layouts.
+    const isTablet = useIsTablet();
+    const screenDefinitions = React.useMemo(
+        () => getSettingsStackScreenDefinitions(t, scope, isTablet ? undefined : renderHomeBackButton),
+        [isTablet, scope],
+    );
     const appScreenLayout = React.useMemo(() => composeAppStackScreenLayout(screenLayout), [screenLayout]);
 
     return (

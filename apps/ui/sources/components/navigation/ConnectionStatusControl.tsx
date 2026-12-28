@@ -86,6 +86,16 @@ const stylesheet = StyleSheet.create((theme) => ({
         maxWidth: '100%',
         overflow: 'visible',
     },
+    // Among header buttons the control is a button-sized target around its dot.
+    headerStatusContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minWidth: 40,
+        height: 40,
+        paddingHorizontal: 6,
+        gap: 6,
+    },
     statusText: {
         lineHeight: 16,
         ...Typography.default(),
@@ -217,7 +227,8 @@ export const ConnectionStatusControl = React.memo(function ConnectionStatusContr
     const [authStatusByServerId, setAuthStatusByServerId] = React.useState<Record<string, 'signedIn' | 'signedOut' | 'unknown'>>({});
 
     const textSize = props.textSize ?? (props.variant === 'sidebar' ? 11 : 12);
-    const dotSize = props.dotSize ?? 6;
+    const isHeader = props.variant === 'header';
+    const dotSize = props.dotSize ?? (isHeader ? 10 : 6);
     const chevronSize = props.chevronSize ?? 8;
 
     const servers = React.useMemo(() => {
@@ -455,6 +466,11 @@ export const ConnectionStatusControl = React.memo(function ConnectionStatusContr
     }, [router]);
 
     const shouldUseRelayDropdown = targetActions.length > RELAY_DROPDOWN_TARGET_THRESHOLD;
+    const statusLabel = t(connectionHealth.statusLabelKey);
+    // A healthy connection is only a dot in the header; anything else says what is wrong.
+    const controlLabel = !isHeader
+        ? activeServerLabel
+        : connectionHealth.kind === 'healthy' ? null : statusLabel;
     const popoverMinWidth = props.variant === 'sidebar' && Platform.OS === 'web' ? POPOVER_MIN_WIDTH : undefined;
 
     return (
@@ -466,29 +482,35 @@ export const ConnectionStatusControl = React.memo(function ConnectionStatusContr
                 collapsable={false}
             >
                 <Pressable
-                    style={styles.statusContainer}
+                    testID={isHeader ? 'main-header-connection-status' : undefined}
+                    style={isHeader ? styles.headerStatusContainer : styles.statusContainer}
                     onPress={() => setOpen((currentOpen) => !currentOpen)}
                     accessibilityRole="button"
+                    accessibilityLabel={isHeader ? `${statusLabel}, ${activeServerLabel}` : undefined}
                 >
                     <StatusDot
                         color={connectionHealth.color}
                         isPulsing={connectionHealth.isPulsing}
                         size={dotSize}
-                        style={{ marginRight: 4 }}
+                        style={isHeader ? undefined : { marginRight: 4 }}
                     />
-                    <Text
-                        style={[styles.statusText, { color: connectionHealth.color, fontSize: textSize }]}
-                        numberOfLines={1}
-                        ellipsizeMode="tail"
-                    >
-                        {activeServerLabel}
-                    </Text>
-                    <Icon
-                        name={open ? "caret-up" : "caret-down"}
-                        size={chevronSize}
-                        color={connectionHealth.color}
-                        style={styles.statusChevron}
-                    />
+                    {controlLabel ? (
+                        <Text
+                            style={[styles.statusText, { color: connectionHealth.color, fontSize: textSize }]}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                        >
+                            {controlLabel}
+                        </Text>
+                    ) : null}
+                    {isHeader ? null : (
+                        <Icon
+                            name={open ? "caret-up" : "caret-down"}
+                            size={chevronSize}
+                            color={connectionHealth.color}
+                            style={styles.statusChevron}
+                        />
+                    )}
                 </Pressable>
                 {open ? (
                     <Popover
@@ -500,7 +522,7 @@ export const ConnectionStatusControl = React.memo(function ConnectionStatusContr
                             web: true,
                             native: true,
                             matchAnchorWidth: false,
-                            anchorAlign: 'center',
+                            anchorAlign: isHeader ? 'end' : 'center',
                         }}
                         maxWidthCap={POPOVER_MAX_WIDTH}
                         maxHeightCap={520}

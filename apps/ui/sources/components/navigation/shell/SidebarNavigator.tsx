@@ -29,7 +29,7 @@ import { isTauriDesktop } from '@/utils/platform/tauri';
 import { DesktopMainContentDragSurface } from '@/components/navigation/desktopWindowChrome/DesktopMainContentDragSurface';
 import { isDesktopPetOverlayWindowContext } from '@/components/pets/desktop/runtime/isDesktopPetOverlayWindowContext';
 import { useInboxAvailable } from '@/hooks/inbox/useInboxAvailable';
-import { InboxSummaryProvider, useInboxSummary } from '@/hooks/inbox/useInboxSummary';
+import { useInboxSummary } from '@/hooks/inbox/useInboxSummary';
 
 const TERMINAL_CONNECT_ROUTE = '/terminal/connect';
 const EXPANDED_SIDEBAR_MIN_WINDOW_WIDTH_PX = SIDEBAR_DOCK_MIN_WIDTH_PX + PANE_SIZING_DEFAULTS.mainMinPx;
@@ -277,7 +277,6 @@ export const SidebarNavigator = React.memo(() => {
     // A sidebar is presentation, not a second navigator. Keep the root Stack and its
     // ancestry mounted through resize, auth changes, and chrome-bypass routes.
     return (
-        <InboxSummaryProvider summary={inboxSummary}>
         <DesktopMainContentDragSurface
             enabled={showSidebar && Platform.OS === 'web' && isTauriDesktop()}
             leftOffsetPx={sidebarWidth}
@@ -319,6 +318,5 @@ export const SidebarNavigator = React.memo(() => {
                 />
             ) : null}
         </DesktopMainContentDragSurface>
-        </InboxSummaryProvider>
     );
 });

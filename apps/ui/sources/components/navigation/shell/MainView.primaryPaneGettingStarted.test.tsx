@@ -105,14 +105,6 @@ vi.mock('@/hooks/server/useFeatureDecision', () => ({
     }),
 }));
 
-vi.mock('@/hooks/ui/useTabState', () => ({
-    useTabState: () => ({
-        activeTab: 'sessions',
-        setActiveTab: async () => {},
-        isLoading: false,
-    }),
-}));
-
 vi.mock('@react-navigation/native', async () => {
     const { createReactNavigationNativeMock } = await import('@/dev/testkit/mocks/reactNavigation');
     return createReactNavigationNativeMock();
@@ -132,10 +124,6 @@ vi.mock('@/components/sessions/shell/SessionsList', () => ({
 
 vi.mock('@/components/ui/buttons/FABWide', () => ({
     FABWide: 'FABWide',
-}));
-
-vi.mock('@/components/ui/navigation/TabBar', () => ({
-    TabBar: 'TabBar',
 }));
 
 vi.mock('@/components/navigation/shell/InboxView', () => ({

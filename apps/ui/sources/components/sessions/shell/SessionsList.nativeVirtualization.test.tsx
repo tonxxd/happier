@@ -943,180 +943,48 @@ describe('SessionsList (native virtualization)', () => {
         expect(readTargets().get('server_a:sess_a').tags).toEqual(['updated-while-closed']);
     });
 
-    it('keeps explicitly opened search mounted on blur until it is dismissed', async () => {
+    it('keeps one search row above the list instead of controls on every section', async () => {
         mockVisibleSessionListViewData = [
-            {
-                type: 'header',
-                title: 'Active',
-                headerKind: 'active',
-                groupKey: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionA,
-                groupKey: 'active',
-                groupKind: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
+            { type: 'header', title: 'Pinned', headerKind: 'pinned', groupKey: 'pinned', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'session', session: sessionA, groupKey: 'pinned', groupKind: 'pinned', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'header', title: 'Active', headerKind: 'active', groupKey: 'active', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'session', session: sessionB, groupKey: 'active', groupKind: 'active', serverId: 'server_a', serverName: 'Server A' },
         ];
 
         const screen = await renderSessionsList();
-        expect(screen.findAllByTestId('session-list-search-input')).toHaveLength(0);
 
-        const trigger = expectPresent(
-            screen.findByTestId('session-list-search-trigger'),
-            'expected collapsed search trigger',
-        );
-        const stopPropagation = vi.fn(function (this: { nativeEvent?: unknown }) {
-            expect(this.nativeEvent).toEqual({ type: 'press' });
-        });
-        await act(async () => {
-            trigger.props.onPress?.({ nativeEvent: { type: 'press' }, stopPropagation });
-        });
-        expect(stopPropagation).toHaveBeenCalledTimes(1);
-
-        const input = expectPresent(
-            screen.findByTestId('session-list-search-input'),
-            'expected expanded search input',
-        );
-        expect(input.props.autoFocus).toBe(true);
-
-        await act(async () => {
-            input.props.onBlur?.();
-        });
-
-        await act(async () => {
-            await new Promise((resolve) => setTimeout(resolve, 60));
-        });
-
-        expect(screen.findByTestId('session-list-search-input')).toBe(input);
-        await act(async () => {
-            screen.findByTestId('session-list-search-clear')?.props.onPress?.({ stopPropagation: vi.fn() });
-        });
-        expect(screen.findAllByTestId('session-list-search-input')).toHaveLength(0);
+        expect(screen.findAllByTestId('session-list-header:pinned')).toHaveLength(1);
+        expect(screen.findAllByTestId('session-list-header:active')).toHaveLength(1);
+        // Recycled or offscreen list cells unmount their subtree; the search row must not live in one.
+        for (const testId of ['session-list-search-input', 'session-list-ordering-menu-trigger']) {
+            const controls = screen.findAllByTestId(testId).filter((node) => typeof node.type === 'string');
+            expect(controls).toHaveLength(1);
+            expect(hasAncestorOfType(controls[0]!, 'FlashListCompat')).toBe(false);
+        }
+        // Always present, so it never takes focus (or raises the keyboard) by itself.
+        expect(screen.findByTestId('session-list-search-input')?.props.autoFocus ?? false).toBe(false);
+        expect(screen.findAllByTestId('session-list-search-clear')).toHaveLength(0);
     });
 
-    it('shows the header controls on the pinned group when it is the first visible section', async () => {
+    it('keeps the search field mounted while filtering changes the sections, and clears in place', async () => {
         mockVisibleSessionListViewData = [
-            {
-                type: 'header',
-                title: 'Pinned',
-                headerKind: 'pinned',
-                groupKey: 'pinned',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionA,
-                groupKey: 'pinned',
-                groupKind: 'pinned',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
+            { type: 'header', title: 'Pinned', headerKind: 'pinned', groupKey: 'pinned', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'session', session: sessionA, groupKey: 'pinned', groupKind: 'pinned', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'header', title: 'Active', headerKind: 'active', groupKey: 'active', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'session', session: sessionB, groupKey: 'active', groupKind: 'active', serverId: 'server_a', serverName: 'Server A' },
         ];
 
         const screen = await renderSessionsList();
-
-        expect(screen.findAllByTestId('session-list-search-trigger')).toHaveLength(1);
-        expect(screen.findAllByTestId('session-list-ordering-menu-trigger')).toHaveLength(1);
-    });
-
-    it.each([
-        { headerKind: 'attention' as const, groupKind: 'attention' as const, title: 'Needs Attention' },
-        { headerKind: 'working' as const, groupKind: 'working' as const, title: 'Working' },
-    ])('shows the header controls on the $headerKind placement group when it is the first visible section', async ({ headerKind, groupKind, title }) => {
-        mockVisibleSessionListViewData = [
-            {
-                type: 'header',
-                title,
-                headerKind,
-                groupKey: headerKind,
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionA,
-                groupKey: headerKind,
-                groupKind,
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-        ];
-
-        const screen = await renderSessionsList();
-
-        expect(screen.findAllByTestId('session-list-search-trigger')).toHaveLength(1);
-        expect(screen.findAllByTestId('session-list-ordering-menu-trigger')).toHaveLength(1);
-    });
-
-    it('keeps the search input outside virtualized rows while filtering removes the section that opened it', async () => {
-        mockVisibleSessionListViewData = [
-            {
-                type: 'header',
-                title: 'Pinned',
-                headerKind: 'pinned',
-                groupKey: 'pinned',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionA,
-                groupKey: 'pinned',
-                groupKind: 'pinned',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'header',
-                title: 'Active',
-                headerKind: 'active',
-                groupKey: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionB,
-                groupKey: 'active',
-                groupKind: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-        ];
-
-        const screen = await renderSessionsList();
-        const searchTriggers = screen.findAllByTestId('session-list-search-trigger');
-        expect(searchTriggers).toHaveLength(2);
-
-        await act(async () => {
-            expectPresent(
-                searchTriggers[1],
-                'expected active header search trigger',
-            ).props.onPress?.({ stopPropagation: vi.fn() });
-        });
-
-        const input = expectPresent(
-            screen.findByTestId('session-list-search-input'),
-            'expected expanded top header search input',
-        );
-        // Recycled or offscreen list cells unmount their subtree; the focused field must not live in one.
-        expect(hasAncestorOfType(input, 'FlashListCompat')).toBe(false);
+        const input = expectPresent(screen.findByTestId('session-list-search-input'), 'expected search input');
         await act(async () => {
             input.props.onChangeText?.('other-repo');
         });
 
         expect(screen.findByTestId('session-list-search-input')).toBe(input);
         expect(screen.findAllByTestId('session-list-session:sess_a')).toHaveLength(0);
-        expect(screen.findAllByTestId('session-list-header:active')).toHaveLength(1);
         expect(screen.findAllByTestId('session-list-session:sess_b')).toHaveLength(1);
 
-        // A live session update can remove the section that originally owned search.
+        // A live session update can replace the section the results are in.
         mockVisibleSessionListViewData = mockVisibleSessionListViewData.map((item) => item.groupKey === 'active'
             ? item.type === 'header'
                 ? { ...item, title: 'Inactive', headerKind: 'inactive', groupKey: 'inactive' }
@@ -1126,181 +994,73 @@ describe('SessionsList (native virtualization)', () => {
         await screen.update(<SessionsList />);
         expect(screen.findByTestId('session-list-search-input')).toBe(input);
         expect(input.props.value).toBe('other-repo');
+
         await act(async () => {
-            screen.findByTestId('session-list-search-clear')?.props.onPress?.({ stopPropagation: vi.fn() });
+            expectPresent(screen.findByTestId('session-list-search-clear'), 'expected clear control')
+                .props.onPress?.({ stopPropagation: vi.fn() });
         });
-        expect(screen.findAllByTestId('session-list-search-input')).toHaveLength(0);
-        expect(screen.findAllByTestId('session-list-search-trigger').length).toBeGreaterThan(0);
+        expect(screen.findByTestId('session-list-search-input')).toBe(input);
+        expect(input.props.value).toBe('');
+        expect(screen.findAllByTestId('session-list-session:sess_a')).toHaveLength(1);
     });
 
-    it('pins open search over the list with a matching top inset without moving the rows, even at the top', async () => {
-        const { SESSION_LIST_SEARCH_BAR_ESTIMATED_HEIGHT_PX } = await import('./search/SessionListSearchBar');
+    it('shows new search results from the top and leaves the reader in place otherwise', async () => {
         mockVisibleSessionListViewData = [
-            {
-                type: 'header',
-                title: 'Active',
-                headerKind: 'active',
-                groupKey: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionA,
-                groupKey: 'active',
-                groupKind: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionB,
-                groupKey: 'active',
-                groupKind: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
+            { type: 'header', title: 'Active', headerKind: 'active', groupKey: 'active', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'session', session: sessionA, groupKey: 'active', groupKind: 'active', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'session', session: sessionB, groupKey: 'active', groupKind: 'active', serverId: 'server_a', serverName: 'Server A' },
         ];
 
         const screen = await renderSessionsList();
-        const list = expectPresent(
-            screen.root.findAll((node) => String(node.type) === 'FlashListCompat')[0],
-            'expected session list',
-        );
-        await act(async () => {
-            list.props.onScroll?.({
-                nativeEvent: {
-                    contentOffset: { y: 0 },
-                    contentSize: { height: 2000 },
-                    layoutMeasurement: { height: 600 },
-                },
+        const typeQuery = async (query: string) => {
+            await act(async () => {
+                expectPresent(screen.findByTestId('session-list-search-input'), 'expected search input')
+                    .props.onChangeText?.(query);
             });
-        });
-        expect(screen.findAllByTestId('session-list-search-inset')).toHaveLength(0);
+        };
+        expect(screen.root.findAll((node) => String(node.type) === 'RecoveryKeyReminderBanner')).toHaveLength(1);
         sessionListVirtualizedRefHandle.scrollToOffset.mockClear();
 
-        await act(async () => {
-            expectPresent(
-                screen.findByTestId('session-list-search-trigger'),
-                'expected search trigger',
-            ).props.onPress?.({ stopPropagation: vi.fn() });
-        });
-        const bar = expectPresent(screen.findByTestId('session-list-search-bar'), 'expected pinned search bar');
-        // The inset is reserved in the opening commit, so the list's re-render and scroll correction
-        // land before the bar's entrance starts instead of during its first frames.
-        expect(screen.findAllByTestId('session-list-search-inset')).toHaveLength(1);
-        await act(async () => {
-            bar.props.onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: 320, height: SESSION_LIST_SEARCH_BAR_ESTIMATED_HEIGHT_PX } } });
-        });
-
-        const inset = expectPresent(screen.findByTestId('session-list-search-inset'), 'expected search inset');
-        expect(hasAncestorOfType(inset, 'FlashListCompat')).toBe(true);
-        // The inset leads all scrollable content, so nothing starts under the bar.
-        expect(inset.parent?.children[0] === inset).toBe(true);
-        // Opening search alone moves nothing else: the recovery-key reminder stays until a query narrows the list.
-        expect(screen.root.findAll((node) => String(node.type) === 'RecoveryKeyReminderBanner')).toHaveLength(1);
-        expect(flattenStyle(inset.props.style).height).toBe(SESSION_LIST_SEARCH_BAR_ESTIMATED_HEIGHT_PX);
-        // The bar overlays the list: the inset grows the content above the reader's rows and the offset
-        // grows with it, so nothing moves on open, at the top too; scrolling up reveals the covered rows.
-        expect(sessionListVirtualizedRefHandle.scrollToOffset).toHaveBeenLastCalledWith({ offset: SESSION_LIST_SEARCH_BAR_ESTIMATED_HEIGHT_PX, animated: false });
-
-        await act(async () => {
-            expectPresent(screen.findByTestId('session-list-search-input'), 'expected search input')
-                .props.onChangeText?.('other-repo');
-        });
-        // New results start directly under the pinned field.
+        await typeQuery('other-repo');
         expect(sessionListVirtualizedRefHandle.scrollToOffset).toHaveBeenLastCalledWith({ offset: 0, animated: false });
         // Results start right under the field: the reminder steps aside while a query is active.
         expect(screen.root.findAll((node) => String(node.type) === 'RecoveryKeyReminderBanner')).toHaveLength(0);
 
         // A keystroke that leaves the same results showing does not move the reader.
         sessionListVirtualizedRefHandle.scrollToOffset.mockClear();
-        await act(async () => {
-            expectPresent(screen.findByTestId('session-list-search-input'), 'expected search input')
-                .props.onChangeText?.('other-rep');
-        });
+        await typeQuery('other-rep');
         expect(screen.findAllByTestId('session-list-session:sess_b')).toHaveLength(1);
         expect(screen.findAllByTestId('session-list-session:sess_a')).toHaveLength(0);
         expect(sessionListVirtualizedRefHandle.scrollToOffset).not.toHaveBeenCalled();
     });
 
-    it('keeps focused search open when clearing the last character after no results', async () => {
+    it('restores every session when the last character is cleared after no results', async () => {
         mockVisibleSessionListViewData = [
-            {
-                type: 'header',
-                title: 'Pinned',
-                headerKind: 'pinned',
-                groupKey: 'pinned',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionA,
-                groupKey: 'pinned',
-                groupKind: 'pinned',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'header',
-                title: 'Active',
-                headerKind: 'active',
-                groupKey: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionB,
-                groupKey: 'active',
-                groupKind: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
+            { type: 'header', title: 'Pinned', headerKind: 'pinned', groupKey: 'pinned', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'session', session: sessionA, groupKey: 'pinned', groupKind: 'pinned', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'header', title: 'Active', headerKind: 'active', groupKey: 'active', serverId: 'server_a', serverName: 'Server A' },
+            { type: 'session', session: sessionB, groupKey: 'active', groupKind: 'active', serverId: 'server_a', serverName: 'Server A' },
         ];
 
         const screen = await renderSessionsList();
-        const searchTriggers = screen.findAllByTestId('session-list-search-trigger');
-        expect(searchTriggers).toHaveLength(2);
-
+        const input = expectPresent(screen.findByTestId('session-list-search-input'), 'expected search input');
         await act(async () => {
-            expectPresent(
-                searchTriggers[1],
-                'expected active header search trigger',
-            ).props.onPress?.({ stopPropagation: vi.fn() });
+            input.props.onChangeText?.('z');
         });
-
-        await act(async () => {
-            expectPresent(
-                screen.findByTestId('session-list-search-input'),
-                'expected expanded active header search input',
-            ).props.onChangeText?.('z');
-        });
-
-        expect(screen.findAllByTestId('session-list-header:pinned')).toHaveLength(1);
         expect(screen.findAllByTestId('session-list-session:sess_a')).toHaveLength(0);
         expect(screen.findAllByTestId('session-list-session:sess_b')).toHaveLength(0);
+        expect(screen.findByTestId('session-list-no-matches')).toBeTruthy();
 
         await act(async () => {
-            const inputBeforeClear = expectPresent(
-                screen.findByTestId('session-list-search-input'),
-                'expected search input to remain available before clearing',
-            );
-            inputBeforeClear.props.onChangeText?.('');
-            inputBeforeClear.props.onBlur?.();
+            input.props.onChangeText?.('');
         });
-
-        const inputAfterClear = expectPresent(
-            screen.findByTestId('session-list-search-input'),
-            'expected focused search input to stay mounted after clearing',
-        );
-        expect(inputAfterClear.props.value).toBe('');
+        expect(screen.findByTestId('session-list-search-input')).toBe(input);
+        expect(screen.findAllByTestId('session-list-no-matches')).toHaveLength(0);
         expect(screen.findAllByTestId('session-list-session:sess_a')).toHaveLength(1);
         expect(screen.findAllByTestId('session-list-session:sess_b')).toHaveLength(1);
     });
 
-    it('keeps the header search input open with text and filters visible sessions', async () => {
+    it('retains the search query across a route-level sessions-list remount', async () => {
         mockVisibleSessionListViewData = [
             {
                 type: 'header',
@@ -1329,66 +1089,10 @@ describe('SessionsList (native virtualization)', () => {
         ];
 
         const screen = await renderSessionsList();
-        await act(async () => {
-            expectPresent(
-                screen.findByTestId('session-list-search-trigger'),
-                'expected collapsed search trigger',
-            ).props.onPress?.({ stopPropagation: vi.fn() });
-        });
-
-        const input = expectPresent(
-            screen.findByTestId('session-list-search-input'),
-            'expected expanded search input',
-        );
-        await act(async () => {
-            input.props.onChangeText?.('other-repo');
-            input.props.onBlur?.();
-        });
-
-        expect(screen.findAllByTestId('session-list-search-input').length).toBeGreaterThan(0);
-        expect(screen.findAllByTestId('session-list-session:sess_a')).toHaveLength(0);
-        expect(screen.findAllByTestId('session-list-session:sess_b')).toHaveLength(1);
-    });
-
-    it('retains active header search filters across a route-level sessions-list remount', async () => {
-        mockVisibleSessionListViewData = [
-            {
-                type: 'header',
-                title: 'Active',
-                headerKind: 'active',
-                groupKey: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionA,
-                groupKey: 'active',
-                groupKind: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-            {
-                type: 'session',
-                session: sessionB,
-                groupKey: 'active',
-                groupKind: 'active',
-                serverId: 'server_a',
-                serverName: 'Server A',
-            },
-        ];
-
-        const screen = await renderSessionsList();
-        await act(async () => {
-            expectPresent(
-                screen.findByTestId('session-list-search-trigger'),
-                'expected collapsed search trigger',
-            ).props.onPress?.({ stopPropagation: vi.fn() });
-        });
         await act(async () => {
             expectPresent(
                 screen.findByTestId('session-list-search-input'),
-                'expected expanded search input',
+                'expected search input',
             ).props.onChangeText?.('other-repo');
         });
 
@@ -1458,16 +1162,9 @@ describe('SessionsList (native virtualization)', () => {
         const screen = await renderSessionsList();
         expect(screen.findAllByTestId('session-list-session:sess_a')).toHaveLength(0);
 
-        await act(async () => {
-            expectPresent(
-                screen.findByTestId('session-list-search-trigger'),
-                'expected collapsed search trigger',
-            ).props.onPress?.({ stopPropagation: vi.fn() });
-        });
-
         const input = expectPresent(
             screen.findByTestId('session-list-search-input'),
-            'expected expanded search input',
+            'expected search input',
         );
         await act(async () => {
             input.props.onChangeText?.('stale-repo');
@@ -1476,7 +1173,7 @@ describe('SessionsList (native virtualization)', () => {
         expect(screen.findAllByTestId('session-list-session:sess_a')).toHaveLength(1);
     });
 
-    it('shows the header tag filter only when known tags exist and filters by any selected tag', async () => {
+    it('shows the tag filter only when known tags exist and filters by any selected tag', async () => {
         sessionTagsV1 = { 'server_a:sess_a': ['important'], 'server_a:sess_b': ['later'] };
         mockVisibleSessionListViewData = [
             {

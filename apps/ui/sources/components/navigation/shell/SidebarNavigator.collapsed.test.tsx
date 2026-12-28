@@ -16,7 +16,6 @@ const hoistedState = vi.hoisted(() => ({
     mockPathname: '/',
     forceIsTablet: null as boolean | null,
     routerReplaceMock: vi.fn(),
-    setActiveTabMock: vi.fn(async () => {}),
     tauriDesktop: false,
     inboxSummary: { hasContent: true },
     inboxContentModelMounts: 0,
@@ -255,26 +254,6 @@ vi.mock('./SidebarIcons', () => ({
   SidebarCollapseIcon: (props: any) => React.createElement('SidebarCollapseIcon', props, null),
 }));
 
-vi.mock('@/hooks/ui/useTabState', () => ({
-  useTabState: () => ({
-    activeTab: 'sessions',
-    setActiveTab: hoistedState.setActiveTabMock,
-    isLoading: false,
-  }),
-}));
-
-vi.mock('@/components/ui/navigation/TabBar', () => ({
-  TabBar: ({ activeTab, onTabPress }: any) =>
-    React.createElement(
-      'TabBar',
-      { activeTab },
-      React.createElement('Pressable', {
-        testID: 'tabbar-tab-sessions',
-        onPress: () => onTabPress('sessions'),
-      }),
-    ),
-}));
-
 vi.mock('@/components/appShell/panes/AppPaneProvider', () => ({
   useAppPaneContext: () => {
     const focusModeScopeId = mockAppPaneStore.useContextValue();
@@ -307,11 +286,6 @@ vi.mock('@/components/inbox/useInboxContentModel', () => ({
 
 vi.mock('@/hooks/inbox/useInboxSummary', () => ({
   useInboxSummary: () => hoistedState.inboxSummary,
-  InboxSummaryProvider: (props: any) => React.createElement(
-    'InboxSummaryProvider',
-    { summary: props.summary },
-    props.children,
-  ),
 }));
 
 vi.mock('@/hooks/inbox/useInboxAvailable', () => ({
@@ -341,20 +315,15 @@ describe('SidebarNavigator (collapsed sidebar)', () => {
     hoistedState.mockPathname = '/';
     hoistedState.forceIsTablet = null;
     hoistedState.routerReplaceMock.mockReset();
-    hoistedState.setActiveTabMock.mockClear();
     hoistedState.tauriDesktop = false;
     hoistedState.inboxContentModelMounts = 0;
   });
 
-  it('shares one minimal Inbox summary without mounting the full content model', async () => {
+  it('gives the sidebar one minimal Inbox summary without mounting the full content model', async () => {
     const { SidebarNavigator } = await import('./SidebarNavigator');
-    const { Stack } = await import('expo-router');
     const screen = await renderScreen(<SidebarNavigator />);
 
-    const provider = screen.tree.findByType('InboxSummaryProvider' as never);
-    expect(provider.props.summary).toBe(hoistedState.inboxSummary);
-    expect(provider.findByType(Stack)).toBeDefined();
-    expect(provider.findByType('SidebarView' as never).props.inboxSummary).toBe(hoistedState.inboxSummary);
+    expect(screen.tree.findByType('SidebarView' as never).props.inboxSummary).toBe(hoistedState.inboxSummary);
     expect(hoistedState.inboxContentModelMounts).toBe(0);
   });
 
@@ -487,7 +456,6 @@ describe('SidebarNavigator (collapsed sidebar)', () => {
 
     expect(tree.findAllByType('TabBar' as any)).toHaveLength(0);
     expect(tree.findAllByProps({ testID: 'navigation-sidebar' })).toHaveLength(0);
-    expect(hoistedState.setActiveTabMock).not.toHaveBeenCalled();
     expect(hoistedState.routerReplaceMock).not.toHaveBeenCalled();
   });
 

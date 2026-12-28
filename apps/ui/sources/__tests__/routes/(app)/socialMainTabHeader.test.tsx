@@ -1,10 +1,12 @@
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderScreen } from '@/dev/testkit';
 import { installNavigationShellCommonModuleMocks } from '@/components/navigation/shell/navigationShellTestHelpers';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const layoutState = vi.hoisted(() => ({ isTablet: false }));
 
 installNavigationShellCommonModuleMocks({
     router: async () => {
@@ -23,7 +25,7 @@ vi.mock('@expo/vector-icons', () => ({
 
 vi.mock('@/utils/platform/responsive', () => ({
     useHeaderHeight: () => 44,
-    useIsTablet: () => false,
+    useIsTablet: () => layoutState.isTablet,
 }));
 
 vi.mock('@/hooks/inbox/useRequireInboxAvailable', () => ({
@@ -34,30 +36,46 @@ vi.mock('@/hooks/friends/useRequireFriendsEnabled', () => ({
     useRequireFriendsEnabled: () => true,
 }));
 
-vi.mock('@/components/navigation/shell/InboxView', () => ({
-    InboxView: 'InboxView',
-}));
-
 vi.mock('@/components/navigation/shell/FriendsView', () => ({
     FriendsView: 'FriendsView',
 }));
 
+vi.mock('@/components/sessions/shell/useSessionScreenIsFocused', () => ({
+    useSessionScreenIsFocused: () => true,
+}));
+
+vi.mock('@/components/inbox/useInboxContentModel', () => ({
+    useInboxContentModel: () => ({}),
+}));
+
+vi.mock('@/components/inbox/InboxContent', () => ({
+    InboxContent: 'InboxContent',
+}));
+
+beforeEach(() => {
+    layoutState.isTablet = false;
+});
+
 function findBackAffordances(tree: Awaited<ReturnType<typeof renderScreen>>['tree']) {
-    return tree.findAllByProps({ accessibilityLabel: 'common.back' });
+    return tree.findAll((node) => typeof node.type === 'string' && node.props.accessibilityLabel === 'common.back');
 }
 
-describe('social main tab headers', () => {
-    it('does not render a back affordance on the inbox tab root', async () => {
-        const Page = (await import('@/app/(app)/inbox/index')).default;
+const PAGES = {
+    inbox: () => import('@/app/(app)/inbox/index'),
+    friends: () => import('@/app/(app)/friends/index'),
+};
 
+describe('social page headers', () => {
+    it.each(['inbox', 'friends'] as const)('offers the way back to the chats from %s on a phone', async (name) => {
+        const Page = (await PAGES[name]()).default;
         const { tree } = await renderScreen(React.createElement(Page));
 
-        expect(findBackAffordances(tree)).toHaveLength(0);
+        expect(findBackAffordances(tree)).toHaveLength(1);
     });
 
-    it('does not render a back affordance on the friends tab root', async () => {
-        const Page = (await import('@/app/(app)/friends/index')).default;
-
+    it.each(['inbox', 'friends'] as const)('leaves the way back from %s to the sidebar on larger screens', async (name) => {
+        layoutState.isTablet = true;
+        const Page = (await PAGES[name]()).default;
         const { tree } = await renderScreen(React.createElement(Page));
 
         expect(findBackAffordances(tree)).toHaveLength(0);

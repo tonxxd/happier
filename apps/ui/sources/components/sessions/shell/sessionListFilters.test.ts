@@ -203,9 +203,7 @@ describe('filterSessionListItemsForHeaderControls', () => {
             memoryMatchedSessionKeys: new Set(['server-a:beta']),
         });
 
-        expect(result.map((item) => item.type === 'session' ? item.session.id : item.title)).toEqual([
-            'Active',
-        ]);
+        expect(result).toEqual([]);
     });
 
     it('keeps sessions that match any selected tag', () => {
@@ -239,7 +237,7 @@ describe('filterSessionListItemsForHeaderControls', () => {
         ]);
     });
 
-    it('keeps a primary header when active filters match no sessions', () => {
+    it('leaves nothing when active filters match no sessions', () => {
         const result = filterSessionListItemsForHeaderControls([
             activeHeader,
             sessionItem('alpha', {
@@ -257,12 +255,10 @@ describe('filterSessionListItemsForHeaderControls', () => {
             searchableTextBySessionKey: {},
         });
 
-        expect(result.map((item) => item.type === 'session' ? item.session.id : item.title)).toEqual([
-            'Active',
-        ]);
+        expect(result).toEqual([]);
     });
 
-    it('filters across groups without keeping an empty primary header when a matching one carries the controls', () => {
+    it('filters across groups without keeping an empty primary header', () => {
         const result = filterSessionListItemsForHeaderControls([
             activeHeader,
             sessionItem('alpha', {
@@ -295,25 +291,5 @@ describe('filterSessionListItemsForHeaderControls', () => {
             'Inactive',
             'beta',
         ]);
-    });
-
-    it('keeps the first primary header when nothing matches so the list controls stay reachable', () => {
-        const result = filterSessionListItemsForHeaderControls([
-            activeHeader,
-            sessionItem('alpha', {
-                name: 'Deploy fix',
-                summaryText: null,
-                path: '/repo/api',
-                host: 'api-host',
-            }),
-            inactiveHeader,
-        ], {
-            searchQuery: 'nothing matches',
-            selectedTags: [],
-            sessionTags: {},
-            searchableTextBySessionKey: {},
-        });
-
-        expect(result).toEqual([activeHeader]);
     });
 });

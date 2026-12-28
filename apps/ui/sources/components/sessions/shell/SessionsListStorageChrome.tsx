@@ -56,13 +56,13 @@ export type SessionsListStorageChromeProps = Readonly<{
     directSessionsEnabled: boolean;
     storageKind: SessionStorageKind;
     onSelectStorageKind: (storageKind: SessionStorageKind) => void;
-    /** The list has no section header, which normally carries the view options. */
-    listHasNoHeader?: boolean;
+    /** The list is not shown, and its search row normally carries the view options. */
+    listHasNoControls?: boolean;
 }>;
 
 /**
  * What sits above the session list when it is not plainly the Happier list: the Direct filter with its
- * way back, or the view options an empty list has no header for. Otherwise it takes no space.
+ * way back, or the view options while no list is shown to carry them. Otherwise it takes no space.
  */
 export const SessionsListStorageChrome = React.memo((props: SessionsListStorageChromeProps) => {
     const router = useRouter();
@@ -72,7 +72,7 @@ export const SessionsListStorageChrome = React.memo((props: SessionsListStorageC
     if (!props.directSessionsEnabled) return null;
 
     const showingDirect = props.storageKind === 'direct';
-    const viewMenu = props.listHasNoHeader ? (
+    const viewMenu = props.listHasNoControls ? (
         <SessionListEmptyViewMenuButton
             directSessions={{
                 shown: showingDirect,

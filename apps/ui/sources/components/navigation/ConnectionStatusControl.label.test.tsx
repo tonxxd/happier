@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderScreen } from '@/dev/testkit';
 import { installConnectionStatusControlCommonModuleMocks } from './connectionStatusControlTestHelpers';
 
@@ -9,6 +9,25 @@ import { installConnectionStatusControlCommonModuleMocks } from './connectionSta
         IS_REACT_ACT_ENVIRONMENT?: boolean;
     }
 ).IS_REACT_ACT_ENVIRONMENT = true;
+
+const NO_MACHINE = {
+    kind: 'no_machine',
+    tone: 'attention',
+    color: '#ff9900',
+    isPulsing: false,
+    statusLabelKey: 'status.actionRequired',
+    machineLabelKey: 'newSession.noMachinesFound',
+};
+const HEALTHY = {
+    kind: 'healthy',
+    tone: 'positive',
+    color: '#00ff00',
+    isPulsing: false,
+    statusLabelKey: 'status.connected',
+    machineLabelKey: 'status.online',
+};
+const healthState = { current: NO_MACHINE };
+beforeEach(() => { healthState.current = NO_MACHINE; });
 
 installConnectionStatusControlCommonModuleMocks({
     reactNative: async () => {
@@ -138,24 +157,34 @@ vi.mock('@/components/settings/server/modals/ServerSwitchAuthPrompt', () => ({
 }));
 
 vi.mock('@/components/navigation/connectionStatus/useConnectionHealth', () => ({
-    useConnectionHealth: () => ({
-        kind: 'no_machine',
-        tone: 'attention',
-        color: '#ff9900',
-        isPulsing: false,
-        statusLabelKey: 'status.actionRequired',
-        machineLabelKey: 'newSession.noMachinesFound',
-    }),
+    useConnectionHealth: () => healthState.current,
 }));
 
 describe('ConnectionStatusControl (label)', () => {
-    it('shows the active server name instead of a generic connection status label', async () => {
+    it('shows only a dot in the phone header while everything is connected', async () => {
+        healthState.current = HEALTHY;
         const { ConnectionStatusControl } = await import('./ConnectionStatusControl');
 
         const screen = await renderScreen(React.createElement(ConnectionStatusControl, { variant: 'header' }));
-        const joined = screen.getTextContent();
-        expect(joined).toContain('Happier Cloud');
-        expect(joined).not.toContain('status.connected');
+        expect(screen.getTextContent()).toBe('');
+        expect(screen.findByType('StatusDot' as any).props.color).toBe('#00ff00');
+        const trigger = screen.findByProps({ accessibilityRole: 'button' });
+        expect(trigger.props.accessibilityLabel).toContain('status.connected');
+        expect(trigger.props.accessibilityLabel).toContain('Happier Cloud');
+    });
+
+    it('names the problem in the phone header when something is wrong', async () => {
+        const { ConnectionStatusControl } = await import('./ConnectionStatusControl');
+
+        const screen = await renderScreen(React.createElement(ConnectionStatusControl, { variant: 'header' }));
+        expect(screen.getTextContent()).toBe('status.actionRequired');
+    });
+
+    it('shows the active server name in the sidebar', async () => {
+        const { ConnectionStatusControl } = await import('./ConnectionStatusControl');
+
+        const screen = await renderScreen(React.createElement(ConnectionStatusControl, { variant: 'sidebar' }));
+        expect(screen.getTextContent()).toContain('Happier Cloud');
     });
 
     it('uses a single-line tail ellipsis contract for long sidebar server labels', async () => {

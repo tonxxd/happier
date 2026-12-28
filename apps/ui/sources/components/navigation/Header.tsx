@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View, Platform, StatusBar, Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { View, Platform, StatusBar, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
 import { useLayoutMaxWidth } from '../ui/layout/layout';
@@ -9,8 +9,7 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { shadowLevelStyle } from '@/shadowElevation';
 import { Text } from '@/components/ui/text/Text';
 import { useDesktopWindowDragMouseProps } from '@/components/navigation/desktopWindowChrome/DesktopWindowDragRegion';
-import { Icon } from '@/components/ui/icons/Icon';
-import { t } from '@/text';
+import { HeaderBackButton } from './HeaderBackButton';
 import { useHorizontalSafeAreaContentPadding } from './safeArea/HorizontalSafeArea';
 
 
@@ -118,24 +117,6 @@ interface ExtendedNavigationOptions extends Partial<NativeStackHeaderProps['opti
     headerSubtitleStyle?: any;
 }
 
-// Default back button component
-const DefaultBackButton: React.FC<{ tintColor: string; onPress: () => void }> = ({ tintColor, onPress }) => {
-    return (
-        <Pressable
-            onPress={onPress}
-            hitSlop={15}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-        >
-            <Icon
-                name={Platform.OS === 'ios' ? 'caret-left' : 'arrow-left'}
-                size={24}
-                color={tintColor}
-            />
-        </Pressable>
-    );
-};
-
 // Component wrapper for navigation header
 const NavigationHeaderComponent: React.FC<NativeStackHeaderProps> = React.memo((props) => {
     const { options, route, back, navigation } = props;
@@ -180,7 +161,7 @@ const NavigationHeaderComponent: React.FC<NativeStackHeaderProps> = React.memo((
     } else if (back && options.headerBackVisible !== false) {
         // Show default back button if can go back and not explicitly hidden
         headerLeftContent = () => (
-            <DefaultBackButton
+            <HeaderBackButton
                 tintColor={headerTintColor}
                 onPress={() => navigation.goBack()}
             />

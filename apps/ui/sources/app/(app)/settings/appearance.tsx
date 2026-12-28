@@ -119,8 +119,6 @@ export default React.memo(function AppearanceSettingsScreen() {
     const [hapticsEnabled, setHapticsEnabled] = useLocalSettingMutable('hapticsEnabled');
     const [detailsPaneTabsBehavior, setDetailsPaneTabsBehavior] = useLocalSettingMutable('detailsPaneTabsBehavior');
     const [tabBarGitBadgeMode, setTabBarGitBadgeMode] = useSettingMutable('tabBarGitBadgeMode');
-    const [tabBarFriendsBadgeEnabled, setTabBarFriendsBadgeEnabled] = useSettingMutable('tabBarFriendsBadgeEnabled');
-    const [tabBarInboxBadgeEnabled, setTabBarInboxBadgeEnabled] = useSettingMutable('tabBarInboxBadgeEnabled');
     const [tabBarOpenTabsBadgeEnabled, setTabBarOpenTabsBadgeEnabled] = useSettingMutable('tabBarOpenTabsBadgeEnabled');
     const [tabBarShowLabels, setTabBarShowLabels] = useSettingMutable('tabBarShowLabels');
     const [tabBarSize, setTabBarSize] = useSettingMutable('tabBarSize');
@@ -778,30 +776,6 @@ export default React.memo(function AppearanceSettingsScreen() {
                         if (itemId !== 'changedFiles' && itemId !== 'diffLines' && itemId !== 'off') return;
                         setTabBarGitBadgeMode(itemId);
                     }}
-                />
-                <Item
-                    title={t('tabs.friends')}
-                    icon={<Icon name="users" size={29} color={theme.colors.accent.blue} />}
-                    rightElement={
-                        <Switch
-                            testID="settings-appearance-tabBarFriendsBadge-switch"
-                            value={tabBarFriendsBadgeEnabled}
-                            onValueChange={setTabBarFriendsBadgeEnabled}
-                        />
-                    }
-                    showChevron={false}
-                />
-                <Item
-                    title={t('tabs.inbox')}
-                    icon={<Icon name="envelope" size={29} color={theme.colors.accent.blue} />}
-                    rightElement={
-                        <Switch
-                            testID="settings-appearance-tabBarInboxBadge-switch"
-                            value={tabBarInboxBadgeEnabled}
-                            onValueChange={setTabBarInboxBadgeEnabled}
-                        />
-                    }
-                    showChevron={false}
                 />
                 <Item
                     title={t('workspaceCockpit.tabs')}

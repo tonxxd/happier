@@ -14,6 +14,7 @@ import {
     type SessionListOrderingModeV1,
 } from '@/sync/domains/session/listing/sessionListOrderingRules';
 
+const VIEW_MENU_BUTTON_STYLE = { width: 32, height: 34, alignItems: 'center', justifyContent: 'center' } as const;
 const FOLDER_SORT_MODE_ACTION_PREFIX = 'session-folder-sort-mode:';
 
 function resolveFolderSortModeAction(itemId: string): SessionListFolderSortModeV1 | null {
@@ -89,9 +90,10 @@ function SessionListViewMenuDropdown(props: Readonly<{
                         event?.stopPropagation?.();
                         toggle();
                     }}
-                    hitSlop={8}
+                    hitSlop={{ top: 5, bottom: 5 }}
+                    style={VIEW_MENU_BUTTON_STYLE}
                 >
-                    <Icon name="funnel-simple" size={ICON_SIZE.sm} color={props.iconColor} />
+                    <Icon name="funnel-simple" size={ICON_SIZE.md} color={props.iconColor} />
                 </Pressable>
             )}
         />

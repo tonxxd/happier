@@ -62,18 +62,3 @@ export function useInboxSummary(): InboxSummary {
 
     return React.useMemo(() => ({ hasContent }), [hasContent]);
 }
-
-const InboxSummaryContext = React.createContext<InboxSummary | null>(null);
-
-export function InboxSummaryProvider(props: Readonly<{
-    summary: InboxSummary;
-    children: React.ReactNode;
-}>) {
-    return React.createElement(InboxSummaryContext.Provider, { value: props.summary }, props.children);
-}
-
-export function useSharedInboxSummary(): InboxSummary {
-    const summary = React.useContext(InboxSummaryContext);
-    if (!summary) throw new Error('InboxSummaryProvider is required');
-    return summary;
-}

@@ -34,6 +34,7 @@ import { LeavingSessionsProvider } from '@/components/sessions/keepOrLetGo/leavi
 const stylesheet = StyleSheet.create((theme) => ({
     container: {
         flex: 1,
+        backgroundColor: theme.colors.background.canvas,
     },
     loadingContainerWrapper: {
         flex: 1,
@@ -224,12 +225,14 @@ const SessionsListWrapperContent = React.memo((props: { pathname: string; surfac
         ?? (paneStateMatchesStorageKind && paneStateMatchesSource ? paneState : EMPTY_SESSIONS_LIST_PANE_STATE);
     const { sessionListViewData, visibleSessionCount, hasHiddenInactiveSessions } = displayPaneState;
     const styles = stylesheet;
+    // Drafts alone still show the list, which brings its own search row and view options.
+    const listIsEmpty = sessionListViewData !== null && visibleSessionCount === 0 && newSessionDrafts.length === 0;
     const storageChrome = (
         <SessionsListStorageChrome
             directSessionsEnabled={directSessionsEnabled}
             storageKind={activeTab}
             onSelectStorageKind={setStorageKind}
-            listHasNoHeader={sessionListViewData !== null && visibleSessionCount === 0}
+            listHasNoControls={listIsEmpty}
         />
     );
     const sessionListContent = React.useMemo(
@@ -260,7 +263,7 @@ const SessionsListWrapperContent = React.memo((props: { pathname: string; surfac
                 </View>
             </View>
         );
-    } else if (visibleSessionCount === 0 && newSessionDrafts.length === 0) {
+    } else if (listIsEmpty) {
         content = (
             <View style={styles.container}>
                 {storageChrome}

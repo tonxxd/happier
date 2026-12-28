@@ -8,7 +8,6 @@ const routerPushSpy = vi.hoisted(() => vi.fn());
 const shellFeatureState = vi.hoisted(() => ({
     friendsEnabled: false,
     inboxAvailable: false,
-    inboxHasContent: false,
 }));
 
 installNavigationShellCommonModuleMocks({
@@ -29,10 +28,6 @@ installNavigationShellCommonModuleMocks({
 vi.mock('@expo/vector-icons', () => ({
     Ionicons: 'Ionicons',
     Octicons: 'Octicons',
-}));
-
-vi.mock('@/hooks/inbox/useInboxHasContent', () => ({
-    useInboxHasContent: () => shellFeatureState.inboxHasContent,
 }));
 
 vi.mock('@/hooks/inbox/useInboxAvailable', () => ({

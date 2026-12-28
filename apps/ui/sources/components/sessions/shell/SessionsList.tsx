@@ -111,13 +111,13 @@ import type { SessionListMoveSheetTarget } from './move-sheet/buildSessionListMo
 import { useSessionListA11yAnnouncements } from './accessibility/useSessionListA11yAnnouncements';
 import { useFrozenSessionListItemsDuringDrag } from './drag/useFrozenSessionListItemsDuringDrag';
 import { SessionListDropOverlay } from './drag/SessionListDropOverlay';
-import { SessionListHeaderControls } from './SessionListHeaderControls';
 import { useSessionListSearchTextByKey } from './useSessionListSearchTextByKey';
 import { useSessionListMemorySearchAugmentation } from './search/useSessionListMemorySearchAugmentation';
 import { useSessionListHeaderFilterRetention } from './search/useSessionListHeaderFilterRetention';
-import { SessionListSearchBar, type SessionListSearchOrigin } from './search/SessionListSearchBar';
-import { useSessionListSearchInset } from './search/useSessionListSearchInset';
-import { isSessionListPrimaryHeaderKind } from './sessionListPrimaryHeader';
+import { hasActiveSessionListHeaderFilters } from './sessionListFilters';
+import { SessionListFilterControls } from './search/SessionListFilterControls';
+import { SessionListSearchBar } from './search/SessionListSearchBar';
+import { useSessionListSearchScroll } from './search/useSessionListSearchScroll';
 import { useSessionListRowLayout } from './sessionListRowDensity';
 import { useSessionListScrollRetention } from './scroll/useSessionListScrollRetention';
 import { buildSessionListRetentionKey } from './scroll/sessionListRetentionKey';
@@ -159,6 +159,8 @@ import {
 } from './selection/sessionListSelectionKeys';
 import { SessionListSelectionActionBarHost } from './selection/SessionListSelectionActionBar';
 import { Icon } from '@/components/ui/icons/Icon';
+import { Text } from '@/components/ui/text/Text';
+import { Typography } from '@/constants/Typography';
 import { readMachineControlTargetForSession, resolveMachinePathFromSessionBase } from '@/sync/ops/sessionMachineTarget';
 import { resolveSessionOrganizationMutationScope } from '@/sync/domains/session/organization/mutationScope';
 import { NewSessionDraftsSection } from './NewSessionDraftsSection';
@@ -180,10 +182,20 @@ const stylesheet = StyleSheet.create((theme) => ({
         alignItems: 'stretch',
         backgroundColor: theme.colors.background.canvas,
     },
+    contentColumn: {
+        flex: 1,
+        maxWidth: layout.maxWidth,
+    },
     contentContainer: {
         position: 'relative',
         flex: 1,
-        maxWidth: layout.maxWidth,
+    },
+    noMatches: {
+        paddingHorizontal: 24,
+        paddingVertical: 20,
+        textAlign: 'center',
+        color: theme.colors.text.secondary,
+        ...Typography.default(),
     },
     footerContainer: {
         marginTop: -4,
@@ -453,19 +465,21 @@ function resolveSessionTreeRowId(sessionKey: string | null): string | null {
 }
 
 const SessionsListHeader = React.memo(function SessionsListHeader(props: Readonly<{
-    /** Height reserved under the pinned search bar; it leads every header item so none starts under the bar. */
-    topInsetPx: number;
     /** While a query narrows the list, results start right under the field; the reminder returns with the full list. */
     searching: boolean;
+    /** The query or tag filter matches no session. */
+    noMatches: boolean;
     children?: React.ReactNode;
 }>) {
     return (
         <View>
-            {props.topInsetPx > 0 ? (
-                <View testID="session-list-search-inset" style={{ height: props.topInsetPx }} />
-            ) : null}
             {props.searching ? null : <RecoveryKeyReminderBanner />}
             {props.children}
+            {props.noMatches ? (
+                <Text testID="session-list-no-matches" style={stylesheet.noMatches}>
+                    {t('transcript.selection.sendTo.noResults')}
+                </Text>
+            ) : null}
         </View>
     );
 });
@@ -526,10 +540,7 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
         selectedHeaderTags,
         setSelectedHeaderTags,
     } = useSessionListHeaderFilterRetention(retentionKey);
-    // Explicitly opened by the reader; a retained query also shows the search bar, without focusing it.
-    const [searchOpened, setSearchOpened] = React.useState(false);
-    const [searchOrigin, setSearchOrigin] = React.useState<SessionListSearchOrigin>(null);
-    const searchVisible = searchOpened || searchQuery.trim().length > 0;
+    const hasSearchQuery = searchQuery.trim().length > 0;
     const [refreshingSessions, setRefreshingSessions] = React.useState(false);
     const refreshingSessionsRef = React.useRef(false);
     const getSessionListMemoryCandidateKeys = React.useCallback(
@@ -558,24 +569,6 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
         searchableTextBySessionKey,
         memoryMatchedSessionKeys: activeMemoryMatchedSessionKeys,
     }), [activeMemoryMatchedSessionKeys, searchQuery, searchableTextBySessionKey, selectedHeaderTags]);
-
-    const closeSearch = React.useCallback(() => {
-        setSearchQuery('');
-        setSearchOpened(false);
-        setSearchOrigin(null);
-    }, [setSearchQuery]);
-    const handleSearchOpenChange = React.useCallback((open: boolean, origin?: SessionListSearchOrigin) => {
-        if (!open) {
-            closeSearch();
-            return;
-        }
-        setSearchOrigin(origin ?? null);
-        setSearchOpened(true);
-    }, [closeSearch]);
-    const handleSearchFocus = React.useCallback(() => {
-        // Focused, the field stays open until dismissed, even when its text is cleared.
-        setSearchOpened(true);
-    }, []);
 
     const stopScrollEventPropagationOnWeb = React.useCallback((event: any) => {
         // Expo Router (Vaul/Radix) modals on web often install document-level scroll-lock listeners
@@ -826,18 +819,16 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
     });
     const renderedListItems = frozenListProjection.viewItems;
     const searchResultsSignature = React.useMemo(() => {
-        if (!searchVisible) return '';
+        if (!hasSearchQuery) return '';
         let signature = '';
         for (const item of renderedListItems) {
             if (item.type === 'session') signature += `${item.serverId ?? ''}:${item.session.id}\n`;
         }
         return signature;
-    }, [renderedListItems, searchVisible]);
-    const searchInset = useSessionListSearchInset({
-        visible: searchVisible,
+    }, [hasSearchQuery, renderedListItems]);
+    useSessionListSearchScroll({
         query: searchQuery,
         resultsSignature: searchResultsSignature,
-        readOffsetY: scrollRetention.readOffsetY,
         scrollToOffset: scrollToRetainedOffset,
     });
     const rowStoreScopesRaw = React.useMemo(() => renderedListItems
@@ -1849,9 +1840,12 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
         shown: listedStorageKind === 'direct',
         onShownChange: (shown: boolean) => setStorageKind(shown ? 'direct' : 'persisted'),
     } : undefined), [directSessionsEnabled, listedStorageKind, setStorageKind]);
-    const renderHeaderControls = React.useCallback(() => {
-        const menu = (
-            <SessionListViewMenuButton
+    const listControls = React.useMemo(() => (
+        <SessionListFilterControls
+            allKnownTags={sessionTagsEnabled === true ? allKnownTags : EMPTY_SESSION_KEYS}
+            selectedTags={selectedHeaderTags}
+            onSelectedTagsChange={setSelectedHeaderTags}
+            viewMenu={<SessionListViewMenuButton
                 folderViewMode={sessionFolderViewMode}
                 onFolderViewModeChange={setSessionFolderViewModeV1}
                 orderingMode={sessionListOrderingMode}
@@ -1862,23 +1856,12 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
                 onHideInactiveSessionsChange={setHideInactiveSessions}
                 directSessions={directSessionsView}
                 disabled={!folderActionsEnabled}
-            />
-        );
-        return (
-            <SessionListHeaderControls
-                allKnownTags={sessionTagsEnabled === true ? allKnownTags : EMPTY_SESSION_KEYS}
-                selectedTags={selectedHeaderTags}
-                searchOpen={searchVisible}
-                onSelectedTagsChange={setSelectedHeaderTags}
-                onSearchOpenChange={handleSearchOpenChange}
-                viewMenu={menu}
-            />
-        );
-    }, [
+            />}
+        />
+    ), [
         allKnownTags,
-        handleSearchOpenChange,
-        searchVisible,
         selectedHeaderTags,
+        setSelectedHeaderTags,
         sessionTagsEnabled,
         folderActionsEnabled,
         hideInactiveSessions,
@@ -1987,7 +1970,6 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
             item.headerKind === 'server'
                 ? t('sessionsList.serverHeader', { server: item.title })
                 : item.title;
-        const shouldRenderHeaderControls = isSessionListPrimaryHeaderKind(item.headerKind);
 
         return (
             <SessionListHeaderFrame
@@ -2001,7 +1983,6 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
                     collapsed={isCollapsed}
                     onPress={() => handleToggleCollapse(collapseKey)}
                     headerTestId={headerTestId}
-                    rightElement={shouldRenderHeaderControls ? renderHeaderControls() : null}
                 />
             </SessionListHeaderFrame>
         );
@@ -2026,7 +2007,6 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
         hasMultipleMachines,
         getRowMoveActionHandlers,
         registerTreeRowBounds,
-        renderHeaderControls,
         resolveDropResult,
         unregisterTreeRowBounds,
         workspaceLabelsV1,
@@ -2062,10 +2042,7 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
         () => buildReachableDisplaySignature(reachableSessionDisplayByKey),
         [reachableSessionDisplayByKey],
     );
-    const selectedHeaderTagsSignature = buildStringListSignature(selectedHeaderTags);
     const virtualizedRowExtraData = React.useMemo(() => ({
-        headerSearchOpen: searchVisible,
-        headerSelectedTagsSignature: selectedHeaderTagsSignature,
         // Stable renderItem refs do not update mounted engine cells. Viewport membership
         // must reach the row boundary before its local store subscription can activate.
         rowStoreSubscriptionKeys,
@@ -2106,8 +2083,6 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
         workspaceLabelsSignature,
         workspaceMachineSubtitlesEnabled,
     }), [
-        searchVisible,
-        selectedHeaderTagsSignature,
         rowStoreSubscriptionKeys,
         selection.activeServerId,
         allKnownTagsSignature,
@@ -2255,8 +2230,9 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
         });
     }, []);
 
+    const noMatches = renderedListItems.length === 0 && hasActiveSessionListHeaderFilters(headerFilters);
     const renderVirtualizedHeader = React.useCallback(() => (
-        <SessionsListHeader topInsetPx={searchInset.insetPx} searching={searchQuery.trim().length > 0}>
+        <SessionsListHeader searching={hasSearchQuery} noMatches={noMatches}>
             <NewSessionDraftsSection density={rowPresentationSettings.density} searchQuery={searchQuery} />
             <SessionFolderScopeBreadcrumb
                 breadcrumbs={folderBreadcrumbs}
@@ -2265,7 +2241,7 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
                 rootTitle={folderBreadcrumbRootTitle}
             />
         </SessionsListHeader>
-    ), [folderBreadcrumbRootTitle, folderBreadcrumbs, handleClearSessionFolderFocus, handleSelectSessionFolderBreadcrumb, rowPresentationSettings.density, searchInset.insetPx, searchQuery]);
+    ), [folderBreadcrumbRootTitle, folderBreadcrumbs, handleClearSessionFolderFocus, handleSelectSessionFolderBreadcrumb, hasSearchQuery, noMatches, rowPresentationSettings.density, searchQuery]);
 
     const renderVirtualizedFooter = React.useCallback(() => {
         return (
@@ -2289,11 +2265,9 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
                 enabled={surfaceOwnership.dataActive}
                 refreshing={surfaceOwnership.dataActive && refreshingSessions}
                 onRefresh={surfaceOwnership.dataActive ? handleRefreshSessions : undefined}
-                // The pinned search bar covers the top of the list; draw the spinner below it.
-                progressViewOffset={searchInset.insetPx}
             />
         );
-    }, [handleRefreshSessions, refreshingSessions, searchInset.insetPx, surfaceOwnership.dataActive]);
+    }, [handleRefreshSessions, refreshingSessions, surfaceOwnership.dataActive]);
 
     const contentContainerStyle = React.useMemo(() => ({
         paddingBottom: safeArea.bottom + 128,
@@ -2363,42 +2337,38 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
     return (
         <SessionListSelectionStoreProvider store={sessionListSelectionStore}>
             <View ref={focusReturnFallbackRef} style={styles.container} {...keyboardZoneProps}>
-                <View
-                    ref={listViewportRef}
-                    style={styles.contentContainer}
-                    onLayout={() => handleTreeViewportMeasure(listViewportRef.current)}
-                >
-                    <SyncPerformanceReactProfiler id="sessions.list.virtualized">
-                        {virtualizedListContent}
-                    </SyncPerformanceReactProfiler>
-                    {searchVisible ? (
-                        <SessionListSearchBar
-                            query={searchQuery}
-                            autoFocus={searchOpened}
-                            trailingAccessory={searchTrailingAccessory}
-                            onQueryChange={setSearchQuery}
-                            onFocus={handleSearchFocus}
-                            onClose={closeSearch}
-                            onLayout={searchInset.handleBarLayout}
-                            origin={searchOrigin}
+                <View style={styles.contentColumn}>
+                    <SessionListSearchBar
+                        query={searchQuery}
+                        trailingAccessory={searchTrailingAccessory}
+                        onQueryChange={setSearchQuery}
+                        controls={listControls}
+                    />
+                    <View
+                        ref={listViewportRef}
+                        style={styles.contentContainer}
+                        onLayout={() => handleTreeViewportMeasure(listViewportRef.current)}
+                    >
+                        <SyncPerformanceReactProfiler id="sessions.list.virtualized">
+                            {virtualizedListContent}
+                        </SyncPerformanceReactProfiler>
+                        {/*
+                         * The single list-level drop indicator. It is a viewport-level,
+                         * non-interactive sibling of the scroll container: its geometry
+                         * flows through numeric shared values, so a pointer move never
+                         * reconciles the list rows.
+                         */}
+                        <SessionListDropOverlay
+                            shared={dropOverlayShared}
+                            testID="session-list-drop-overlay"
                         />
-                    ) : null}
-                    {/*
-                     * The single list-level drop indicator. It is a viewport-level,
-                     * non-interactive sibling of the scroll container: its geometry
-                     * flows through numeric shared values, so a pointer move never
-                     * reconciles the list rows.
-                     */}
-                    <SessionListDropOverlay
-                        shared={dropOverlayShared}
-                        testID="session-list-drop-overlay"
-                    />
-                    <SessionListSelectionActionBarHost
-                        targetsByKey={sessionListSelectionTargetsByKey}
-                        bulkActionContext={sessionListBulkActionContext}
-                        tagsEnabled={sessionTagsEnabled === true}
-                        onRequestMoveToFolder={folderActionsEnabled ? handleRequestBulkMoveToFolder : undefined}
-                    />
+                        <SessionListSelectionActionBarHost
+                            targetsByKey={sessionListSelectionTargetsByKey}
+                            bulkActionContext={sessionListBulkActionContext}
+                            tagsEnabled={sessionTagsEnabled === true}
+                            onRequestMoveToFolder={folderActionsEnabled ? handleRequestBulkMoveToFolder : undefined}
+                        />
+                    </View>
                 </View>
             </View>
         </SessionListSelectionStoreProvider>

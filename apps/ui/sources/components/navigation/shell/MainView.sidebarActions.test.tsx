@@ -45,10 +45,6 @@ const routerState = vi.hoisted(() => ({
     pathname: '/',
     listeners: new Set<() => void>(),
 }));
-const tabState = vi.hoisted(() => ({
-    activeTab: 'sessions' as 'sessions' | 'inbox' | 'friends' | 'settings',
-    setActiveTab: vi.fn(async () => {}),
-}));
 const navigationFocusState = vi.hoisted(() => ({
     isFocused: true,
 }));
@@ -165,14 +161,6 @@ vi.mock('@/hooks/server/useFeatureEnabled', () => ({
     useFeatureEnabled: () => false,
 }));
 
-vi.mock('@/hooks/ui/useTabState', () => ({
-    useTabState: () => ({
-        activeTab: tabState.activeTab,
-        setActiveTab: tabState.setActiveTab,
-        isLoading: false,
-    }),
-}));
-
 vi.mock('@react-navigation/native', async () => {
     const { createReactNavigationNativeMock } = await import('@/dev/testkit/mocks/reactNavigation');
     return {
@@ -202,14 +190,6 @@ vi.mock('@/components/ui/buttons/RoundButton', () => ({
 
 vi.mock('@/components/ui/buttons/FABWide', () => ({
     FABWide: 'FABWide',
-}));
-
-vi.mock('@/components/ui/navigation/TabBar', () => ({
-    TabBar: 'TabBar',
-}));
-
-vi.mock('@/components/navigation/shell/InboxView', () => ({
-    InboxView: 'InboxView',
 }));
 
 vi.mock('@/components/sessions/shell/SessionsListWrapper', async () => {
@@ -266,8 +246,6 @@ describe('MainView sidebar actions', () => {
     beforeEach(() => {
         routerPushSpy.mockReset();
         routerReplaceSpy.mockReset();
-        tabState.activeTab = 'sessions';
-        tabState.setActiveTab.mockClear();
         setSessionsListStorageTabSpy.mockReset();
         sessionListState.data = [];
         sessionListHookState.useVisibleSessionListViewDataCalls = 0;
@@ -309,17 +287,29 @@ describe('MainView sidebar actions', () => {
         expect(() => findPressableByLabel(tree!, 'Open automations')).toThrow();
     });
 
-    it('keeps the phone sessions header new-session action', async () => {
+    async function renderPhoneHeaderRight() {
         platformState.isTablet = false;
-        let tree: renderer.ReactTestRenderer | null = null;
-        tree = (await renderScreen(<MainView variant="phone" />)).tree;
+        const screen = await renderScreen(<MainView variant="phone" />);
+        return { screen, right: await renderScreen(screen.tree.findByType('Header').props.headerRight()) };
+    }
 
-        const header = tree!.findByType('Header');
-        const headerRight = header.props.headerRight();
-        expect(headerRight).toBeTruthy();
+    it('puts status, settings and new session at the top right of the phone home, in that order', async () => {
+        const { right } = await renderPhoneHeaderRight();
 
-        const renderedHeaderRight = await renderScreen(headerRight);
-        renderedHeaderRight.findByProps({ testID: 'main-header-start-new-session' }).props.onPress({ nativeEvent: { ctrlKey: true } });
+        expect(right.findAllByType('ConnectionStatusControl')).toHaveLength(1);
+        const order = right.tree.root.findAll((node) => (
+            String(node.type) === 'ConnectionStatusControl'
+            || (typeof node.type === 'string' && /^main-header-(settings|start-new-session|automations)$/.test(String(node.props.testID ?? '')))
+        )).map((node) => node.props.testID ?? 'status');
+        expect(order).toEqual(['status', 'main-header-settings', 'main-header-start-new-session']);
+
+        right.findByProps({ testID: 'main-header-settings' }).props.onPress();
+        expect(routerPushSpy).toHaveBeenCalledWith('/settings');
+    });
+
+    it('starts a fresh session from the phone header', async () => {
+        const { right } = await renderPhoneHeaderRight();
+        right.findByProps({ testID: 'main-header-start-new-session' }).props.onPress({ nativeEvent: { ctrlKey: true } });
         expect(routerPushSpy).toHaveBeenCalledWith({
             pathname: '/new',
             params: {
@@ -327,8 +317,6 @@ describe('MainView sidebar actions', () => {
                 draftOrigin: 'ordinary',
             },
         });
-        expect(renderedHeaderRight.findAllByType('FABWide')).toHaveLength(0);
-        expect(tree!.findAllByType('TabBar')).toHaveLength(0);
     });
 
     it('does not subscribe to sidebar session-list derivations in phone mode', async () => {
@@ -473,17 +461,13 @@ describe('MainView sidebar actions', () => {
         });
     });
 
-    it('renders the sessions route directly without replaying stale settings tab state', async () => {
-        platformState.isTablet = false;
-        tabState.activeTab = 'settings';
+    it.each(['/', '/session/session-2', '/settings'])('always keeps the chats as the phone home behind %s', async (pathname) => {
+        routerState.pathname = pathname;
+        const { screen, right } = await renderPhoneHeaderRight();
 
-        const screen = await renderScreen(<MainView variant="phone" />);
-        const header = screen.tree.findByType('Header');
-        const renderedHeaderRight = await renderScreen(header.props.headerRight());
-
-        expect(tabState.setActiveTab).not.toHaveBeenCalled();
-        expect(routerReplaceSpy).not.toHaveBeenCalledWith('/settings');
-        expect(() => renderedHeaderRight.findByProps({ testID: 'main-header-start-new-session' })).not.toThrow();
+        expect(screen.tree.findAllByType('SessionsListWrapper')).toHaveLength(1);
+        expect(() => right.findByProps({ testID: 'main-header-start-new-session' })).not.toThrow();
+        expect(routerReplaceSpy).not.toHaveBeenCalled();
     });
 
     it('leads an empty Direct sidebar back to Happier in one tap', async () => {

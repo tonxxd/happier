@@ -234,6 +234,8 @@ describe('SessionsListWrapper (empty state)', () => {
         const screen = await renderSessionsListWrapper();
 
         expect(screen.findByType('SessionsListContent' as any).props.data).toEqual([]);
+        // The list brings its own view options; the row above it must not add a second set.
+        expect(screen.findByType('SessionsListStorageChrome' as any).props.listHasNoControls).toBe(false);
         expect(() => screen.findByType('SessionGettingStartedGuidance' as any)).toThrow();
 
         await screen.unmount();
@@ -289,7 +291,7 @@ describe('SessionsListWrapper (empty state)', () => {
             storageKindState.storageKind = storageKind;
             await setRoutePathname(routeState.pathname === '/' ? '/settings' : '/');
             expect(screen.findAllByType('SessionGettingStartedGuidance' as any)).toHaveLength(1);
-            expect(screen.findByType('SessionsListStorageChrome' as any).props.listHasNoHeader).toBe(true);
+            expect(screen.findByType('SessionsListStorageChrome' as any).props.listHasNoControls).toBe(true);
         }
 
         await screen.unmount();

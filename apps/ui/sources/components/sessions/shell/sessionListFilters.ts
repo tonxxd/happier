@@ -97,15 +97,6 @@ function isPrimarySessionListHeader(item: Extract<SessionListViewItem, { type: '
     return isSessionListPrimaryHeaderKind(item.headerKind);
 }
 
-function ensureHeaderIncludedInOriginalOrder(
-    items: ReadonlyArray<SessionListViewItem>,
-    result: ReadonlyArray<SessionListViewItem>,
-    header: Extract<SessionListViewItem, { type: 'header' }>,
-): SessionListViewItem[] {
-    const resultSet = new Set(result);
-    return items.filter((item) => item === header || resultSet.has(item));
-}
-
 export function filterSessionListItemsForHeaderControls(
     items: ReadonlyArray<SessionListViewItem>,
     input: SessionListHeaderFilterState,
@@ -122,13 +113,10 @@ export function filterSessionListItemsForHeaderControls(
             openHeaders.pop();
         }
     };
-    let fallbackHeader: Extract<SessionListViewItem, { type: 'header' }> | null = null;
-    let resultHasPrimaryHeader = false;
 
     for (const item of items) {
         if (item.type === 'header') {
             if (isPrimarySessionListHeader(item)) {
-                fallbackHeader ??= item;
                 openHeaders.length = 0;
                 openHeaders.push({ header: item, level: -1, shown: false });
             } else {
@@ -152,15 +140,10 @@ export function filterSessionListItemsForHeaderControls(
         for (const open of openHeaders) {
             if (open.shown) continue;
             open.shown = true;
-            if (isPrimarySessionListHeader(open.header)) resultHasPrimaryHeader = true;
             result.push(open.header);
         }
         result.push(item);
     }
 
-    // Every primary header carries the list controls (tags, view options, search). Keep the first one
-    // when no result does, so a filter that matches nothing can still be changed.
-    if (resultHasPrimaryHeader || !fallbackHeader) return result;
-    if (result.length === 0) return [fallbackHeader];
-    return ensureHeaderIncludedInOriginalOrder(items, result, fallbackHeader);
+    return result;
 }

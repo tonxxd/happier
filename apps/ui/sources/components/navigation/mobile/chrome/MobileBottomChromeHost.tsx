@@ -3,7 +3,8 @@ import { Animated, Platform, StyleSheet, View, type LayoutChangeEvent } from 're
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSpring, type WithSpringConfig } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { router as expoRouter, useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 
 import { useAuth } from '@/auth/context/AuthContext';
 import { SessionCockpitTabBar } from '@/components/navigation/mobile/chrome/bars/SessionCockpitTabBar';
@@ -39,11 +40,8 @@ import { resolveSlideTransitionSpring } from '@/components/ui/motion/slideTransi
 import { hapticsLight, hapticsSelection } from '@/components/ui/theme/haptics';
 import { t } from '@/text';
 import type { SessionNavigationDirection } from '@/sync/domains/session/navigation/sessionNavigationOrder';
-import { TabBar, type TabType } from '@/components/ui/navigation/TabBar';
-import { TabBarNewSessionButton } from '@/components/ui/navigation/TabBarNewSessionButton';
 import { useKeyboardHeight } from '@/hooks/ui/useKeyboardHeight';
 import { useReducedMotionPreference } from '@/hooks/ui/useReducedMotionPreference';
-import { useTabState } from '@/hooks/ui/useTabState';
 import {
     isOverlaySurfaceRoutePathname,
     normalizeSurfaceRoutePathname,
@@ -51,44 +49,14 @@ import {
 import { useLocalSetting, usePersistSessionLastMobileSurface, useSessionLastMobileSurface, useSetting } from '@/sync/domains/state/storage';
 import { useDeviceType } from '@/utils/platform/responsive';
 import { useWindowFoldMetrics } from '@/utils/platform/useWindowFoldMetrics';
-import { fireAndForget } from '@/utils/system/fireAndForget';
 import type { MobileBottomChromeModel } from './mobileBottomChromeTypes';
 import { resolveMobileBottomChromePresenter } from './resolveMobileBottomChromePresenter';
 import { systemTabBarAvailable } from './SystemTabBar';
 import { SystemMobileBottomChrome } from './SystemMobileBottomChrome';
 
-type TabRouteHref = Parameters<typeof expoRouter.replace>[0];
-
-const TAB_ROUTES = {
-    inbox: '/inbox',
-    sessions: '/',
-    friends: '/friends',
-    settings: '/settings',
-} satisfies Record<TabType, TabRouteHref>;
-
-function createInitialMainTabRoutes(): Record<TabType, TabRouteHref> {
-    return { ...TAB_ROUTES };
-}
-
-export function resolveMobileBottomChromeActiveTab(pathname: string): TabType | null {
-    if (pathname === '/') return 'sessions';
-    if (pathname === '/settings' || pathname.startsWith('/settings/')) return 'settings';
-    if (pathname === '/inbox' || pathname.startsWith('/inbox/')) return 'inbox';
-    if (pathname === '/friends' || pathname.startsWith('/friends/')) return 'friends';
-    return null;
-}
-
-function resolveRememberedMainTabRoute(
-    tab: TabType,
-    rememberedRoute: TabRouteHref | undefined,
-): TabRouteHref {
-    if (
-        typeof rememberedRoute === 'string'
-        && resolveMobileBottomChromeActiveTab(rememberedRoute) === tab
-    ) {
-        return rememberedRoute as TabRouteHref;
-    }
-    return TAB_ROUTES[tab];
+/** Pages whose lists reserve their bottom space through this host, bar or no bar. */
+function isSettingsPathname(pathname: string): boolean {
+    return pathname === '/settings' || pathname.startsWith('/settings/');
 }
 
 function normalizeRouteParam(value: unknown): string | null {
@@ -167,30 +135,21 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
         enabled: systemTabBarEnabled,
         deviceType,
     });
-    // Passive settled keyboard height, for chrome suppression and for keeping the lateral
-    // swipe out of the rows the keyboard occupies. Composer positioning must use the
+    // Passive settled keyboard height, for keeping the lateral swipe out of the rows the
+    // keyboard occupies. Composer positioning must use the
     // keyboard scaffold instead of this React-state path.
     const keyboardHeightPx = useKeyboardHeight();
-    const softwareKeyboardVisible = deviceType === 'phone' && keyboardHeightPx > 0;
     const setBottomChromeHeight = useSessionCockpitBottomChromeHeightSetter();
     const reduceMotion = useReducedMotionPreference();
-    const { setActiveTab } = useTabState();
     const mobileWorkspaceExperience = useSetting('mobileWorkspaceExperienceV1');
     const cockpitRegistration = useSessionCockpitChromeRegistration();
     const dismissingSessionId = useSessionCockpitDismissingSessionId();
-    const activeTab = auth.isAuthenticated === true && typeof pathname === 'string'
-        ? resolveMobileBottomChromeActiveTab(pathname)
-        : null;
-    const mainTabRoutesRef = React.useRef<Record<TabType, TabRouteHref>>(createInitialMainTabRoutes());
-    if (activeTab && typeof pathname === 'string') {
-        mainTabRoutesRef.current[activeTab] = pathname as TabRouteHref;
-    }
-    // Remember the most recent main tab so a session dismiss can cross-fade to the
-    // bar it will actually land on, before the route commits.
-    const lastMainTabRef = React.useRef<TabType>('sessions');
-    if (activeTab) {
-        lastMainTabRef.current = activeTab;
-    }
+    const safeAreaBottom = useSafeAreaInsets().bottom;
+    // The app's own pages have no bottom bar: the chats are home, and their header leads
+    // everywhere else. Settings lists still have to clear the system navigation area.
+    const barelessBottomInset = deviceType === 'phone' && typeof pathname === 'string' && isSettingsPathname(pathname)
+        ? safeAreaBottom
+        : 0;
     const sessionRouteMatch = React.useMemo(() => {
         const match = /^\/session\/([^/?#]+?)(?:\/|$)/.exec(typeof pathname === 'string' ? pathname : '');
         return match?.[1] ? decodeURIComponent(match[1]) : null;
@@ -219,26 +178,6 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
         terminalAvailability.sidebarTabAvailable,
     ]);
 
-    const handleTabPress = React.useCallback((tab: TabType) => {
-        const targetRoute = resolveRememberedMainTabRoute(tab, mainTabRoutesRef.current[tab]);
-        if (activeTab === tab) {
-            if (typeof pathname === 'string' && pathname !== TAB_ROUTES[tab]) {
-                router.navigate(TAB_ROUTES[tab]);
-            }
-            return;
-        }
-
-        if (targetRoute === TAB_ROUTES[tab]) {
-            router.navigate(targetRoute);
-        } else {
-            // Put the tab's own page underneath, or Back would leave the tab altogether.
-            router.navigate(targetRoute, { withAnchor: true });
-        }
-        if (tab !== 'settings') {
-            fireAndForget(setActiveTab(tab));
-        }
-    }, [activeTab, pathname, router, setActiveTab]);
-
     const persistSessionSurface = React.useCallback((sessionId: string, surface: SessionMobileSurface) => {
         persistSessionLastMobileSurface(sessionId, surface);
     }, [persistSessionLastMobileSurface]);
@@ -260,24 +199,9 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
         router.replace(resolveSessionRoutePathForSurface(sessionId, surface, { serverId }));
     }, [cockpitRegistration, cockpitRoute?.sessionId, persistSessionSurface, router, serverId]);
 
-    const buildMainChrome = React.useCallback((tab: TabType): BottomChromeItem => ({
-        key: 'mainAppTabs',
-        signature: `mainAppTabs:${tab}`,
-        model: { kind: 'mainAppTabs', activeTab: tab },
-        node: (
-            <TabBar
-                activeTab={tab}
-                onTabPress={handleTabPress}
-                // Session creation belongs to the sessions surface; settings, inbox
-                // and friends keep the bar as a pure navigation control.
-                trailingAccessory={tab === 'sessions' ? <TabBarNewSessionButton /> : undefined}
-            />
-        ),
-    }), [handleTabPress]);
-
     // An overlay route (`/new`, the zen modals, …) is presented OVER the current screen rather than
     // replacing it, so it should not change which bar the chrome host is showing — it simply covers
-    // it. Recomputing here treated `/new` as "no tab, no session" and tore the bar down, so closing
+    // it. Recomputing here treated `/new` as "no session" and tore the bar down, so closing
     // the composer had to build it back afterwards and the two reads as a sequence instead of one
     // surface lifting away. Freezing the last real chrome keeps the bar mounted and untouched
     // underneath, which is also why it can come back with no animation at all.
@@ -296,14 +220,6 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
             return frozenChromeRef.current;
         }
 
-        if (activeTab) {
-            if (softwareKeyboardVisible && presenter === 'happier') {
-                return null;
-            }
-
-            return buildMainChrome(activeTab);
-        }
-
         const registeredCockpitRoute = cockpitRegistration
             ? {
                 sessionId: cockpitRegistration.sessionId,
@@ -317,12 +233,10 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
             && isMobileWorkspaceCockpitEnabled({ deviceType, mobileWorkspaceExperience })
         ) {
             // Dismiss-start: the session is sliding out but the route hasn't
-            // committed yet. Cross-fade to the destination main bar now (the band
-            // dissolves with the outgoing cockpit chrome) instead of at slide-end.
-            // The in-flow reservation is route-keyed below, so this is visual-only
-            // and a cancelled gesture (`closing:false`) reverts here.
+            // committed yet. Dissolve the bar with it instead of at slide-end; a
+            // cancelled gesture (`closing:false`) brings it back.
             if (dismissingSessionId === activeCockpitRoute.sessionId) {
-                return buildMainChrome(lastMainTabRef.current);
+                return null;
             }
 
             const matchingRegistration =
@@ -353,8 +267,7 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
 
         return null;
     }, [
-        activeTab,
-        buildMainChrome,
+        auth.isAuthenticated,
         overlayRouteActive,
         cockpitRegistration,
         cockpitRoute,
@@ -362,8 +275,6 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
         dismissingSessionId,
         handleCockpitSurfacePress,
         mobileWorkspaceExperience,
-        presenter,
-        softwareKeyboardVisible,
         terminalAvailability.sidebarTabAvailable,
     ]);
 
@@ -800,22 +711,21 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
 
     React.useLayoutEffect(() => {
         if (presenter === 'system' || !renderedChrome.current) {
-            setBottomChromeHeight(0);
+            setBottomChromeHeight(barelessBottomInset);
         }
-    }, [presenter, renderedChrome.current, setBottomChromeHeight]);
+    }, [barelessBottomInset, presenter, renderedChrome.current, setBottomChromeHeight]);
 
     if (presenter === 'system') {
         return systemChrome ? <SystemMobileBottomChrome
             model={systemChrome.model}
             openDetailsTabCount={systemChrome.openDetailsTabCount ?? 0}
             hidden={resolvedChrome === null}
-            onMainTabPress={handleTabPress}
             onSurfacePress={handleCockpitSurfacePress}
         /> : null;
     }
 
     // `previous` outlives `current` while the bar dissolves on its way out, so the host keeps
-    // rendering until BOTH are gone. The published chrome height already dropped to 0 above, so
+    // rendering until BOTH are gone. The published chrome height already dropped above, so
     // the surfaces that pad by it reclaim their space immediately rather than waiting for the fade.
     if (!renderedChrome.current && !renderedChrome.previous) {
         return null;
@@ -845,8 +755,7 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
     } as const;
 
     // The band's only hit-testable pixels, and they exist ONLY while the lateral pan
-    // does — i.e. only for cockpit chrome. On the main tabs the list scrolls under the
-    // band, so a full-bleed target there would eat those touches. The pan is attached
+    // does. The pan is attached
     // to the wrapper ABOVE the bar, so it also sees touches that start on a tab (an
     // ancestor is always in the touch path) while the tab keeps its own press.
     const bandContent = (
@@ -865,7 +774,7 @@ export const MobileBottomChromeHost = React.memo(function MobileBottomChromeHost
         </Reanimated.View>
     );
 
-    // Both the main and cockpit bars float over content as a pure overlay: the bar
+    // The cockpit bar floats over content as a pure overlay: the bar
     // never reserves in-flow space. Each surface clears the bar itself — lists via
     // `ItemList`'s `bottomChromeHeight` padding, the chat composer via the session-
     // owned reservation in `AgentContentView`. Because the reservation lives inside

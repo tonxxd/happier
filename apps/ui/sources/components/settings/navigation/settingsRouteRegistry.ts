@@ -114,6 +114,8 @@ const SETTINGS_ROUTE_CHROME_DEFINITIONS: readonly SettingsRouteChromeDefinition[
 export function getSettingsStackScreenDefinitions(
     t: Translate,
     scope: SettingsStackScope = 'settings',
+    /** The way out of settings, on layouts where nothing else leads home. */
+    headerLeft?: NativeStackNavigationOptions['headerLeft'],
 ): readonly SettingsStackScreenDefinition[] {
     const definitions: readonly SettingsRouteChromeDefinition[] = scope === 'prompts'
         ? SETTINGS_ROUTE_CHROME_DEFINITIONS.filter((definition) => definition.name.startsWith('prompts/'))
@@ -131,6 +133,9 @@ export function getSettingsStackScreenDefinitions(
             options.headerTitle = t(definition.titleKey);
         } else if (definition.blankHeaderTitle) {
             options.headerTitle = '';
+        }
+        if (headerLeft && scope === 'settings' && definition.name === 'index') {
+            options.headerLeft = headerLeft;
         }
         return {
             name: definition.name,

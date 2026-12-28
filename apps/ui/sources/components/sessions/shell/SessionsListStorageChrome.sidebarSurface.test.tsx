@@ -78,7 +78,7 @@ describe('SessionsListStorageChrome sidebar surface', () => {
                 directSessionsEnabled={props.enabled ?? true}
                 storageKind={props.kind}
                 onSelectStorageKind={onSelect}
-                listHasNoHeader={props.empty}
+                listHasNoControls={props.empty}
             />,
         );
         return { screen, onSelect, menu: () => screen.findAllByType('SessionListEmptyViewMenuButton' as never)[0] };

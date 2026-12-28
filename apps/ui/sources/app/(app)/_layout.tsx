@@ -40,7 +40,7 @@ import { useSetting } from '@/sync/domains/state/storage';
 const DESKTOP_PET_OVERLAY_SCREEN_OPTIONS = { headerShown: false } as const;
 // Module-scope so the options callback hands the navigator the same object on every render.
 const NEW_SESSION_TRANSPARENT_CONTENT_STYLE = { backgroundColor: 'transparent' } as const;
-const MAIN_TAB_STACK_SCREEN_OPTIONS = { animation: 'none' } as const;
+const HOME_STACK_SCREEN_OPTIONS = { animation: 'none' } as const;
 const SESSION_COCKPIT_SURFACE_STACK_SCREEN_OPTIONS = {
     animation: 'none',
     headerShown: false,
@@ -204,24 +204,18 @@ const RootLayoutShell = React.memo(function RootLayoutShell(): React.ReactElemen
             <Stack.Screen
                 name="index"
                 options={{
-                    ...MAIN_TAB_STACK_SCREEN_OPTIONS,
+                    ...HOME_STACK_SCREEN_OPTIONS,
                     headerShown: false,
                     headerTitle: '',
                 }}
             />
             <Stack.Screen
                 name="inbox/index"
-                options={{
-                    ...createInboxStackScreenOptions(t),
-                    ...MAIN_TAB_STACK_SCREEN_OPTIONS,
-                }}
+                options={createInboxStackScreenOptions(t)}
             />
             <Stack.Screen
                 name="friends/index"
-                options={{
-                    ...createFriendsStackScreenOptions(t),
-                    ...MAIN_TAB_STACK_SCREEN_OPTIONS,
-                }}
+                options={createFriendsStackScreenOptions(t)}
             />
             <Stack.Screen
                 name="oauth/[provider]"
@@ -238,7 +232,6 @@ const RootLayoutShell = React.memo(function RootLayoutShell(): React.ReactElemen
             <Stack.Screen
                 name="settings"
                 options={{
-                    ...MAIN_TAB_STACK_SCREEN_OPTIONS,
                     headerShown: false,
                 }}
             />

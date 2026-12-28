@@ -57,12 +57,7 @@ const searchParamsState = vi.hoisted(() => ({
 const authState = vi.hoisted(() => ({
     isAuthenticated: true,
 }));
-const tabState = vi.hoisted(() => ({
-    setActiveTab: vi.fn(async () => {}),
-}));
-const tabBarRenderState = vi.hoisted(() => ({
-    renderSpy: vi.fn(),
-}));
+const safeAreaState = vi.hoisted(() => ({ bottom: 0 }));
 const settingsState = vi.hoisted(() => ({
     systemTabBarEnabled: true,
     mobileWorkspaceExperienceV1: undefined as 'classic' | 'cockpit' | undefined,
@@ -256,8 +251,8 @@ vi.mock('@/auth/context/AuthContext', () => ({
     getCurrentAuth: () => null,
 }));
 
-vi.mock('@/hooks/ui/useTabState', () => ({
-    useTabState: () => tabState,
+vi.mock('react-native-safe-area-context', () => ({
+    useSafeAreaInsets: () => ({ top: 0, bottom: safeAreaState.bottom, left: 0, right: 0 }),
 }));
 
 vi.mock('@/utils/platform/responsive', () => ({
@@ -266,13 +261,6 @@ vi.mock('@/utils/platform/responsive', () => ({
 
 vi.mock('@/hooks/ui/useReducedMotionPreference', () => ({
     useReducedMotionPreference: () => reducedMotionState.value,
-}));
-
-vi.mock('@/components/ui/navigation/TabBar', () => ({
-    TabBar: (props: Record<string, unknown>) => {
-        tabBarRenderState.renderSpy(props);
-        return React.createElement('TabBar', props);
-    },
 }));
 
 vi.mock('./bars/SessionCockpitTabBar', () => ({
@@ -406,11 +394,10 @@ function emitKeyboardHeight(height: number): void {
 
 async function renderRailChrome() {
     const { WindowFoldMetricsProvider } = await import('@/utils/platform/useWindowFoldMetrics');
-    const { InboxSummaryProvider } = await import('@/hooks/inbox/useInboxSummary');
     const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-    const screen = await renderScreen(<WindowFoldMetricsProvider><InboxSummaryProvider summary={{ hasContent: false }}>
+    const screen = await renderScreen(<WindowFoldMetricsProvider>
         <SessionCockpitChromeRegistryProvider><ChromeReserveProbe /><MobileBottomChromeHost /></SessionCockpitChromeRegistryProvider>
-    </InboxSummaryProvider></WindowFoldMetricsProvider>);
+    </WindowFoldMetricsProvider>);
     await act(async () => {
         for (const emit of foldBoundary.emitters) emit({ width: 466, height: 678, divisions: [], verticalBarEdge: 'trailing' });
     });
@@ -464,8 +451,7 @@ describe('MobileBottomChromeHost', () => {
         navigationState.canGoBack = null;
         navigationState.goBack.mockReset();
         animatedTimingState.timings = [];
-        tabState.setActiveTab.mockReset();
-        tabBarRenderState.renderSpy.mockReset();
+        safeAreaState.bottom = 0;
         storageMutators.setSessionLastMobileSurfaceBySessionId.mockReset();
         storageMutators.setMobileWorkspaceExperience.mockReset();
         gestureHandlerState.gestures = [];
@@ -495,8 +481,8 @@ describe('MobileBottomChromeHost', () => {
         resetSessionNavigationCursorForTests();
     });
 
-    it.each(['main', 'cockpit'] as const)('keeps the same visible system rail while the keyboard opens and closes on %s tabs', async (kind) => {
-        pathState.pathname = kind === 'main' ? '/' : '/session/s1';
+    it('keeps the same visible system rail while the keyboard opens and closes', async () => {
+        pathState.pathname = '/session/s1';
         settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
         const screen = await renderRailChrome();
         const bridge = screen.tree.findByType('SystemNativeTabBar' as never);
@@ -510,50 +496,39 @@ describe('MobileBottomChromeHost', () => {
         expect(bridge.props.hidden).toBe(false);
     });
 
-    it.each(['main', 'cockpit'] as const)('waits for the first %s system model then hides and restores the same native view on hidden routes', async (kind) => {
-        pathState.pathname = '/account';
+    it.each(['/', '/account'])('waits for the first session, then hides and restores the same native view around %s', async (barelessPath) => {
+        pathState.pathname = barelessPath;
         settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
         const screen = await renderRailChrome();
         expect(screen.tree.findAllByType('SystemNativeTabBar' as never)).toHaveLength(0);
-        await act(async () => { pathState.pathname = kind === 'main' ? '/' : '/session/s1'; notifyPathListeners(); });
+        await act(async () => { pathState.pathname = '/session/s1'; notifyPathListeners(); });
         const bridge = screen.tree.findByType('SystemNativeTabBar' as never);
         expect(bridge.props.hidden).toBe(false);
-        await act(async () => { pathState.pathname = '/account'; notifyPathListeners(); });
+        await act(async () => { pathState.pathname = barelessPath; notifyPathListeners(); });
         expect(screen.tree.findByType('SystemNativeTabBar' as never)).toBe(bridge);
         expect(bridge.props.hidden).toBe(true);
-        expect(bridge.props.selectedId).toBe(kind === 'main' ? 'sessions' : 'chat');
-        await act(async () => { pathState.pathname = kind === 'main' ? '/settings' : '/session/s1/files'; notifyPathListeners(); });
+        expect(bridge.props.selectedId).toBe('chat');
+        await act(async () => { pathState.pathname = '/session/s1/files'; notifyPathListeners(); });
         expect(screen.tree.findByType('SystemNativeTabBar' as never)).toBe(bridge);
         expect(bridge.props.hidden).toBe(false);
-        expect(bridge.props.selectedId).toBe(kind === 'main' ? 'settings' : 'browse');
+        expect(bridge.props.selectedId).toBe('browse');
     });
 
     it('returns to Happier presentation when the rail edge disappears and never mounts it on tablets', async () => {
+        pathState.pathname = '/session/s1';
+        settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
         const screen = await renderRailChrome();
         expect(screen.tree.findAllByType('SystemNativeTabBar' as never)).toHaveLength(1);
         await act(async () => {
             for (const emit of foldBoundary.emitters) emit({ width: 466, height: 678, divisions: [], verticalBarEdge: null });
         });
         expect(screen.tree.findAllByType('SystemNativeTabBar' as never)).toHaveLength(0);
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
         await act(async () => {
             deviceTypeState.value = 'tablet';
             for (const emit of foldBoundary.emitters) emit({ width: 900, height: 678, divisions: [], verticalBarEdge: 'trailing' });
         });
         expect(screen.tree.findAllByType('SystemNativeTabBar' as never)).toHaveLength(0);
-    });
-
-    it('retains one native container when the visible model switches between main and cockpit tabs', async () => {
-        settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
-        const screen = await renderRailChrome();
-        const bridge = screen.tree.findByType('SystemNativeTabBar' as never);
-        expect(bridge.props.selectedId).toBe('sessions');
-        await act(async () => { pathState.pathname = '/session/s1'; notifyPathListeners(); });
-        expect(screen.tree.findByType('SystemNativeTabBar' as never) === bridge).toBe(true);
-        expect(bridge.props.selectedId).toBe('chat');
-        await act(async () => { pathState.pathname = '/'; notifyPathListeners(); });
-        expect(screen.tree.findByType('SystemNativeTabBar' as never) === bridge).toBe(true);
-        expect(bridge.props.selectedId).toBe('sessions');
     });
 
     it('presents shared cockpit definitions in the rail, routes presses, and restores the unchanged bar on opt-out', async () => {
@@ -583,41 +558,38 @@ describe('MobileBottomChromeHost', () => {
         expect(screen.tree.findByType('SessionCockpitTabBar' as never).props.activeSurface).toBe('browse');
     });
 
-    it('renders the main app tab bar on the root sessions route', async () => {
-        pathState.pathname = '/';
+    it.each(['/', '/settings', '/settings/session', '/inbox', '/friends'])('shows no bottom bar on %s', async (pathname) => {
+        pathState.pathname = pathname;
 
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
         const screen = await renderScreen(<MobileBottomChromeHost />);
 
-        const bar = screen.tree.findByType('TabBar' as never);
-        expect(bar.props.activeTab).toBe('sessions');
+        expect(screen.tree.toJSON()).toBeNull();
     });
 
-    it('offers the new-session action beside the tab bar only on the sessions tab', async () => {
-        pathState.pathname = '/';
-
+    it('keeps the system inset free under settings lists now that no bar covers it', async () => {
+        safeAreaState.bottom = 48;
+        pathState.pathname = '/settings/session';
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-        const screen = await renderScreen(<MobileBottomChromeHost />);
+        const screen = await renderScreen(<SessionCockpitChromeRegistryProvider>
+            <ChromeReserveProbe /><MobileBottomChromeHost />
+        </SessionCockpitChromeRegistryProvider>);
+        expect(screen.tree.findByType('ChromeReserve' as never).props.value).toBe(48);
 
-        expect(screen.tree.findByType('TabBar' as never).props.trailingAccessory).toBeTruthy();
-
-        pathState.pathname = '/settings';
-        await act(async () => {
-            notifyPathListeners();
-        });
-
-        expect(screen.tree.findByType('TabBar' as never).props.trailingAccessory).toBeUndefined();
+        await act(async () => { pathState.pathname = '/automations'; notifyPathListeners(); });
+        expect(screen.tree.findByType('ChromeReserve' as never).props.value).toBe(0);
     });
 
     it('keeps the bar mounted under an overlay route instead of tearing it down', async () => {
-        pathState.pathname = '/';
+        settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
+        pathState.pathname = '/session/s1';
 
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
         const screen = await renderScreen(<MobileBottomChromeHost />);
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
 
-        // `/new` is presented OVER the sessions list, not instead of it. Recomputing chrome for the
-        // overlay route resolved "no tab, no session" and removed the bar, so closing the composer
+        // `/new` is presented OVER the session, not instead of it. Recomputing chrome for the
+        // overlay route resolved "no session" and removed the bar, so closing the composer
         // had to rebuild it afterwards — which read as the bar arriving late rather than never
         // having left. Frozen, it stays mounted behind the composer and needs no re-entry at all.
         pathState.pathname = '/new';
@@ -625,43 +597,45 @@ describe('MobileBottomChromeHost', () => {
             notifyPathListeners();
         });
 
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
 
-        pathState.pathname = '/';
+        pathState.pathname = '/session/s1';
         await act(async () => {
             notifyPathListeners();
         });
 
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
     });
 
     it('suppresses frozen chrome above the Android floating new-session composer', async () => {
+        settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
         platformState.os = 'android';
-        pathState.pathname = '/';
+        pathState.pathname = '/session/s1';
 
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
         const screen = await renderScreen(<MobileBottomChromeHost newSessionRendersFloatingComposer />);
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
 
         pathState.pathname = '/new';
         await act(async () => {
             notifyPathListeners();
         });
 
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(0);
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(0);
 
-        pathState.pathname = '/';
+        pathState.pathname = '/session/s1';
         await act(async () => {
             notifyPathListeners();
         });
 
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
         expect(animatedTimingState.timings).toHaveLength(0);
     });
 
     it('keeps frozen chrome under the Android new-session wizard modal', async () => {
+        settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
         platformState.os = 'android';
-        pathState.pathname = '/';
+        pathState.pathname = '/session/s1';
 
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
         const screen = await renderScreen(<MobileBottomChromeHost />);
@@ -671,27 +645,28 @@ describe('MobileBottomChromeHost', () => {
             notifyPathListeners();
         });
 
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
     });
 
-    it('fades the bar out rather than cutting it when chrome genuinely resolves to nothing', async () => {
-        pathState.pathname = '/';
-        keyboardHeightState.value = 0;
+    it('fades the session bar out rather than cutting it when returning to the sessions list', async () => {
+        pathState.pathname = '/session/s1';
+        settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
 
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
         const screen = await renderScreen(<MobileBottomChromeHost />);
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
 
-        // The keyboard opening is a real teardown, not an overlay: the bar has to leave. It should
-        // dissolve the way every bar-to-bar change does rather than vanish between two frames.
-        await act(async () => {
-            emitKeyboardHeight(320);
-        });
+        pathState.pathname = '/';
+        await act(async () => { notifyPathListeners(); });
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
 
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
+        const exitAnimation = animatedTimingState.timings.at(-1);
+        expect(exitAnimation).toBeDefined();
+        await act(async () => { exitAnimation?.finish(); });
+        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(0);
     });
 
-    it('does not rerender main app tabs for cockpit-only storage updates', async () => {
+    it('does not rerender on the sessions list for cockpit-only storage updates', async () => {
         pathState.pathname = '/';
 
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
@@ -713,123 +688,14 @@ describe('MobileBottomChromeHost', () => {
         expect(onRender).not.toHaveBeenCalled();
     });
 
-    it('treats the root route as the sessions tab in legacy active-tab resolution', async () => {
-        const { resolveMobileBottomChromeActiveTab } = await import('./MobileBottomChromeHost');
-
-        expect(resolveMobileBottomChromeActiveTab('/')).toBe('sessions');
-    });
-
-    it('renders the main app tab bar on authenticated routed main surfaces', async () => {
-        pathState.pathname = '/settings';
-
-        const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-        const screen = await renderScreen(<MobileBottomChromeHost />);
-
-        const bar = screen.tree.findByType('TabBar' as never);
-        expect(bar.props.activeTab).toBe('settings');
-    });
-
-    it('navigates main app tab presses before tab persistence settles', async () => {
-        pathState.pathname = '/settings';
-        let resolvePersistence: () => void = () => {};
-        const persistence = new Promise<void>((resolve) => {
-            resolvePersistence = resolve;
-        });
-        tabState.setActiveTab.mockReturnValueOnce(persistence);
-
-        const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-        const screen = await renderScreen(<MobileBottomChromeHost />);
-
-        const bar = screen.tree.findByType('TabBar' as never);
-        act(() => {
-            void bar.props.onTabPress('sessions');
-        });
-
-        try {
-            expect(tabState.setActiveTab).toHaveBeenCalledWith('sessions');
-            expect(routerState.navigate).toHaveBeenCalledWith('/');
-            expect(routerState.replace).not.toHaveBeenCalled();
-        } finally {
-            resolvePersistence();
-            await act(async () => {
-                await Promise.resolve();
-            });
-        }
-    });
-
-    it('ignores a press on the already selected main app tab', async () => {
-        pathState.pathname = '/settings';
-
-        const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-        const screen = await renderScreen(<MobileBottomChromeHost />);
-
-        const bar = screen.tree.findByType('TabBar' as never);
-        act(() => {
-            void bar.props.onTabPress('settings');
-        });
-
-        expect(routerState.navigate).not.toHaveBeenCalled();
-        expect(routerState.replace).not.toHaveBeenCalled();
-        expect(tabState.setActiveTab).not.toHaveBeenCalled();
-    });
-
-    it('resets a selected routed main app tab to its root route when reselected', async () => {
-        pathState.pathname = '/settings/session';
-
-        const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-        const screen = await renderScreen(<MobileBottomChromeHost />);
-
-        const bar = screen.tree.findByType('TabBar' as never);
-        act(() => {
-            void bar.props.onTabPress('settings');
-        });
-
-        expect(routerState.navigate).toHaveBeenCalledWith('/settings');
-        expect(routerState.replace).not.toHaveBeenCalled();
-        expect(tabState.setActiveTab).not.toHaveBeenCalled();
-    });
-
-    it('returns to the last routed settings surface after switching away through the main tab bar', async () => {
-        pathState.pathname = '/settings/session';
-
-        const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-        const screen = await renderScreen(<MobileBottomChromeHost />);
-
-        const settingsBar = screen.tree.findByType('TabBar' as never);
-        act(() => {
-            void settingsBar.props.onTabPress('sessions');
-        });
-
-        expect(routerState.navigate).toHaveBeenCalledWith('/');
-        expect(tabState.setActiveTab).toHaveBeenCalledWith('sessions');
-
-        pathState.pathname = '/';
-        await act(async () => {
-            notifyPathListeners();
-        });
-
-        routerState.navigate.mockClear();
-        tabState.setActiveTab.mockClear();
-
-        const sessionsBar = screen.tree.findByType('TabBar' as never);
-        act(() => {
-            void sessionsBar.props.onTabPress('settings');
-        });
-
-        // Anchored, so Back from the reopened page lands on the main settings page.
-        expect(routerState.navigate).toHaveBeenCalledWith('/settings/session', { withAnchor: true });
-        expect(tabState.setActiveTab).not.toHaveBeenCalled();
-        expect(routerState.replace).not.toHaveBeenCalled();
-    });
-
     it('does not render chrome on desktop', async () => {
-        pathState.pathname = '/';
+        pathState.pathname = '/session/s1';
+        settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
         deviceTypeState.value = 'desktop';
 
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
         const screen = await renderScreen(<MobileBottomChromeHost />);
 
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(0);
         expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(0);
     });
 
@@ -841,7 +707,6 @@ describe('MobileBottomChromeHost', () => {
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
         const screen = await renderScreen(<MobileBottomChromeHost />);
 
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(0);
         const cockpitBar = screen.tree.findByType('SessionCockpitTabBar' as never);
         expect(cockpitBar.props.sessionId).toBe('session-1');
         expect(cockpitBar.props.activeSurface).toBe('browse');
@@ -924,9 +789,10 @@ describe('MobileBottomChromeHost', () => {
         expect(cockpitBar.props.activeSurface).toBe('chat');
     });
 
-    it('releases the reserved chrome height when navigating to a classic session route', async () => {
-        pathState.pathname = '/';
-        settingsState.mobileWorkspaceExperienceV1 = 'classic';
+    it('releases the reserved chrome height when leaving a session for a page without a bar', async () => {
+        pathState.pathname = '/session/session-1';
+        searchParamsState.id = 'session-1';
+        settingsState.mobileWorkspaceExperienceV1 = 'cockpit';
 
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
         const {
@@ -954,7 +820,7 @@ describe('MobileBottomChromeHost', () => {
         });
         expect(screen.tree.findByType('HeightProbe' as never).props.height).toBe(80);
 
-        pathState.pathname = '/session/session-1';
+        pathState.pathname = '/automations';
         await act(async () => {
             notifyPathListeners();
         });
@@ -1053,23 +919,6 @@ describe('MobileBottomChromeHost', () => {
         expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
     });
 
-    it('hides main app chrome while the software keyboard is visible', async () => {
-        pathState.pathname = '/';
-        keyboardHeightState.value = 260;
-
-        const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-        const screen = await renderScreen(<MobileBottomChromeHost />);
-
-        // Real keyboard notifications arrive after mount, so let the unchanged
-        // Happier exit animation finish before asserting that its pixels are gone.
-        const exitAnimation = animatedTimingState.timings.at(-1);
-        expect(exitAnimation).toBeDefined();
-        await act(async () => { exitAnimation?.finish(); });
-
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(0);
-        expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(0);
-    });
-
     it('keeps session cockpit chrome mounted while the software keyboard is visible', async () => {
         pathState.pathname = '/session/session-1';
         searchParamsState.id = 'session-1';
@@ -1079,57 +928,9 @@ describe('MobileBottomChromeHost', () => {
         const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
         const screen = await renderScreen(<MobileBottomChromeHost />);
 
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(0);
         const cockpitBar = screen.tree.findByType('SessionCockpitTabBar' as never);
         expect(cockpitBar.props.sessionId).toBe('session-1');
         expect(cockpitBar.props.activeSurface).toBe('chat');
-    });
-
-    it('keeps both main and cockpit bars in the global host during the route swap animation', async () => {
-        vi.useFakeTimers();
-        try {
-            pathState.pathname = '/';
-
-            const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-            const screen = await renderScreen(<MobileBottomChromeHost />);
-
-            expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
-
-            pathState.pathname = '/session/session-1';
-            searchParamsState.id = 'session-1';
-            await act(async () => {
-                notifyPathListeners();
-            });
-
-            expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
-            expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
-            expect(animatedTimingState.timings.find((timing) => timing.toValue === 1)).toBeTruthy();
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it('shows the target chrome immediately when returning to the sessions list', async () => {
-        vi.useFakeTimers();
-        try {
-            pathState.pathname = '/session/session-1/files';
-
-            const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-            const screen = await renderScreen(<MobileBottomChromeHost />);
-
-            expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
-
-            pathState.pathname = '/';
-            await act(async () => {
-                notifyPathListeners();
-            });
-
-            expect(screen.tree.findAllByType('SessionCockpitTabBar' as never)).toHaveLength(1);
-            const bar = screen.tree.findByType('TabBar' as never);
-            expect(bar.props.activeTab).toBe('sessions');
-        } finally {
-            vi.useRealTimers();
-        }
     });
 
     describe('lateral session swipe', () => {
@@ -1241,7 +1042,7 @@ describe('MobileBottomChromeHost', () => {
             expect(findLateralPanGesture()).toBeNull();
         });
 
-        it('does not exist on the main tabs, where content scrolls under the band', async () => {
+        it('does not exist on the sessions list, where content scrolls under the band', async () => {
             publishVisibleSessionOrder(['session-0', 'session-1', 'session-2']);
             pathState.pathname = '/';
 
@@ -1250,7 +1051,7 @@ describe('MobileBottomChromeHost', () => {
 
             expect(findLateralPanGesture()).toBeNull();
             // A full-bleed hit target here would swallow taps on the list scrolling
-            // under the band, which reserves no in-flow space on the main tabs.
+            // under the band, which reserves no in-flow space there.
             expect(screen.findAllHostsByTestId('session-cockpit-band-hit-target')).toHaveLength(0);
         });
 
@@ -1544,20 +1345,5 @@ describe('MobileBottomChromeHost', () => {
                 expect(hapticsState.selections).toBe(0);
             });
         });
-    });
-
-    it('does not schedule chrome animations while switching within main app tabs', async () => {
-        pathState.pathname = '/settings';
-
-        const { MobileBottomChromeHost } = await import('./MobileBottomChromeHost');
-        const screen = await renderScreen(<MobileBottomChromeHost />);
-
-        pathState.pathname = '/friends';
-        await act(async () => {
-            notifyPathListeners();
-        });
-
-        expect(screen.tree.findAllByType('TabBar' as never)).toHaveLength(1);
-        expect(animatedTimingState.timings).toHaveLength(0);
     });
 });
