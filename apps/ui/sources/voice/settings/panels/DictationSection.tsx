@@ -43,7 +43,7 @@ export function DictationSection(props: Readonly<{
   };
 
   return (
-    <ItemGroup title={t('settingsVoice.dictation.title')} footer={t('settingsVoice.dictation.footer')}>
+    <ItemGroup footer={t('settingsVoice.dictation.footer')}>
       <openaiCompatSttProviderSpec.Settings
         cfgStt={stt}
         setStt={(next: VoiceLocalSttSettings) => setOpenAiCompat(next.openaiCompat)}

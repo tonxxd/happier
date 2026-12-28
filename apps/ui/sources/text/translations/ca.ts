@@ -8981,6 +8981,7 @@ settingsSession: {
     settingsVoice: {
         dictation: {
             title: "Dictat",
+            subtitle: "Veu a text per al botó del micròfon",
             footer: "El micròfon al costat d’Enviar converteix la veu en text amb aquest servidor, sigui quin sigui el model del xat.",
             useSavedSecret: "Utilitza un secret desat com a clau API",
             start: "Dicta",

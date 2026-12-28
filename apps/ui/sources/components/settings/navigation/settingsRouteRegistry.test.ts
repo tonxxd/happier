@@ -22,6 +22,7 @@ describe('settingsRouteRegistry', () => {
         const routeNames = definitions.map((definition) => definition.name);
 
         expect(routeNames).toContain('actions/[actionId]');
+        expect(routeNames).toContain('dictation');
     });
 
     it('gives native login import the shared settings header and back navigation', () => {

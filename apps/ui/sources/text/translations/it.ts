@@ -9817,6 +9817,7 @@ settingsSession: {
   settingsVoice: {
     dictation: {
       title: "Dettatura",
+      subtitle: "Da voce a testo per il pulsante del microfono",
       footer: "Il microfono accanto a Invia trasforma la voce in testo con questo server, qualunque sia il modello della chat.",
       useSavedSecret: "Usa un segreto salvato come chiave API",
       start: "Detta",

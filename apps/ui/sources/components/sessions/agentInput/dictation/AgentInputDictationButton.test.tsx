@@ -99,7 +99,7 @@ describe('AgentInputDictationButton', () => {
         useSttServer(null);
         const { button, press } = await renderButton();
         await press();
-        expect(boundary.push).toHaveBeenCalledWith('/settings/voice');
+        expect(boundary.push).toHaveBeenCalledWith('/settings/dictation');
         expect(button().props.accessibilityLabel).toBe('settingsVoice.dictation.start');
     });
 

@@ -9018,6 +9018,7 @@ settingsSession: {
     settingsVoice: {
         dictation: {
             title: "Dictée",
+            subtitle: "Voix en texte pour le bouton micro",
             footer: "Le micro à côté d’Envoyer transforme la voix en texte avec ce serveur, quel que soit le modèle utilisé.",
             useSavedSecret: "Utiliser un secret enregistré comme clé API",
             start: "Dicter",

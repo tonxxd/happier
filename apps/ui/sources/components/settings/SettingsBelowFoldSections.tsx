@@ -187,6 +187,13 @@ const SettingsAiAndAgentsSection = React.memo(function SettingsAiAndAgentsSectio
                     onPress={() => router.push('/settings/prompts')}
                 />
             ) : null}
+            <Item
+                testID="settings-dictation"
+                title={t('settingsVoice.dictation.title')}
+                subtitle={t('settingsVoice.dictation.subtitle')}
+                icon={<Icon name="microphone" size={29} color={theme.colors.accent.orange} />}
+                onPress={() => router.push('/settings/dictation')}
+            />
             {voiceEnabled ? (
                 <Item
                     title={t('settings.voiceAssistant')}

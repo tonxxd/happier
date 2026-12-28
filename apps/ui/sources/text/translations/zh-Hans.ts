@@ -9211,6 +9211,7 @@ settingsSession: {
   settingsVoice: {
     dictation: {
       title: "听写",
+      subtitle: "麦克风按钮的语音转文字",
       footer: "无论使用哪个聊天模型，“发送”旁边的麦克风都会通过此服务器将语音转换为文字。",
       useSavedSecret: "使用已保存的密钥作为 API 密钥",
       start: "听写",

@@ -9489,6 +9489,7 @@ settingsSession: {
   settingsVoice: {
     dictation: {
       title: "Dictado",
+      subtitle: "Voz a texto para el botón del micrófono",
       footer: "El micrófono junto a Enviar convierte la voz en texto con este servidor, sea cual sea el modelo del chat.",
       useSavedSecret: "Usar un secreto guardado como clave API",
       start: "Dictar",

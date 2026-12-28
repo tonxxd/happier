@@ -9490,6 +9490,7 @@ settingsSession: {
   settingsVoice: {
     dictation: {
       title: "Dyktowanie",
+      subtitle: "Zamiana mowy na tekst dla przycisku mikrofonu",
       footer: "Mikrofon obok przycisku Wyślij zamienia mowę na tekst przez ten serwer, niezależnie od modelu czatu.",
       useSavedSecret: "Użyj zapisanego sekretu jako klucza API",
       start: "Dyktuj",

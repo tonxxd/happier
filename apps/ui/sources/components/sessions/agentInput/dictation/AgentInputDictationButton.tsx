@@ -29,7 +29,7 @@ function reportFailure(errorCode: string): void {
 
 /**
  * Speech to text for the composer. Tap to record, tap again to turn it into text at the cursor.
- * It uses the speech-to-text server from Voice settings whatever model or voice mode is selected,
+ * It uses the speech-to-text server from Dictation settings whatever model or voice mode is selected,
  * and never sends anything by itself.
  */
 export const AgentInputDictationButton = React.memo(function AgentInputDictationButton(props: Readonly<{
@@ -59,7 +59,7 @@ export const AgentInputDictationButton = React.memo(function AgentInputDictation
     const start = async () => {
         const { config } = resolveLocalVoiceAdapterSettings(storage.getState().settings);
         if (!config.stt?.openaiCompat?.baseUrl?.trim()) {
-            router.push('/settings/voice');
+            router.push('/settings/dictation');
             return;
         }
         setPhase('starting');

@@ -8151,6 +8151,7 @@ settingsSession: {
     settingsVoice: {
         dictation: {
             title: "聽寫",
+            subtitle: "麥克風按鈕的語音轉文字",
             footer: "無論使用哪個聊天模型，「傳送」旁邊的麥克風都會透過此伺服器將語音轉換為文字。",
             useSavedSecret: "使用已儲存的密鑰作為 API 金鑰",
             start: "聽寫",

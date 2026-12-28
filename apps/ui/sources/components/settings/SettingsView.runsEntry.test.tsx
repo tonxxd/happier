@@ -340,6 +340,8 @@ describe('SettingsView (runs entry)', () => {
         expect(screen.findRowByTitle('settings.voiceAssistant')).toBeNull();
         expect(screen.findRowByTitle('settings.filesSourceControl')).toBeNull();
         expect(screen.findRowByTitle('settings.memorySearch')).toBeNull();
+        // The composer's microphone does not depend on the voice feature, so neither do its settings.
+        expect(screen.findRowByTitle('settingsVoice.dictation.title')).toBeTruthy();
     });
 
     it('shows feature-gated entries when voice, source control, and memory search are enabled', async () => {

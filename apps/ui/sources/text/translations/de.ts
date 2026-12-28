@@ -9031,6 +9031,7 @@ settingsSession: {
     settingsVoice: {
         dictation: {
             title: "Diktat",
+            subtitle: "Sprache zu Text für die Mikrofontaste",
             footer: "Das Mikrofon neben „Senden“ wandelt Sprache mit diesem Server in Text um, egal mit welchem Modell du chattest.",
             useSavedSecret: "Gespeichertes Secret als API-Schlüssel verwenden",
             start: "Diktieren",

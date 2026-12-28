@@ -9062,6 +9062,7 @@ settingsSession: {
     settingsVoice: {
         dictation: {
             title: "Dictation",
+            subtitle: "Speech to text for the microphone button",
             footer: "The microphone next to Send turns speech into text with this server, whichever model you chat with.",
             useSavedSecret: "Use a saved secret as API key",
             start: "Dictate",

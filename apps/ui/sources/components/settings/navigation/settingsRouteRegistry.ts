@@ -45,6 +45,7 @@ const SETTINGS_ROUTE_CHROME_DEFINITIONS: readonly SettingsRouteChromeDefinition[
     { name: 'connected-services/profile', titleKey: 'connectedServices.profile.profileId' },
     { name: 'connected-services/provider-state-sharing', titleKey: 'connectedServices.providerStateSharing.title' },
     { name: 'diagnosis', titleKey: 'diagnosis.title' },
+    { name: 'dictation', titleKey: 'settingsVoice.dictation.title' },
     { name: 'features', titleKey: 'settings.features' },
     { name: 'keyboard', titleKey: 'settingsKeyboard.title' },
     { name: 'language', titleKey: 'settingsLanguage.currentLanguage' },
