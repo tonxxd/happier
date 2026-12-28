@@ -1,7 +1,12 @@
-name: Fork — Android APK
+name: Fork — Android app
 
 on:
   workflow_dispatch:
+    inputs:
+      apk:
+        description: Build an APK even when one with the same native parts exists
+        type: boolean
+        default: true
   push:
     branches:
       - simple-composer
@@ -14,22 +19,117 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: fork-android-apk-${{ github.ref }}
   cancel-in-progress: true
 
+# Updates over the air and push notifications turn on once the fork has its own Expo project:
+#   variable EAS_PROJECT_ID, secrets EXPO_APP_OWNER, EXPO_TOKEN and GOOGLE_SERVICES_JSON (file content).
+env:
+  CI: "1"
+  EXPO_NO_TELEMETRY: "1"
+  SENTRY_DISABLE_AUTO_UPLOAD: "true"
+  EXPO_APP_LOCAL_CONFIG_PATH: ./app.fork.cjs
+  EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+  EXPO_APP_OWNER: ${{ secrets.EXPO_APP_OWNER }}
+  EXPO_PUBLIC_HAPPIER_BUILD_FEATURES_DENY: ${{ vars.EAS_PROJECT_ID == '' && 'updates.ota' || '' }}
+
 jobs:
+  plan:
+    name: Choose update or APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      runtime: ${{ steps.plan.outputs.runtime }}
+      delivery: ${{ steps.plan.outputs.delivery }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Read native inputs
+        id: native
+        run: node scripts/pipeline/expo/native-build-cache-inputs.mjs HEAD android
+
+      # An update only runs on an APK with the same native parts, so their digest names the runtime.
+      - name: Plan delivery
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.native.outputs.digest }}
+          FORCE_APK: ${{ inputs.apk }}
+        run: |
+          set -euo pipefail
+          runtime="lite-${DIGEST:0:12}"
+          delivery=apk
+          if [ -n "$EAS_PROJECT_ID" ] && [ "$FORCE_APK" != true ]; then
+            existing="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=happier-lite-ota-$runtime" --jq '[.artifacts[] | select(.expired | not)] | length')"
+            if [ "$existing" -gt 0 ]; then delivery=update; fi
+          fi
+          echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
+          echo "delivery=$delivery" >> "$GITHUB_OUTPUT"
+          echo "$delivery for $runtime" >> "$GITHUB_STEP_SUMMARY"
+
+  update:
+    name: Publish update
+    needs: plan
+    if: needs.plan.outputs.delivery == 'update'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      HAPPIER_EXPO_RUNTIME_VERSION: ${{ needs.plan.outputs.runtime }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .node-version
+
+      - name: Load canonical native build environment
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          import { resolveEasBuildProfileEnv } from './scripts/pipeline/expo/resolve-eas-build-profile-env.mjs';
+          const env = resolveEasBuildProfileEnv({ easJsonPath: 'apps/ui/eas.json', profileId: 'production-apk' });
+          for (const [key, value] of Object.entries(env)) appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\n`);
+          NODE
+
+      - name: Enable Corepack
+        uses: ./.github/actions/enable-corepack-yarn
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-yarn-dependencies
+        with:
+          args: --frozen-lockfile --ignore-engines
+
+      - name: Prepare UI workspaces
+        working-directory: apps/ui
+        run: node scripts/ensureWorkspacePackagesBuilt.mjs
+
+      - name: Publish update
+        working-directory: apps/ui
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npx --yes eas-cli@28.5.0 update --channel production --platform android --environment production --non-interactive --message "$(git log -1 --format=%s)"
+
   apk:
     name: Build signed APK
+    needs: plan
+    if: needs.plan.outputs.delivery == 'apk'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      CI: "1"
-      EXPO_NO_TELEMETRY: "1"
-      SENTRY_DISABLE_AUTO_UPLOAD: "true"
-      EXPO_APP_LOCAL_CONFIG_PATH: ./app.fork.cjs
-      EXPO_PUBLIC_HAPPIER_BUILD_FEATURES_DENY: updates.ota
+      HAPPIER_EXPO_RUNTIME_VERSION: ${{ needs.plan.outputs.runtime }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -68,6 +168,15 @@ jobs:
       - name: Prepare UI workspaces
         working-directory: apps/ui
         run: node scripts/ensureWorkspacePackagesBuilt.mjs
+
+      - name: Add Firebase config
+        env:
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES" ]; then
+            printf '%s' "$GOOGLE_SERVICES" > apps/ui/google-services.fork.json
+            echo "GOOGLE_SERVICES_JSON=./google-services.fork.json" >> "$GITHUB_ENV"
+          fi
 
       - name: Generate native project
         working-directory: apps/ui
@@ -124,3 +233,16 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      # Marks that an APK with this runtime can receive updates; the plan job looks it up by name.
+      - name: Record update runtime
+        if: vars.EAS_PROJECT_ID != ''
+        run: echo "$HAPPIER_EXPO_RUNTIME_VERSION" > dist/runtime.txt
+
+      - name: Upload update runtime
+        if: vars.EAS_PROJECT_ID != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: happier-lite-ota-${{ needs.plan.outputs.runtime }}
+          path: dist/runtime.txt
+          retention-days: 90

@@ -5,9 +5,9 @@ import { pathToFileURL } from 'node:url';
 // Expo prebuild, autolinking and the native postinstall all run before compilation.
 const common = [
   /^(?:package\.json|(?:pnpm-lock|pnpm-workspace)\.yaml|yarn\.lock)$/,
-  /^apps\/ui\/(?:package\.json|eas\.json|app\.json|app\.config\.[jt]s|app(?:Variant|Project)Config\.cjs|google-services\.json)$/,
+  /^apps\/ui\/(?:package\.json|eas\.json|app\.json|app\.config\.[jt]s|app(?:Variant|Project)Config\.cjs|app\.fork\.cjs|google-services\.json)$/,
   /^apps\/ui\/(?:plugins\/|patches\/|scripts\/patch|tools\/postinstall(?:[/.]|$)|tools\/(?:ensureNohoistPeerLinks|resolveUiPostinstallTasks)\.mjs$)/,
-  /^apps\/ui\/sources\/assets\/images\/(?:app-icons\/|icon(?:-adaptive|-notification)?\.png$|splash-android-(?:dark|light)\.png$)/,
+  /^apps\/ui\/sources\/assets\/images\/(?:app-icons\/|fork\/|icon(?:-adaptive|-notification)?\.png$|splash-android-(?:dark|light)\.png$)/,
   /^apps\/ui\/sources\/components\/settings\/appearance\/appIcon\/appIcons\.json$/,
   /^apps\/ui\/modules\/[^/]+\/(?:package\.json|expo-module\.config\.json|app\.plugin\.js)$/,
   /^packages\/[^/]+-native\/(?:scripts\/|(?:package\.json|expo-module\.config\.json|app\.plugin\.js)$)/,
