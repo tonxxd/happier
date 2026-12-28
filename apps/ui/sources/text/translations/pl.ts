@@ -7094,6 +7094,8 @@ export const pl: TranslationStructure = {
     workingSectionTitle: 'Pracuje',
     hideInactiveSessions: 'Ukryj nieaktywne sesje',
     showInactiveSessions: 'Pokaż nieaktywne sesje',
+    showDirectSessions: 'Pokaż sesje bezpośrednie',
+    showHappierSessions: 'Pokaż sesje Happier',
   },
 
   directSessions: {

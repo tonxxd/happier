@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
@@ -6,10 +7,39 @@ import { Item } from '@/components/ui/lists/Item';
 import { ItemGroup } from '@/components/ui/lists/ItemGroup';
 import type { SessionStorageKind } from '@/sync/domains/session/sessionStorageKind';
 import { t } from '@/text';
-import { SessionListStorageTabsBar } from './SessionListStorageTabsBar';
+import { useSetting } from '@/sync/domains/state/storage';
+import { Text } from '@/components/ui/text/Text';
 import { Icon } from '@/components/ui/icons/Icon';
+import { SessionListEmptyViewMenuButton } from './sessionListViewMenu';
 
-const stylesheet = StyleSheet.create(() => ({
+const stylesheet = StyleSheet.create((theme) => ({
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingTop: 10,
+        paddingBottom: 8,
+    },
+    rowSpacer: {
+        flex: 1,
+    },
+    filterChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        minHeight: 28,
+        paddingLeft: 12,
+        paddingRight: 8,
+        borderRadius: 14,
+        backgroundColor: theme.colors.surface.inset,
+    },
+    filterChipPressed: {
+        opacity: 0.7,
+    },
+    filterChipText: {
+        fontSize: 13,
+        color: theme.colors.text.primary,
+    },
     browseActionContainer: {
         marginTop: -4,
     },
@@ -26,23 +56,53 @@ export type SessionsListStorageChromeProps = Readonly<{
     directSessionsEnabled: boolean;
     storageKind: SessionStorageKind;
     onSelectStorageKind: (storageKind: SessionStorageKind) => void;
+    /** The list has no section header, which normally carries the view options. */
+    listHasNoHeader?: boolean;
 }>;
 
+/**
+ * What sits above the session list when it is not plainly the Happier list: the Direct filter with its
+ * way back, or the view options an empty list has no header for. Otherwise it takes no space.
+ */
 export const SessionsListStorageChrome = React.memo((props: SessionsListStorageChromeProps) => {
     const router = useRouter();
     const { theme } = useUnistyles();
     const styles = stylesheet;
-    const showDirectBrowseAction = props.directSessionsEnabled && props.storageKind === 'direct';
+    useSetting('preferredLanguage');
+    if (!props.directSessionsEnabled) return null;
+
+    const showingDirect = props.storageKind === 'direct';
+    const viewMenu = props.listHasNoHeader ? (
+        <SessionListEmptyViewMenuButton
+            directSessions={{
+                shown: showingDirect,
+                onShownChange: (shown) => props.onSelectStorageKind(shown ? 'direct' : 'persisted'),
+            }}
+        />
+    ) : null;
 
     return (
         <>
-            {props.directSessionsEnabled ? (
-                <SessionListStorageTabsBar
-                    activeTabId={props.storageKind}
-                    onSelectTab={props.onSelectStorageKind}
-                />
+            {showingDirect || viewMenu ? (
+                <View testID="sessions-list-storage-chrome" style={styles.row}>
+                    {showingDirect ? (
+                        <Pressable
+                            testID="sessions-list-direct-filter"
+                            accessibilityRole="button"
+                            accessibilityLabel={t('sessionsList.showHappierSessions')}
+                            hitSlop={10}
+                            onPress={() => props.onSelectStorageKind('persisted')}
+                            style={({ pressed }) => [styles.filterChip, pressed ? styles.filterChipPressed : null]}
+                        >
+                            <Text style={styles.filterChipText}>{t('sessionsList.storageDirectTab')}</Text>
+                            <Icon name="x" size={14} color={theme.colors.text.secondary} />
+                        </Pressable>
+                    ) : null}
+                    <View style={styles.rowSpacer} />
+                    {viewMenu}
+                </View>
             ) : null}
-            {showDirectBrowseAction ? (
+            {showingDirect ? (
                 <ItemGroup
                     style={styles.browseActionContainer}
                     containerStyle={styles.browseActionGroupSurface}

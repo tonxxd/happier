@@ -144,12 +144,15 @@ const SessionsListWrapperContent = React.memo((props: { pathname: string; surfac
         () => readSessionIdFromPathname(surfaceRoutePathname),
         [surfaceRoutePathname],
     );
-    const paneStateStorageKindRef = React.useRef<typeof storageKind | null>(null);
-    const paneStateSourceScopeKeyRef = React.useRef<string | null>(null);
-    const [paneState, setPaneState] = React.useState<SessionsListPaneState>(EMPTY_SESSIONS_LIST_PANE_STATE);
+    // The list a pane state belongs to is part of the state: two empty lists hold equal content, and
+    // switching between them must still render the one now selected.
+    const [ownedPaneState, setOwnedPaneState] = React.useState<Readonly<{
+        paneState: SessionsListPaneState;
+        storageKind: typeof storageKind | null;
+        sourceScopeKey: string | null;
+    }>>({ paneState: EMPTY_SESSIONS_LIST_PANE_STATE, storageKind: null, sourceScopeKey: null });
+    const paneState = ownedPaneState.paneState;
     const handlePaneState = React.useCallback((nextPaneState: SessionsListPaneState) => {
-        paneStateStorageKindRef.current = storageKind;
-        paneStateSourceScopeKeyRef.current = sourceScopeKey;
         retainSessionListPaneSnapshot({
             activeSessionId: routeActiveSessionId,
             paneState: nextPaneState,
@@ -157,17 +160,19 @@ const SessionsListWrapperContent = React.memo((props: { pathname: string; surfac
             sourceScopeKey,
             storageKind,
         });
-        setPaneState((currentPaneState) => (
-            areRetainedSessionListPaneStatesEqual(currentPaneState, nextPaneState)
-                ? currentPaneState
-                : nextPaneState
+        setOwnedPaneState((current) => (
+            current.storageKind === storageKind
+            && current.sourceScopeKey === sourceScopeKey
+            && areRetainedSessionListPaneStatesEqual(current.paneState, nextPaneState)
+                ? current
+                : { paneState: nextPaneState, storageKind, sourceScopeKey }
         ));
     }, [pathname, routeActiveSessionId, sourceScopeKey, storageKind]);
     React.useEffect(() => {
         if (surfaceOwnership.dataActive) return;
         if (
-            paneStateStorageKindRef.current === storageKind
-            && paneStateSourceScopeKeyRef.current === sourceScopeKey
+            ownedPaneState.storageKind === storageKind
+            && ownedPaneState.sourceScopeKey === sourceScopeKey
         ) {
             retainSessionListPaneSnapshot({
                 activeSessionId: foregroundRouteSessionId,
@@ -178,15 +183,15 @@ const SessionsListWrapperContent = React.memo((props: { pathname: string; surfac
             });
         }
         updateRetainedSessionListPaneActiveSessionId({ pathname, sourceScopeKey, storageKind }, foregroundRouteSessionId);
-    }, [foregroundRouteSessionId, paneState, pathname, sourceScopeKey, storageKind, surfaceOwnership.dataActive]);
+    }, [foregroundRouteSessionId, ownedPaneState, paneState, pathname, sourceScopeKey, storageKind, surfaceOwnership.dataActive]);
     const retainedPaneStateForActivationCandidate = surfaceOwnership.dataActive
         ? readRetainedSessionListPaneSnapshot({ pathname, sourceScopeKey, storageKind })
         : null;
     const retainedPaneStateForActivation = retainedPaneStateForActivationCandidate;
-    const paneStateMatchesSource = paneStateSourceScopeKeyRef.current === null
-        || paneStateSourceScopeKeyRef.current === sourceScopeKey;
-    const paneStateMatchesStorageKind = paneStateStorageKindRef.current === null
-        || paneStateStorageKindRef.current === storageKind;
+    const paneStateMatchesSource = ownedPaneState.sourceScopeKey === null
+        || ownedPaneState.sourceScopeKey === sourceScopeKey;
+    const paneStateMatchesStorageKind = ownedPaneState.storageKind === null
+        || ownedPaneState.storageKind === storageKind;
     const previousSurfaceDataActiveRef = React.useRef(surfaceOwnership.dataActive);
     const isReactivatingRetainedSurface = surfaceOwnership.dataActive
         && previousSurfaceDataActiveRef.current === false;
@@ -224,6 +229,7 @@ const SessionsListWrapperContent = React.memo((props: { pathname: string; surfac
             directSessionsEnabled={directSessionsEnabled}
             storageKind={activeTab}
             onSelectStorageKind={setStorageKind}
+            listHasNoHeader={sessionListViewData !== null && visibleSessionCount === 0}
         />
     );
     const sessionListContent = React.useMemo(

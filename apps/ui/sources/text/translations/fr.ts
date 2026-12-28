@@ -6697,6 +6697,8 @@ export const fr: TranslationStructure = {
         workingSectionTitle: 'En cours',
         hideInactiveSessions: 'Masquer les sessions inactives',
         showInactiveSessions: 'Afficher les sessions inactives',
+        showDirectSessions: 'Afficher les sessions directes',
+        showHappierSessions: 'Afficher les sessions Happier',
     },
 
     directSessions: {

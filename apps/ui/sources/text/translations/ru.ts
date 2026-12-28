@@ -6015,6 +6015,8 @@ export const ru: TranslationStructure = {
     workingSectionTitle: 'В работе',
     hideInactiveSessions: 'Скрыть неактивные сессии',
     showInactiveSessions: 'Показать неактивные сессии',
+    showDirectSessions: 'Показать прямые сессии',
+    showHappierSessions: 'Показать сессии Happier',
   },
 
   directSessions: {

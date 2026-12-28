@@ -20,9 +20,9 @@ vi.mock('@expo/vector-icons', () => ({
     Ionicons: 'Ionicons',
 }));
 
-vi.mock('@/components/sessions/shell/SessionListStorageTabsBar', () => ({
-    SessionListStorageTabsBar: (props: Record<string, unknown>) =>
-        React.createElement('SessionListStorageTabsBar', props),
+vi.mock('@/components/sessions/shell/sessionListViewMenu', () => ({
+    SessionListEmptyViewMenuButton: (props: Record<string, unknown>) =>
+        React.createElement('SessionListEmptyViewMenuButton', props),
 }));
 
 vi.mock('@/components/ui/lists/Item', () => ({
@@ -68,5 +68,40 @@ describe('SessionsListStorageChrome sidebar surface', () => {
         expect(browseSurfaceStyle.boxShadow).toBe('none');
         expect(browseSurfaceStyle.shadowOpacity).toBe(0);
         expect(browseSurfaceStyle.elevation).toBe(0);
+    });
+
+    async function renderChrome(props: Readonly<{ enabled?: boolean; kind: 'persisted' | 'direct'; empty?: boolean }>) {
+        const { SessionsListStorageChrome } = await import('./SessionsListStorageChrome');
+        const onSelect = vi.fn();
+        const screen = await renderScreen(
+            <SessionsListStorageChrome
+                directSessionsEnabled={props.enabled ?? true}
+                storageKind={props.kind}
+                onSelectStorageKind={onSelect}
+                listHasNoHeader={props.empty}
+            />,
+        );
+        return { screen, onSelect, menu: () => screen.findAllByType('SessionListEmptyViewMenuButton' as never)[0] };
+    }
+
+    it('takes no space above a Happier list, nor when Direct sessions are off', async () => {
+        expect((await renderChrome({ kind: 'persisted' })).screen.tree.toJSON()).toBeNull();
+        expect((await renderChrome({ enabled: false, kind: 'persisted', empty: true })).screen.tree.toJSON()).toBeNull();
+    });
+
+    it('returns from Direct to Happier with one tap, also when the Direct list is empty', async () => {
+        for (const empty of [false, true]) {
+            const { screen, onSelect } = await renderChrome({ kind: 'direct', empty });
+            await screen.pressByTestIdAsync('sessions-list-direct-filter');
+            expect(onSelect).toHaveBeenCalledWith('persisted');
+            expect(screen.findAllByType('Item' as never)[0]?.props.testID).toBe('direct-sessions-browse-button');
+        }
+    });
+
+    it('still offers Direct sessions from an empty Happier list', async () => {
+        const { menu, onSelect, screen } = await renderChrome({ kind: 'persisted', empty: true });
+        expect(screen.findByTestId('sessions-list-direct-filter')).toBeNull();
+        menu()?.props.directSessions.onShownChange(true);
+        expect(onSelect).toHaveBeenCalledWith('direct');
     });
 });

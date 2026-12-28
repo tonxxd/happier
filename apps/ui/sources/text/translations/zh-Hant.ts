@@ -6120,6 +6120,8 @@ const zhHantOverrides: DeepPartial<TranslationStructure> = {
         workingSectionTitle: '正在工作',
         hideInactiveSessions: '隱藏非使用中工作階段',
         showInactiveSessions: '顯示非使用中工作階段',
+        showDirectSessions: '顯示直接工作階段',
+        showHappierSessions: '顯示 Happier 工作階段',
     },
 
     directSessions: {

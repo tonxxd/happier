@@ -7424,6 +7424,8 @@ export const it: TranslationStructure = {
     workingSectionTitle: 'In lavorazione',
     hideInactiveSessions: 'Nascondi sessioni inattive',
     showInactiveSessions: 'Mostra sessioni inattive',
+    showDirectSessions: 'Mostra sessioni dirette',
+    showHappierSessions: 'Mostra sessioni Happier',
   },
 
   directSessions: {

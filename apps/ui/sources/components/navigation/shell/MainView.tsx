@@ -321,6 +321,7 @@ const SidebarMainViewContent = React.memo(function SidebarMainViewContent({
             directSessionsEnabled={directSessionsEnabled}
             storageKind={storageKind}
             onSelectStorageKind={setStorageKind}
+            listHasNoHeader={sessionListViewData !== null && visibleSessionCount === 0}
         />
     );
 

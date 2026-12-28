@@ -486,14 +486,15 @@ describe('MainView sidebar actions', () => {
         expect(() => renderedHeaderRight.findByProps({ testID: 'main-header-start-new-session' })).not.toThrow();
     });
 
-    it('renders direct session storage tabs in the sidebar empty state when direct sessions are enabled', async () => {
+    it('leads an empty Direct sidebar back to Happier in one tap', async () => {
         directSessionsFeatureState.enabled = true;
         localSettingsState.sessionsListStorageTab = 'direct';
 
         let tree: renderer.ReactTestRenderer | null = null;
         tree = (await renderScreen(<MainView variant="sidebar" />)).tree;
 
-        expect(() => tree!.findByProps({ testID: 'sessions-list-storage-tab:direct' })).not.toThrow();
+        expect(() => tree!.findByProps({ testID: 'sessions-list-direct-filter' })).not.toThrow();
+        expect(tree.root.findAll((node) => String(node.props.testID ?? '').startsWith('sessions-list-storage-tab'))).toEqual([]);
     });
 
     it('renders the browse direct sessions action in the sidebar empty state when the direct tab is active', async () => {

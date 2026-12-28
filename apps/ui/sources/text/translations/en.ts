@@ -6741,6 +6741,8 @@ export const en = {
         workingSectionTitle: 'Working',
         hideInactiveSessions: 'Hide inactive sessions',
         showInactiveSessions: 'Show inactive sessions',
+        showDirectSessions: 'Show Direct sessions',
+        showHappierSessions: 'Show Happier sessions',
     },
 
     directSessions: {

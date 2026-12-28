@@ -248,7 +248,7 @@ describe('SessionsListWrapper (empty state)', () => {
         await screen.unmount();
     });
 
-    it('shows storage tabs and uses the selected direct storage filter when direct sessions are enabled', async () => {
+    it('uses the selected direct storage filter when direct sessions are enabled', async () => {
         featureDecisionState.enabled = true;
         storageKindState.storageKind = 'direct';
         sessionListState.data = [{ type: 'session', session: { id: 'session-1' } }];
@@ -274,6 +274,23 @@ describe('SessionsListWrapper (empty state)', () => {
 
         expect(() => screen.findByType('SessionsListStorageChrome' as any)).not.toThrow();
         expect(screen.findByType('SessionsListStorageChrome' as any).props.storageKind).toBe('direct');
+
+        await screen.unmount();
+    });
+
+    it('leaves the loading state when switching between two lists that are both empty', async () => {
+        featureDecisionState.enabled = true;
+        storageKindState.storageKind = 'direct';
+        const { SessionsListWrapper } = await import('./SessionsListWrapper');
+        const screen = await renderScreen(<SessionsListWrapper pathname="/" surfaceRoutePathname="/" />);
+
+        // There and back: React may render once more after an unchanged update, which hides a stuck first switch.
+        for (const storageKind of ['persisted', 'direct', 'persisted'] as const) {
+            storageKindState.storageKind = storageKind;
+            await setRoutePathname(routeState.pathname === '/' ? '/settings' : '/');
+            expect(screen.findAllByType('SessionGettingStartedGuidance' as any)).toHaveLength(1);
+            expect(screen.findByType('SessionsListStorageChrome' as any).props.listHasNoHeader).toBe(true);
+        }
 
         await screen.unmount();
     });

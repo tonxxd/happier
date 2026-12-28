@@ -4,6 +4,7 @@ import { useUnistyles } from 'react-native-unistyles';
 
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/forms/dropdown/DropdownMenu';
 import { t } from '@/text';
+import { useSettingMutable } from '@/sync/domains/state/storage';
 import type { SessionFolderViewModeV1 } from './sessionFolderShellTypes';
 import type { SessionListFolderSortModeV1 } from '@/sync/domains/session/listing/sessionListFolderSortMode';
 import { Icon, ICON_SIZE } from '@/components/ui/icons/Icon';
@@ -31,6 +32,93 @@ function getOrderingModeTitle(mode: SessionListOrderingModeV1): string {
     return t('sessionsList.orderingMode.custom');
 }
 
+const DIRECT_SESSIONS_ACTION = 'toggle-direct-sessions';
+
+/** Present only when Direct sessions are available; the list shows Happier sessions otherwise. */
+export type SessionListDirectSessionsView = Readonly<{
+    shown: boolean;
+    onShownChange: (shown: boolean) => void;
+}>;
+
+function buildDirectSessionsItem(shown: boolean, colors: Readonly<{ icon: string; selected: string }>): DropdownMenuItem {
+    return {
+        id: DIRECT_SESSIONS_ACTION,
+        testID: 'session-list-show-direct-sessions',
+        category: t('sessionsList.filters'),
+        title: t('sessionsList.showDirectSessions'),
+        icon: <Icon name="terminal" size={ICON_SIZE.sm} color={colors.icon} />,
+        rightElement: shown ? <Icon name="check" size={ICON_SIZE.sm} color={colors.selected} /> : null,
+    };
+}
+
+function buildInactiveSessionsItem(hidden: boolean, iconColor: string): DropdownMenuItem {
+    return {
+        id: hidden ? 'show-inactive' : 'hide-inactive',
+        category: t('sessionsList.filters'),
+        title: hidden ? t('sessionsList.showInactiveSessions') : t('sessionsList.hideInactiveSessions'),
+        icon: <Icon name="funnel-simple" size={ICON_SIZE.sm} color={iconColor} />,
+    };
+}
+
+function SessionListViewMenuDropdown(props: Readonly<{
+    items: DropdownMenuItem[];
+    onSelect: (itemId: string) => void;
+    selectedId: string | null;
+    iconColor: string;
+}>) {
+    const [open, setOpen] = React.useState(false);
+    return (
+        <DropdownMenu
+            open={open}
+            onOpenChange={setOpen}
+            items={props.items}
+            onSelect={props.onSelect}
+            selectedId={props.selectedId}
+            placement="left"
+            variant="slim"
+            matchTriggerWidth={false}
+            maxWidthCap={260}
+            showCategoryTitles={true}
+            popoverPortalWebTarget="body"
+            trigger={({ toggle }) => (
+                <Pressable
+                    testID="session-list-ordering-menu-trigger"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('sessionsList.viewOptions')}
+                    onPress={(event) => {
+                        event?.stopPropagation?.();
+                        toggle();
+                    }}
+                    hitSlop={8}
+                >
+                    <Icon name="funnel-simple" size={ICON_SIZE.sm} color={props.iconColor} />
+                </Pressable>
+            )}
+        />
+    );
+}
+
+/** View options for a list with no section header to carry them: only the choices that can fill it. */
+export function SessionListEmptyViewMenuButton(props: Readonly<{ directSessions: SessionListDirectSessionsView }>) {
+    const { theme } = useUnistyles();
+    const [hideInactiveSessions, setHideInactiveSessions] = useSettingMutable('hideInactiveSessions');
+    const iconColor = theme.colors.text.secondary;
+    return (
+        <SessionListViewMenuDropdown
+            items={[
+                buildInactiveSessionsItem(hideInactiveSessions, iconColor),
+                buildDirectSessionsItem(props.directSessions.shown, { icon: iconColor, selected: theme.colors.accent.blue }),
+            ]}
+            onSelect={(itemId) => {
+                if (itemId === DIRECT_SESSIONS_ACTION) props.directSessions.onShownChange(!props.directSessions.shown);
+                else setHideInactiveSessions(itemId === 'hide-inactive');
+            }}
+            selectedId={null}
+            iconColor={iconColor}
+        />
+    );
+}
+
 export function SessionListViewMenuButton(props: Readonly<{
     folderViewMode: SessionFolderViewModeV1;
     onFolderViewModeChange: (mode: SessionFolderViewModeV1) => void;
@@ -40,10 +128,10 @@ export function SessionListViewMenuButton(props: Readonly<{
     onFolderSortModeChange: (mode: SessionListFolderSortModeV1) => void;
     hideInactiveSessions: boolean;
     onHideInactiveSessionsChange: (next: boolean) => void;
+    directSessions?: SessionListDirectSessionsView;
     disabled?: boolean;
 }>) {
     const { theme } = useUnistyles();
-    const [open, setOpen] = React.useState(false);
     const iconColor = props.disabled ? theme.colors.text.tertiary : theme.colors.text.secondary;
     const selectedIconColor = theme.colors.accent.blue;
     const effectiveFolderSortMode = resolveEffectiveSessionListFolderSortMode({
@@ -105,18 +193,15 @@ export function SessionListViewMenuButton(props: Readonly<{
                 ? <Icon name="check" size={ICON_SIZE.sm} color={selectedIconColor} />
                 : null,
         },
-        {
-            id: props.hideInactiveSessions ? 'show-inactive' : 'hide-inactive',
-            category: t('sessionsList.filters'),
-            title: props.hideInactiveSessions
-                ? t('sessionsList.showInactiveSessions')
-                : t('sessionsList.hideInactiveSessions'),
-            icon: <Icon name="funnel-simple" size={ICON_SIZE.sm} color={iconColor} />,
-        },
+        buildInactiveSessionsItem(props.hideInactiveSessions, iconColor),
+        ...(props.directSessions
+            ? [buildDirectSessionsItem(props.directSessions.shown, { icon: iconColor, selected: selectedIconColor })]
+            : []),
     ], [
         effectiveFolderSortMode,
         folderSortLockedByOrdering,
         iconColor,
+        props.directSessions,
         props.disabled,
         props.folderViewMode,
         props.hideInactiveSessions,
@@ -150,36 +235,19 @@ export function SessionListViewMenuButton(props: Readonly<{
         }
         if (itemId === 'show-inactive') {
             props.onHideInactiveSessionsChange(false);
+            return;
+        }
+        if (itemId === DIRECT_SESSIONS_ACTION) {
+            props.directSessions?.onShownChange(!props.directSessions.shown);
         }
     }, [props]);
 
     return (
-        <DropdownMenu
-            open={open}
-            onOpenChange={setOpen}
+        <SessionListViewMenuDropdown
             items={items}
             onSelect={handleSelect}
             selectedId={props.folderViewMode === 'tree' ? 'folder-view-tree' : 'folder-view-off'}
-            placement="left"
-            variant="slim"
-            matchTriggerWidth={false}
-            maxWidthCap={260}
-            showCategoryTitles={true}
-            popoverPortalWebTarget="body"
-            trigger={({ toggle }) => (
-                <Pressable
-                    testID="session-list-ordering-menu-trigger"
-                    accessibilityRole="button"
-                    accessibilityLabel={t('sessionsList.viewOptions')}
-                    onPress={(event) => {
-                        event?.stopPropagation?.();
-                        toggle();
-                    }}
-                    hitSlop={8}
-                >
-                    <Icon name="funnel-simple" size={ICON_SIZE.sm} color={iconColor} />
-                </Pressable>
-            )}
+            iconColor={iconColor}
         />
     );
 }

@@ -7190,6 +7190,8 @@ export const pt: TranslationStructure = {
     workingSectionTitle: 'Trabalhando',
     hideInactiveSessions: 'Ocultar sessões inativas',
     showInactiveSessions: 'Mostrar sessões inativas',
+    showDirectSessions: 'Mostrar sessões diretas',
+    showHappierSessions: 'Mostrar sessões do Happier',
   },
 
   directSessions: {

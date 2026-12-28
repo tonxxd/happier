@@ -6710,6 +6710,8 @@ export const de: TranslationStructure = {
         workingSectionTitle: 'Arbeitet',
         hideInactiveSessions: 'Inaktive Sessions ausblenden',
         showInactiveSessions: 'Inaktive Sessions zeigen',
+        showDirectSessions: 'Direkte Sessions zeigen',
+        showHappierSessions: 'Happier-Sessions zeigen',
     },
 
     directSessions: {

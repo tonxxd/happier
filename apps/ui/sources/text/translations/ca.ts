@@ -6711,6 +6711,8 @@ deps: {
         workingSectionTitle: 'Treballant',
         hideInactiveSessions: 'Amaga sessions inactives',
         showInactiveSessions: 'Mostra sessions inactives',
+        showDirectSessions: 'Mostra sessions directes',
+        showHappierSessions: 'Mostra sessions de Happier',
     },
 
     directSessions: {

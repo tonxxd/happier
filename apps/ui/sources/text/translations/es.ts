@@ -7072,6 +7072,8 @@ export const es: TranslationStructure = {
     workingSectionTitle: 'Trabajando',
     hideInactiveSessions: 'Ocultar sesiones inactivas',
     showInactiveSessions: 'Mostrar sesiones inactivas',
+    showDirectSessions: 'Mostrar sesiones directas',
+    showHappierSessions: 'Mostrar sesiones de Happier',
   },
 
   directSessions: {

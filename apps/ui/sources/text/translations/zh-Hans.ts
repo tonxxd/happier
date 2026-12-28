@@ -6872,6 +6872,8 @@ export const zhHans: TranslationStructure = {
     workingSectionTitle: '正在工作',
     hideInactiveSessions: '隐藏非活动会话',
     showInactiveSessions: '显示非活动会话',
+    showDirectSessions: '显示直连会话',
+    showHappierSessions: '显示 Happier 会话',
   },
 
   directSessions: {

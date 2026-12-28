@@ -80,6 +80,7 @@ import {
     type SessionListRowStoreSubscriptionScope,
 } from './row/sessionListVisibleRowStoreScopes';
 import { treeRowId } from './drop-resolution/treeRowId';
+import { useSessionListStorageKind } from '@/components/sessions/model/useSessionListStorageKind';
 import { SessionListViewMenuButton } from './sessionListViewMenu';
 import { buildNewSessionTempDataFromSessionConfiguration } from '@/components/sessions/authoring/draft/sessionConfigurationSeed';
 import { storeTempData } from '@/utils/sessions/tempDataStore';
@@ -1843,6 +1844,11 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
             />
         ) : null
     ), [memorySearch.isSearchingMemory, theme.colors.text.secondary]);
+    const { directSessionsEnabled, storageKind: listedStorageKind, setStorageKind } = useSessionListStorageKind();
+    const directSessionsView = React.useMemo(() => (directSessionsEnabled ? {
+        shown: listedStorageKind === 'direct',
+        onShownChange: (shown: boolean) => setStorageKind(shown ? 'direct' : 'persisted'),
+    } : undefined), [directSessionsEnabled, listedStorageKind, setStorageKind]);
     const renderHeaderControls = React.useCallback(() => {
         const menu = (
             <SessionListViewMenuButton
@@ -1854,6 +1860,7 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
                 onFolderSortModeChange={setSessionListFolderSortModeV1}
                 hideInactiveSessions={hideInactiveSessions}
                 onHideInactiveSessionsChange={setHideInactiveSessions}
+                directSessions={directSessionsView}
                 disabled={!folderActionsEnabled}
             />
         );
@@ -1882,6 +1889,7 @@ export const SessionsListContent = React.memo(function SessionsListContent(props
         setSessionListFolderSortModeV1,
         setHideInactiveSessions,
         setSessionFolderViewModeV1,
+        directSessionsView,
     ]);
     const renderHeaderItem = React.useCallback((item: Extract<SessionListViewItem, { type: 'header' }>, index: number) => {
         const headerTestId = item.headerKind === 'project'
