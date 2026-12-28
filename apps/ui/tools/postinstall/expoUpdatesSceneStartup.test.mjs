@@ -156,7 +156,9 @@ test('Expo Updates completes a headless root for later scene attachment and pres
     const target = path.join(temporary, 'node_modules/expo-updates', handlerPath);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(path.join(uiDir, 'node_modules/expo-updates', handlerPath), target);
-    const patch = fs.readFileSync(path.join(uiDir, 'patches/expo-updates+29.0.16.patch'), 'utf8');
+    // The same patch file also changes Android sources, which this fixture does not copy.
+    const patch = fs.readFileSync(path.join(uiDir, 'patches/expo-updates+29.0.16.patch'), 'utf8')
+      .split(/^(?=diff --git )/m).filter((section) => section.includes(handlerPath)).join('');
     const applyPatch = (args) => spawnSync('patch', ['--batch', ...args, '-p1', '-d', temporary], { input: patch, encoding: 'utf8' });
     const applied = applyPatch(['--forward']);
     if (applied.status !== 0) {
