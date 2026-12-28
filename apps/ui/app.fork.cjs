@@ -10,7 +10,8 @@ module.exports = ({ baseConfig }) => {
 
     return {
         name: 'Happier Lite',
-        slug: 'happier-lite',
+        // Expo refuses updates unless this matches the slug of the project behind EAS_PROJECT_ID.
+        slug: process.env.EXPO_APP_SLUG || 'happier-lite',
         scheme: 'happier-lite',
         icon: './sources/assets/images/fork/icon.png',
         ...(hasOwnExpoProject ? {} : { updates: { enabled: false, checkAutomatically: 'NEVER' } }),
