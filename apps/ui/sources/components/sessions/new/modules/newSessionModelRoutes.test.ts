@@ -27,7 +27,7 @@ function codexProfile(id: string, name: string): AIBackendProfile {
         id,
         name,
         isBuiltIn: false,
-        compatibility: { claude: false, codex: true },
+        compatibility: { claude: false, codex: true, opencode: false },
         compatibilityByTargetKey: {},
         defaultEnabled: true,
     } as AIBackendProfile;
@@ -57,5 +57,27 @@ describe('resolveNewSessionModelRoutes', () => {
         }).map((route) => route.profileId)).toEqual([null, 'open-models']);
         expect(resolveNewSessionModelRoutes({ entries, useProfiles: false, profiles })
             .map((route) => route.profileId)).toEqual([null, null]);
+    });
+
+    it('offers the engines with a configured account on every computer, whatever is installed there', () => {
+        const all = [...entries, entry('opencode', 'OpenCode')];
+        const routesOn = (installed: readonly string[], connected: readonly string[], withProfiles: boolean, selected = 'agent:claude') => (
+            resolveNewSessionModelRoutes({
+                entries: all,
+                useProfiles: withProfiles,
+                profiles,
+                selectedBackendTargetKey: selected,
+                isInstalled: ({ targetKey }) => installed.includes(targetKey),
+                hasConnectedAccount: ({ targetKey }) => connected.includes(targetKey),
+            }).map((route) => [route.entry.targetKey, route.profileId])
+        );
+        const expected = [['agent:claude', null], ['agent:codex', 'work'], ['agent:codex', 'open-models']];
+        expect(routesOn(['agent:claude', 'agent:codex'], ['agent:claude'], true)).toEqual(expected);
+        expect(routesOn(['agent:opencode'], ['agent:claude'], true)).toEqual(expected);
+        // The engine in use never drops out of its own list.
+        expect(routesOn(['agent:claude'], [], true)).toEqual(expected);
+        expect(routesOn([], ['agent:claude'], true, 'agent:opencode')).toEqual([...expected, ['agent:opencode', null]]);
+        // Without any configured account, the computer's own logins are all there is.
+        expect(routesOn(['agent:opencode'], [], false)).toEqual([['agent:claude', null], ['agent:opencode', null]]);
     });
 });

@@ -87,6 +87,31 @@ function buildAgentPickerHookParams(overrides: Partial<Parameters<typeof useNewS
     };
 }
 
+const connectedClaudeAccount = {
+    connectedServicesFeatureEnabled: true,
+    connectedServicesAccountGroupsFeatureEnabled: true,
+    accountProfileConnectedServicesV2: [{
+        serviceId: 'claude-subscription',
+        profiles: [{
+            profileId: 'member',
+            status: 'connected',
+            kind: 'oauth',
+            providerEmail: null,
+            providerAccountId: null,
+            expiresAt: null,
+            lastUsedAt: null,
+            health: null,
+        }],
+        groups: [{
+            groupId: 'pool',
+            displayName: 'Pool',
+            activeProfileId: 'member',
+            generation: 1,
+            memberProfileIds: ['member'],
+        }],
+    }] satisfies AccountProfile['connectedServicesV2'],
+};
+
 describe('useNewSessionAgentPickerControls', () => {
     afterEach(() => {
         vi.clearAllMocks();
@@ -123,6 +148,9 @@ describe('useNewSessionAgentPickerControls', () => {
         const hook = await renderHook(() => useNewSessionAgentPickerControls(buildAgentPickerHookParams({
             useProfiles: true,
             profileMap: new Map([[profile.id, profile]]),
+            ...connectedClaudeAccount,
+            // Neither engine is on this computer; both have an account, so both stay on offer.
+            isBackendEntryInstalled: () => false,
             setBackendTarget,
             setModelMode: setModelMode as any,
             onSelectModelProfile,
@@ -147,7 +175,7 @@ describe('useNewSessionAgentPickerControls', () => {
         expect(onSelectModelProfile).toHaveBeenLastCalledWith(null);
     });
 
-    it('lists models from every engine present on the machine, signed in or not, plus the one in use', async () => {
+    it('without any configured account, lists models from every engine present on the machine, signed in or not, plus the one in use', async () => {
         const routesFor = async (selectedAgentId: string) => {
             const hook = await renderHook(() => useNewSessionAgentPickerControls(buildAgentPickerHookParams({
                 onSelectModelProfile: vi.fn(),

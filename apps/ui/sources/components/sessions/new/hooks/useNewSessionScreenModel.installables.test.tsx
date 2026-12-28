@@ -1,6 +1,6 @@
 import * as React from 'react';
 import renderer, { act } from 'react-test-renderer';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import { AcpCatalogSettingsV1Schema, buildBackendTargetKey, type AcpCatalogSettingsV1 } from '@happier-dev/protocol';
 import {
     flushHookEffects,
@@ -78,6 +78,7 @@ const cliAvailabilityState = vi.hoisted(() => ({
 
 const featureEnabledState = vi.hoisted(() => ({
     sessionsDirect: false,
+    connectedServices: false,
 }));
 const featureEnabledCalls = vi.hoisted(() => [] as Array<Readonly<{ featureId: string; scope: unknown }>>);
 const chromeSafeAreaInsetsState = vi.hoisted(() => ({
@@ -488,7 +489,9 @@ vi.mock('@/hooks/server/useAutomationsSupport', () => ({
 vi.mock('@/hooks/server/useFeatureEnabled', () => ({
     useFeatureEnabled: (featureId: string, scope?: unknown) => {
         featureEnabledCalls.push({ featureId, scope });
-        return featureId === 'sessions.direct' ? featureEnabledState.sessionsDirect : false;
+        if (featureId === 'sessions.direct') return featureEnabledState.sessionsDirect;
+        if (featureId.startsWith('connectedServices')) return featureEnabledState.connectedServices;
+        return false;
     },
 }));
 
@@ -738,6 +741,7 @@ describe('useNewSessionScreenModel (installables)', () => {
         };
         pendingFireAndForget.length = 0;
         featureEnabledState.sessionsDirect = false;
+        featureEnabledState.connectedServices = false;
         featureEnabledCalls.length = 0;
         preflightModelOptionsByTargetKeyState.value = {};
         preflightSessionModeOptionsByTargetKeyState.value = {};
@@ -921,8 +925,36 @@ describe('useNewSessionScreenModel (installables)', () => {
         enabledAgentIdsState.value = ['claude', 'codex', 'opencode'];
         cliAvailabilityState.value = {
             timestamp: 1,
-            available: { claude: true, codex: true, opencode: false },
+            // Only OpenCode is on this computer; Claude has a connected account and Codex a profile.
+            available: { claude: false, codex: false, opencode: true },
         } as any;
+        featureEnabledState.connectedServices = true;
+        const { getStorage } = await import('@/sync/domains/state/storageStore');
+        const previousProfile = getStorage().getState().profile;
+        onTestFinished(() => getStorage().setState({ profile: previousProfile }));
+        getStorage().setState({ profile: {
+            ...previousProfile,
+            connectedServicesV2: [{
+                serviceId: 'claude-subscription',
+                profiles: [{
+                    profileId: 'member',
+                    status: 'connected',
+                    kind: 'oauth',
+                    providerEmail: null,
+                    providerAccountId: null,
+                    expiresAt: null,
+                    lastUsedAt: null,
+                    health: null,
+                }],
+                groups: [{
+                    groupId: 'pool',
+                    displayName: 'Pool',
+                    activeProfileId: 'member',
+                    generation: 1,
+                    memberProfileIds: ['member'],
+                }],
+            }],
+        } });
 
         const hook = await renderNewSessionScreenModel();
         const readDetail = () => hook.getCurrent()?.simpleProps?.agentPickerOptions?.[0]?.renderDetailContent?.() as React.ReactElement<any>;

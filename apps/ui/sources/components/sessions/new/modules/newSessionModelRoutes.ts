@@ -19,12 +19,19 @@ export type NewSessionModelRoute = Readonly<{
  * An engine the user configured through their own profiles is offered once per such profile, so
  * choosing a model also chooses the account behind it. Any other engine is offered as-is.
  * Built-in profiles are templates rather than configured accounts and never create a route.
+ *
+ * Profiles and connected accounts belong to the user, not to a computer. Once any engine has one,
+ * only such engines are offered, so the list is the same on every computer. Without any, the list
+ * is what is installed on the selected computer. The engine in use is always listed.
  */
 export function resolveNewSessionModelRoutes(params: Readonly<{
     entries: readonly ResolvedBackendCatalogEntry[];
     useProfiles: boolean;
     profiles: Iterable<AIBackendProfile>;
     profileEnabledById?: Readonly<Record<string, boolean>> | null;
+    selectedBackendTargetKey?: string | null;
+    isInstalled?: (entry: ResolvedBackendCatalogEntry) => boolean;
+    hasConnectedAccount?: (entry: ResolvedBackendCatalogEntry) => boolean;
 }>): readonly NewSessionModelRoute[] {
     const profiles = params.useProfiles
         ? [...params.profiles].filter((profile) => (
@@ -32,8 +39,20 @@ export function resolveNewSessionModelRoutes(params: Readonly<{
         ))
         : [];
 
-    return params.entries.flatMap((entry): NewSessionModelRoute[] => {
-        const compatible = profiles.filter((profile) => isProfileCompatibleWithBackendTarget(profile, entry.target));
+    const candidates = params.entries.map((entry) => ({
+        entry,
+        compatible: profiles.filter((profile) => isProfileCompatibleWithBackendTarget(profile, entry.target)),
+    }));
+    const isConfigured = ({ entry, compatible }: typeof candidates[number]) => (
+        compatible.length > 0 || (params.hasConnectedAccount?.(entry) ?? true)
+    );
+    const anyConfigured = candidates.some(isConfigured);
+    const offered = candidates.filter((candidate) => (
+        candidate.entry.targetKey === params.selectedBackendTargetKey
+        || (anyConfigured ? isConfigured(candidate) : (params.isInstalled?.(candidate.entry) ?? true))
+    ));
+
+    return offered.flatMap(({ entry, compatible }): NewSessionModelRoute[] => {
         if (compatible.length === 0) {
             return [{ key: entry.targetKey, entry, profileId: null, description: entry.title }];
         }

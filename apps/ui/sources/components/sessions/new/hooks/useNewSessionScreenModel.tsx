@@ -146,6 +146,7 @@ import {
     writeNewSessionDraft,
     writeSessionDraftLocalSupplement,
 } from '@/sync/ops/sessionDrafts/sessionDraftRepository';
+import { isMachineOnline } from '@/utils/sessions/machineUtils';
 import { resolveNewSessionDraftRouteIdentity } from '@/components/sessions/new/navigation/newSessionDraftRouteIdentity';
 import {
     useNewSessionDraftHostSnapshot,
@@ -783,6 +784,12 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         if (!selectedMachineId) return null;
         return machines.find(m => m.id === selectedMachineId) ?? null;
     }, [selectedMachineId, machines]);
+    const otherMachineIdsKey = machines
+        .filter((machine) => machine.id !== selectedMachineId && isMachineOnline(machine))
+        .map((machine) => machine.id)
+        .sort()
+        .join('\n');
+    const otherMachineIds = React.useMemo(() => otherMachineIdsKey.split('\n').filter(Boolean), [otherMachineIdsKey]);
     const selectedMachineHomeDir = selectedMachine?.metadata?.homeDir ?? null;
     const composerWorkspace = React.useMemo(() => resolveNewSessionFileSuggestionScope({
         targetServerId, selectedMachineId, selectedMachineHomeDir, selectedPath,
@@ -1617,6 +1624,7 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
         getCompatibleProfileBackendEntries,
         isBackendEntrySelectable,
         isBackendEntryInstalled,
+        otherMachineIds,
         selectedBackendEntry,
         selectedBackendTargetKey,
         setBackendTarget,

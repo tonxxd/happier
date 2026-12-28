@@ -36,6 +36,7 @@ export type NewSessionAllModelsDetailProps = Readonly<{
     selectedModelId: string;
     selectedConfigOverrides: Readonly<Record<string, string>>;
     selectedMachineId: string | null;
+    otherMachineIds?: readonly string[];
     capabilityServerId: string;
     cwd: string | null;
     settings: Settings;
@@ -58,17 +59,24 @@ function resolveProviderId(route: NewSessionModelRoute): string {
         : route.entry.target.agentId;
 }
 
-/** Each route probes its own models, because the same engine lists different ones per profile. */
+const NO_MACHINE_IDS: readonly string[] = [];
+
+/**
+ * Each route probes its own models, because the same engine lists different ones per profile.
+ * Those models belong to the account, not the computer, so when the selected computer cannot read
+ * them (the engine or the profile's files are missing there) the next online one is asked.
+ */
 function RouteModelsCollector(props: Readonly<{
     route: NewSessionModelRoute;
     selectedMachineId: string | null;
+    otherMachineIds: readonly string[];
     capabilityServerId: string;
     cwd: string | null;
     settings: Settings;
     connectedServices: ConnectedServiceBindingsV1 | null;
     onModels: (routeKey: string, value: RouteModels) => void;
 }>) {
-    const { route, onModels } = props;
+    const { route, onModels, otherMachineIds } = props;
     const probeContext = React.useMemo(() => resolveNewSessionCapabilityProbeContext({
         backendTarget: route.entry.target,
         settings: props.settings,
@@ -83,22 +91,34 @@ function RouteModelsCollector(props: Readonly<{
         connectedServices: props.connectedServices,
     });
 
+    // A failed read still carries the engine's generic list, but no time of a successful read.
+    const neverRead = probe.error && probe.refreshedAt === null;
+    const asksNextMachine = neverRead && otherMachineIds.length > 0;
+
     // Without a probed list, `modelOptions` is the engine's generic catalog. Under a profile that
     // would advertise another account's models, so nothing is listed until the probe answers and
     // only the engine default is offered when it fails.
     const models = React.useMemo(() => (
         route.profileId !== null
-        && preflightModels === null
+        && (preflightModels === null || neverRead)
         && getAgentCore(route.entry.providerAgentId).model.dynamicProbe !== 'static-only'
             ? (probe.error ? modelOptions.filter((option) => option.value === DEFAULT_MODEL_ID) : [])
             : resolveListedModelOptions(modelOptions)
-    ), [modelOptions, preflightModels, probe.error, route]);
+    ), [modelOptions, neverRead, preflightModels, probe.error, route]);
 
     React.useEffect(() => {
-        onModels(route.key, { models, probe });
-    }, [models, onModels, probe, route.key]);
+        if (!asksNextMachine) onModels(route.key, { models, probe });
+    }, [asksNextMachine, models, onModels, probe, route.key]);
 
-    return null;
+    return asksNextMachine ? (
+        <RouteModelsCollector
+            {...props}
+            selectedMachineId={otherMachineIds[0]!}
+            otherMachineIds={otherMachineIds.slice(1)}
+            // A folder on the selected computer means nothing on another one.
+            cwd={null}
+        />
+    ) : null;
 }
 
 export function NewSessionAllModelsDetail(props: NewSessionAllModelsDetailProps) {
@@ -156,6 +176,7 @@ export function NewSessionAllModelsDetail(props: NewSessionAllModelsDetailProps)
                     key={route.key}
                     route={route}
                     selectedMachineId={props.selectedMachineId}
+                    otherMachineIds={props.otherMachineIds ?? NO_MACHINE_IDS}
                     capabilityServerId={props.capabilityServerId}
                     cwd={props.cwd}
                     settings={props.settings}

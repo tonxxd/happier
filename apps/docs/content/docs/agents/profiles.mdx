@@ -101,6 +101,15 @@ After the session starts, the chosen profile is shown in **Session Info → AI P
 
 Configured ACP backends participate in this flow the same way built-in backends do. If a profile is intended for one specific backend, Happier preserves that relationship directly.
 
+## Use one profile on several machines
+
+Happier syncs the profile, not the files it points to. When a variable holds a path, start it with
+`${HOME}` instead of a full home directory, for example `CODEX_HOME=${HOME}/.codex-work`. The machine
+that runs the session fills in its own home directory, so one profile works on Linux and macOS.
+
+Put the folder itself on every machine that should use the profile. Inside it, prefer relative paths:
+in Codex's `config.toml`, `model_catalog_json = "model-catalog.json"` is read from the same folder.
+
 ## Use profiles in the CLI
 
 The CLI reads the same account settings as the app, so the same saved custom profiles are available there after login.

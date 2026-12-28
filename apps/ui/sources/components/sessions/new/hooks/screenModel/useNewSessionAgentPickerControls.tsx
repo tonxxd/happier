@@ -252,6 +252,8 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
     isBackendEntrySelectable: (entry: ResolvedBackendCatalogEntry) => boolean;
     /** Whether the engine is present on the machine, whatever its login state. */
     isBackendEntryInstalled?: (entry: ResolvedBackendCatalogEntry) => boolean;
+    /** Other online computers, asked for a model list the selected one cannot read. */
+    otherMachineIds?: readonly string[];
     selectedBackendEntry: ResolvedBackendCatalogEntry | null;
     selectedBackendTargetKey: string;
     setBackendTarget: React.Dispatch<React.SetStateAction<BackendTargetRefV1>>;
@@ -550,13 +552,14 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
         params.setFavoriteModelSelections,
     ]);
 
-    // Models come from engines on the machine. Their default login is not checked: profiles and
-    // connected accounts bring their own. The engine in use stays listed while detection runs.
+    // A default login is not checked: profiles and connected accounts bring their own.
     const modelRoutes = React.useMemo(() => (params.onSelectModelProfile ? resolveNewSessionModelRoutes({
-        entries: params.resolvedBackendEntries.filter((entry) => (
-            entry.targetKey === params.selectedBackendTargetKey
-            || (params.isBackendEntryInstalled?.(entry) ?? true)
-        )),
+        entries: params.resolvedBackendEntries,
+        selectedBackendTargetKey: params.selectedBackendTargetKey,
+        isInstalled: params.isBackendEntryInstalled,
+        hasConnectedAccount: (entry) => Object.values(
+            resolveConnectedServicesForEntry(entry, null)?.bindingsByServiceId ?? {},
+        ).some((binding) => binding?.source === 'connected'),
         useProfiles: params.useProfiles,
         profiles: params.profileMap.values(),
         profileEnabledById: params.settings.profileEnabledById,
@@ -568,6 +571,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
         params.selectedBackendTargetKey,
         params.settings.profileEnabledById,
         params.useProfiles,
+        resolveConnectedServicesForEntry,
     ]);
     const handleSelectRouteModel = React.useCallback((
         route: NewSessionModelRoute,
@@ -601,6 +605,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
                     'new-session-all-models',
                     params.capabilityServerId,
                     params.selectedMachineId ?? '',
+                    stableJsonStringify(params.otherMachineIds ?? []),
                     params.selectedPath ?? '',
                     stableJsonStringify(modelRoutes.map((route) => [route.key, route.description])),
                     stableJsonStringify(connectedServicesByRouteKey),
@@ -616,6 +621,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
                             selectedModelId={selection.selectedModelId}
                             selectedConfigOverrides={getEngineSelectionForTargetKey(selection.selectedBackendTargetKey).configOverrides}
                             selectedMachineId={params.selectedMachineId}
+                            otherMachineIds={params.otherMachineIds}
                             capabilityServerId={params.capabilityServerId}
                             cwd={params.selectedPath}
                             settings={params.settings}
@@ -790,6 +796,7 @@ export function useNewSessionAgentPickerControls(rawParams: Readonly<{
         params.favoriteModelSelections,
         params.isBackendEntrySelectable,
         params.modelMode,
+        params.otherMachineIds,
         params.refreshProbe,
         params.resolvedBackendEntries,
         params.selectedBackendEntry?.targetKey,

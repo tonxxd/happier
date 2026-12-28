@@ -41,6 +41,17 @@ The list is capability-aware:
 
 If only one engine is available, Happier can skip most of the picker chrome and use that engine directly.
 
+### The same list on every machine
+
+Profiles and connected accounts belong to you, not to a machine. Once an engine has a custom profile
+or a connected account, the new-session list offers only such engines, and offers them whichever
+machine you select. Without any, it offers the engines installed on the selected machine. The engine
+in use is always listed.
+
+If the selected machine cannot report an engine's models, Happier shows what your next online machine
+reports. Starting the session still needs that engine, and any files the profile points to, on the
+machine you selected. See [Use one profile on several machines](/agents/profiles#use-one-profile-on-several-machines).
+
 ## Choose a model
 
 Until you choose a model, Happier sets no override and the provider CLI/runtime decides from its own settings. The composer chip then names the model the session is really on, or the engine until the runtime reports one, and the picker marks that model as the current one.

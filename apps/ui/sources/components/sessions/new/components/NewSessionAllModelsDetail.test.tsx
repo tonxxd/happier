@@ -22,7 +22,7 @@ installNewSessionComponentsCommonModuleMocks({
 
 vi.mock('@/agents/registry/AgentIcon', () => ({ AgentIcon: 'AgentIcon' }));
 
-type Probe = Readonly<{ models: readonly ModelOption[] | null; phase?: 'idle' | 'loading'; error?: boolean }>;
+type Probe = Readonly<{ models: readonly ModelOption[] | null; phase?: 'idle' | 'loading'; error?: boolean; refreshedAt?: number }>;
 const probes = vi.hoisted(() => ({ byProfileId: {} as Record<string, unknown> }));
 const GENERIC: readonly ModelOption[] = [
     { value: 'default', label: 'Default', description: '' },
@@ -32,13 +32,13 @@ const probeStates = new Map<unknown, unknown>();
 
 // The probe reads models from the daemon over the network.
 vi.mock('@/components/sessions/new/hooks/screenModel/useNewSessionPreflightModelsState', () => ({
-    useNewSessionPreflightModelsState: ({ profileId }: { profileId: string | null }) => {
-        const source = probes.byProfileId[String(profileId)] as Probe;
+    useNewSessionPreflightModelsState: ({ profileId, selectedMachineId }: { profileId: string | null; selectedMachineId: string }) => {
+        const source = (probes.byProfileId[`${profileId}@${selectedMachineId}`] ?? probes.byProfileId[String(profileId)]) as Probe;
         if (!probeStates.has(source)) {
             probeStates.set(source, {
                 modelOptions: source.models ?? GENERIC,
                 preflightModels: source.models ? { availableModels: [], supportsFreeform: false } : null,
-                probe: { phase: source.phase ?? 'idle', error: source.error ?? false },
+                probe: { phase: source.phase ?? 'idle', error: source.error ?? false, refreshedAt: source.refreshedAt ?? null },
             });
         }
         return probeStates.get(source);
@@ -61,7 +61,7 @@ function route(agentId: AgentId, profileId: string | null): NewSessionModelRoute
 
 const routes = [route('claude', null), route('codex', 'work'), route('codex', 'open')];
 
-async function renderDetail(onSelectModel = vi.fn()) {
+async function renderDetail(onSelectModel = vi.fn(), otherMachineIds: readonly string[] = []) {
     const { NewSessionAllModelsDetail } = await import('./NewSessionAllModelsDetail');
     const screen = await renderScreen(
         <NewSessionAllModelsDetail
@@ -71,6 +71,7 @@ async function renderDetail(onSelectModel = vi.fn()) {
             selectedModelId="opus"
             selectedConfigOverrides={{}}
             selectedMachineId="machine"
+            otherMachineIds={otherMachineIds}
             capabilityServerId="server"
             cwd={null}
             settings={settingsParse({})}
@@ -111,5 +112,17 @@ describe('NewSessionAllModelsDetail', () => {
         const { has } = await renderDetail();
         expect([has(1, 'generic'), has(1, 'default')]).toEqual([false, false]);
         expect([has(2, 'generic'), has(2, 'default')]).toEqual([false, true]);
+    });
+
+    it('lists what another computer reports when the selected one cannot read a route\'s models', async () => {
+        // The daemon answers a failed read with its generic list and no successful read time.
+        probes.byProfileId['open@machine'] = { models: GENERIC, error: true };
+        probes.byProfileId['work@machine'] = { models: [{ value: 'gpt-last-good', label: 'GPT', description: '' }], error: true, refreshedAt: 1 };
+        const alone = await renderDetail();
+        expect([alone.has(2, 'generic'), alone.has(2, 'default')]).toEqual([false, true]);
+
+        const { has } = await renderDetail(vi.fn(), ['offline-setup', 'server']);
+        expect([has(2, 'generic'), has(2, 'default'), has(2, 'qwen')]).toEqual([false, false, true]);
+        expect([has(1, 'gpt-last-good'), has(1, 'gpt')]).toEqual([true, false]);
     });
 });
