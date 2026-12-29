@@ -4,8 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - simple-composer
-      - mac-app
+      - lite
     paths:
       - 'apps/ui/**'
       - 'packages/**'
@@ -209,7 +208,9 @@ jobs:
             '{version: $version, pub_date: $date, platforms: {"darwin-aarch64": {url: $url, signature: $signature}}}' > latest.json
           gh release view mac-lite >/dev/null 2>&1 || gh release create mac-lite --prerelease --target "$GITHUB_SHA" \
             --title "Happier Lite for Mac" --notes "Unofficial build of this fork for Apple silicon. Installed copies update themselves from here."
-          gh release upload mac-lite "dist/$archive" "dist/Happier-Lite-$VERSION.dmg" --clobber
+          # The README links to the name without a version.
+          cp "dist/Happier-Lite-$VERSION.dmg" dist/Happier-Lite.dmg
+          gh release upload mac-lite "dist/$archive" "dist/Happier-Lite-$VERSION.dmg" dist/Happier-Lite.dmg --clobber
           gh release upload mac-lite latest.json --clobber
           gh release view mac-lite --json assets --jq '.assets[].name' |
             awk -v current="$VERSION" '/^Happier-Lite-/ && !index($0, current)' | sort -V | head -n -4 |

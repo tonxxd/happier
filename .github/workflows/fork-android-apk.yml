@@ -9,7 +9,7 @@ on:
         default: true
   push:
     branches:
-      - simple-composer
+      - lite
     paths:
       - 'apps/ui/**'
       - 'packages/**'
@@ -250,3 +250,33 @@ jobs:
           name: happier-lite-ota-${{ needs.plan.outputs.runtime }}
           path: dist/runtime.txt
           retention-days: 90
+
+  release:
+    name: Publish APK
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: happier-lite-android
+          path: dist
+
+      # The README links to this fixed name. Installed apps update themselves over the air.
+      - name: Publish
+        run: |
+          set -euo pipefail
+          cp dist/happier-lite-*.apk Happier-Lite.apk
+          notes="Unofficial build of this fork for Android. Build $GITHUB_RUN_NUMBER."
+          if gh release view android-lite >/dev/null 2>&1; then
+            gh release edit android-lite --notes "$notes"
+          else
+            gh release create android-lite --prerelease --target "$GITHUB_SHA" --title "Happier Lite for Android" --notes "$notes"
+          fi
+          gh release upload android-lite Happier-Lite.apk --clobber
