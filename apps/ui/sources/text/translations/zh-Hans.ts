@@ -7152,6 +7152,7 @@ export const zhHans: TranslationStructure = {
       files: '文件',
       plugins: '插件',
       sessions: '会话',
+      skydive: 'SkyDive',
       skills: '技能',
       commands: '命令',
     },

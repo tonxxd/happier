@@ -126,6 +126,7 @@ jobs:
         run: |
           # The Dock shows this picture while the app runs.
           cp src-tauri/icons/fork/dock.png src-tauri/icons/dock/dock-icon.png
+          node scripts/prepareSkydiveHelper.mjs
           node scripts/runTauriCli.mjs build --config src-tauri/tauri.fork.conf.json --config "$RUNNER_TEMP/version.json"
 
       - name: Check app

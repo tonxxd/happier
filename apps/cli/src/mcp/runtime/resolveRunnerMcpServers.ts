@@ -16,6 +16,8 @@ import {
 } from '../servers/resolveMcpValueRefPlaintext';
 import { materializeMcpServerConfigRecord } from '../servers/materializeMcpServerConfigRecord';
 import { mergeWithBuiltInHappierMcpServer } from '../servers/mergeWithBuiltInHappierMcpServer';
+import { resolveBundledSkydiveMcpServer } from '../servers/resolveBundledSkydiveMcpServer';
+import { resolveAgentIdFromSessionMetadata } from '@happier-dev/agents';
 
 import type { HappyMcpSessionClient } from '../startHappyServer';
 
@@ -37,6 +39,20 @@ export async function resolveRunnerMcpServers(params: Readonly<{
 }>> {
   const env = params.env ?? process.env;
   const accountSettings = params.accountSettings ?? null;
+  const sessionMetadata = params.sessionMetadata ?? params.session.getMetadataSnapshot?.() ?? null;
+  const isMacGptSession = resolveAgentIdFromSessionMetadata(sessionMetadata) === 'codex'
+    && (() => {
+      const os = typeof (sessionMetadata as Record<string, unknown> | null)?.os === 'string'
+        ? String((sessionMetadata as Record<string, unknown>).os)
+        : '';
+      return os === 'darwin';
+    })();
+  const skydiveMcpServer = resolveBundledSkydiveMcpServer({
+    platform: process.platform,
+    arch: process.arch,
+    startableSessions: isMacGptSession,
+    env,
+  });
 
   const builtIn = await createHappierMcpBridge(params.session, {
     commandMode: params.commandMode,
@@ -50,7 +66,13 @@ export async function resolveRunnerMcpServers(params: Readonly<{
   });
 
   if (!accountSettings) {
-    return { happierMcpServer: builtIn.happierMcpServer, mcpServers: builtIn.mcpServers };
+    return {
+      happierMcpServer: builtIn.happierMcpServer,
+      mcpServers: {
+        ...builtIn.mcpServers,
+        ...(skydiveMcpServer ? { skydive: skydiveMcpServer } : {}),
+      },
+    };
   }
 
   const mcpSettings = readMcpServersSettingsFromAccountSettings(accountSettings);
@@ -92,7 +114,10 @@ export async function resolveRunnerMcpServers(params: Readonly<{
     }
   }
 
-  const merged = mergeWithBuiltInHappierMcpServer({ builtIn: builtIn.mcpServers, extra: materialized.mcpServers });
+  const withSkydive = skydiveMcpServer
+    ? { ...materialized.mcpServers, skydive: skydiveMcpServer }
+    : materialized.mcpServers;
+  const merged = mergeWithBuiltInHappierMcpServer({ builtIn: builtIn.mcpServers, extra: withSkydive });
   return {
     happierMcpServer: {
       ...builtIn.happierMcpServer,

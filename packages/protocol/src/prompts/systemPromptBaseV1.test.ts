@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { HAPPIER_BASE_SYSTEM_PROMPT_ATTACHMENTS_V1, HAPPIER_BASE_SYSTEM_PROMPT_V1, buildHappierBaseSystemPromptV1 } from './systemPromptBaseV1.js';
+import {
+  HAPPIER_BASE_SYSTEM_PROMPT_ATTACHMENTS_V1,
+  HAPPIER_BASE_SYSTEM_PROMPT_SKYDIVE_V1,
+  HAPPIER_BASE_SYSTEM_PROMPT_V1,
+  buildHappierBaseSystemPromptV1,
+} from './systemPromptBaseV1.js';
 
 describe('HAPPIER_BASE_SYSTEM_PROMPT_V1', () => {
   it('documents inline @path workspace file references', () => {
@@ -36,6 +41,17 @@ describe('HAPPIER_BASE_SYSTEM_PROMPT_V1', () => {
   it('documents attachment blocks so referenced files are read before answering', () => {
     expect(HAPPIER_BASE_SYSTEM_PROMPT_V1).toContain('[attachments]');
     expect(HAPPIER_BASE_SYSTEM_PROMPT_V1).toContain('attachments block');
+  });
+
+  it('documents @SkyDive and the bundled Skydive MCP for GPT sessions', () => {
+    expect(HAPPIER_BASE_SYSTEM_PROMPT_SKYDIVE_V1).toContain('@SkyDive');
+    expect(HAPPIER_BASE_SYSTEM_PROMPT_SKYDIVE_V1).toContain('skydive_run');
+    expect(buildHappierBaseSystemPromptV1({
+      sessionMetadata: { os: 'darwin', flavor: 'codex', happierToolsEnabled: true },
+    })).toContain('# SkyDive');
+    expect(buildHappierBaseSystemPromptV1({
+      sessionMetadata: { os: 'darwin', flavor: 'claude', happierToolsEnabled: true },
+    })).not.toContain('@SkyDive');
   });
 
   it('states that relative attachment paths resolve against the session working directory', () => {

@@ -7488,6 +7488,7 @@ export const pt: TranslationStructure = {
       files: 'Arquivos',
       plugins: 'Plugins',
       sessions: 'Sessões',
+      skydive: 'SkyDive',
       skills: 'Habilidades',
       commands: 'Comandos',
     },

@@ -6973,6 +6973,7 @@ export const fr: TranslationStructure = {
             files: 'Fichiers',
             plugins: 'Plugins',
             sessions: 'Sessions',
+            skydive: 'SkyDive',
             skills: 'Skills',
             commands: 'Commandes',
         },

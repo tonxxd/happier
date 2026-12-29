@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { readNonBlankOpaqueIdentifier } from '@happier-dev/protocol';
+import { resolveAgentIdFromSessionMetadata } from '@happier-dev/agents';
 
 import {
     FileMentionSuggestion,
@@ -8,6 +9,7 @@ import {
 import { Icon } from '@/components/ui/icons/Icon';
 import type { FileSuggestionScope } from '@/sync/domains/input/fileSuggestionScope';
 import { searchFiles, type FileItem } from '@/sync/domains/input/suggestionFile';
+import { storage } from '@/sync/domains/state/storage';
 import {
     buildComposerSessionTokenSlug,
     readComposerSessionSuggestionItems,
@@ -95,6 +97,9 @@ export type ComposerSuggestionResolveContext = Readonly<{
     scopedQuery: string;
     /** The scope alias matched in the token, or null. */
     scope: string | null;
+    /** Launch/selection facts for composers that have no session yet. */
+    platformOs?: string | null;
+    agentId?: string | null;
     catalogs: ComposerSuggestionCatalogs;
     limit: number;
 }>;
@@ -199,6 +204,35 @@ async function resolveVendorPluginSuggestions(
         });
     }
     return out;
+}
+
+function isMacGptSession(sessionId: string | null, platformOs?: string | null, agentId?: string | null): boolean {
+    if (!sessionId) return platformOs === 'darwin' && agentId === 'codex';
+    const state = storage.getState() as { sessions?: Record<string, { metadata?: Record<string, unknown> }> } | null;
+    const session = state?.sessions?.[sessionId];
+    const metadata = session?.metadata ?? null;
+    if (!metadata) return false;
+    if (resolveAgentIdFromSessionMetadata(metadata) !== 'codex') return false;
+    if (metadata.os === 'darwin') return true;
+    const machineId = typeof metadata.machineId === 'string' ? metadata.machineId : '';
+    if (!machineId) return false;
+    const machines = (state as { machines?: Record<string, { metadata?: Record<string, unknown> }> } | null)?.machines;
+    return machines?.[machineId]?.metadata?.platform === 'darwin';
+}
+
+async function resolveSkydiveSuggestions(
+    context: ComposerSuggestionResolveContext,
+): Promise<readonly AutocompleteSuggestion[]> {
+    if (!isMacGptSession(context.sessionId, context.platformOs, context.agentId)) return [];
+    if (!matchesComposerSuggestionQuery('skydive', context.scopedQuery)
+        && !matchesComposerSuggestionQuery('SkyDive', context.scopedQuery)) return [];
+    return [{
+        kind: 'skydive',
+        key: 'skydive',
+        text: formatComposerSuggestionToken('@', 'SkyDive'),
+        label: 'SkyDive',
+        description: 'Hand this desktop task to Skydive on your Mac',
+    }];
 }
 
 async function resolveSkillSuggestions(
@@ -365,6 +399,13 @@ const COMPOSER_SUGGESTION_KIND_DEFINITIONS = {
         sectionTitleKey: 'agentInput.suggestionGroups.plugins',
         icon: () => React.createElement(Icon, { name: 'puzzle-piece', size: 16 }),
         resolve: resolveVendorPluginSuggestions,
+    },
+    skydive: {
+        id: 'skydive',
+        limit: 1,
+        sectionTitleKey: 'agentInput.suggestionGroups.skydive',
+        icon: () => React.createElement(Icon, { name: 'sparkle', size: 16 }),
+        resolve: resolveSkydiveSuggestions,
     },
     skill: {
         id: 'skill',

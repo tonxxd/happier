@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { prepareSkydiveHelper } from './prepareSkydiveHelper.mjs';
 
 import { ensureWorkspacePackagesBuiltForComponent as ensureWorkspacePackagesBuiltForComponentDefault } from '../../stack/scripts/utils/proc/pm.mjs';
 
@@ -152,6 +153,12 @@ export async function prepareTauriSidecar({
   await ensureTauriSidecarEntrypointFileImpl({
     srcTauriDir: join(uiDir, 'src-tauri'),
     bootstrapDistBinDir: join(bootstrapDir, 'dist', 'bin'),
+  });
+  await prepareSkydiveHelper({
+    repoRoot,
+    srcTauriDir: join(uiDir, 'src-tauri'),
+    targetArch: env.TAURI_ENV_TARGET_TRIPLE?.includes('x86_64') ? 'x64' : process.arch,
+    platform,
   });
   return result.status ?? 1;
 }

@@ -6985,6 +6985,7 @@ deps: {
             files: 'Fitxers',
             plugins: 'Connectors',
             sessions: 'Sessions',
+            skydive: 'SkyDive',
             skills: 'Habilitats',
             commands: 'Ordres',
         },

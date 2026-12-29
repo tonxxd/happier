@@ -7363,6 +7363,7 @@ export const ru: TranslationStructure = {
             files: 'Файлы',
             plugins: 'Плагины',
             sessions: 'Сессии',
+            skydive: 'SkyDive',
             skills: 'Навыки',
             commands: 'Команды',
         },

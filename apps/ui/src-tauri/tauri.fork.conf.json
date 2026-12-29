@@ -30,6 +30,7 @@
     "createUpdaterArtifacts": true,
     "targets": ["app", "dmg"],
     "externalBin": [],
+    "resources": ["binaries/happier-skydive-mcp"],
     "icon": [
       "icons/fork/32x32.png",
       "icons/fork/128x128.png",

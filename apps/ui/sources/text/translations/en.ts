@@ -7017,6 +7017,7 @@ export const en = {
             files: 'Files',
             plugins: 'Plugins',
             sessions: 'Sessions',
+            skydive: 'SkyDive',
             skills: 'Skills',
             commands: 'Commands',
         },

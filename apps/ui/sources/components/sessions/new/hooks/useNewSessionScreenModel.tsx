@@ -170,7 +170,7 @@ const RECENT_PATHS_DEFAULT_VISIBLE = 5;
 // would have named its server. It names that server directly instead (`targetServerId`, the
 // server this new session will spawn on), which keeps D-8's same-server rule exact rather than
 // approximate. The reference itself stays relative (`session:<id>`) and carries no server.
-const NEW_SESSION_COMPOSER_SUGGESTION_KINDS: readonly ComposerSuggestionKindId[] = ['file', 'session', 'skill', 'slashCommand'];
+const NEW_SESSION_COMPOSER_SUGGESTION_KINDS: readonly ComposerSuggestionKindId[] = ['file', 'session', 'skydive', 'skill', 'slashCommand'];
 const readAbsentComposerCatalogs = () => undefined;
 const subscribeAbsentComposerCatalogs = (_listener: () => void) => () => {};
 const styles = newSessionScreenStyles;
@@ -1169,7 +1169,9 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
             kinds: NEW_SESSION_COMPOSER_SUGGESTION_KINDS, serverId: targetServerId,
             workspace: composerWorkspace, catalogs: preflightComposerCatalogs,
             loadCatalogs: loadComposerCatalogs?.read, signal, onRows,
-        }), [composerWorkspace, loadComposerCatalogs, preflightComposerCatalogs, targetServerId],
+            platformOs: selectedMachine?.metadata?.platform ?? null,
+            agentId: agentType,
+        }), [composerWorkspace, loadComposerCatalogs, preflightComposerCatalogs, selectedMachine?.metadata?.platform, agentType, targetServerId],
     );
 
     // NOTE: we intentionally do NOT clear per-profile secret overrides when profile changes.

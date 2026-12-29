@@ -1,5 +1,6 @@
 import { trimIdent } from '../strings/trimIdent.js';
 import { isSessionHappierToolsEnabled } from '../mcpServers/sessionSelectionV1.js';
+import { readAgentRuntimeDescriptorV1 } from '../sessionMetadata/agentRuntimeDescriptorV1.js';
 import {
   isCodingPromptResponseOptionsEnabled,
   resolveCodingPromptBehaviorV1,
@@ -63,6 +64,14 @@ export const HAPPIER_BASE_SYSTEM_PROMPT_DIAGRAMS_V1 = trimIdent(`
   A \`mermaid\` code block in your Markdown reply renders as a diagram in Happier. Use one when a structure you changed or explained (architecture, data flow, before and after) is clearer as a diagram than as prose; otherwise answer in prose.
 `);
 
+export const HAPPIER_BASE_SYSTEM_PROMPT_SKYDIVE_V1 = trimIdent(`
+  # SkyDive
+
+  On a macOS session running Codex, when the user writes \`@SkyDive\` they are asking you to hand a real desktop task to OpenAI Skydive on this Mac through the bundled \`skydive\` MCP server.
+
+  Use \`skydive_status\` when you need to know whether it is ready, \`skydive_run\` for one complete desktop task, \`skydive_tasks\` to inspect the latest task record, and \`skydive_stop\` to stop the current session. Put the whole job in one \`skydive_run\` prompt, include what answer you need back, and do not ask Skydive for passwords, one-time codes, API keys, or card numbers. A submitted run only proves Skydive accepted the task; report its recorded state and result rather than assuming success.
+`);
+
 export const HAPPIER_BASE_SYSTEM_PROMPT_PLAN_STEPS_V1 = trimIdent(`
   # Plan steps
 
@@ -88,6 +97,17 @@ export function buildHappierBaseSystemPromptV1(args?: Readonly<{
   const behavior = resolveCodingPromptBehaviorV1(args?.settings);
   if (behavior.planStepsGuidance) blocks.push(HAPPIER_BASE_SYSTEM_PROMPT_PLAN_STEPS_V1);
   if (behavior.visualSuggestions) blocks.push(HAPPIER_BASE_SYSTEM_PROMPT_DIAGRAMS_V1);
+  const metadata = args?.sessionMetadata && typeof args.sessionMetadata === 'object'
+    ? args.sessionMetadata as Record<string, unknown>
+    : null;
+  const runtimeDescriptor = metadata ? readAgentRuntimeDescriptorV1(metadata.agentRuntimeDescriptorV1) : null;
+  const flavor = typeof metadata?.flavor === 'string' ? metadata.flavor.trim().toLowerCase() : '';
+  const isCodex = runtimeDescriptor?.providerId === 'codex'
+    || flavor === 'codex'
+    || (typeof metadata?.codexSessionId === 'string' && metadata.codexSessionId.trim().length > 0);
+  if (isSessionHappierToolsEnabled(args?.sessionMetadata) && isCodex && metadata?.os === 'darwin') {
+    blocks.push(HAPPIER_BASE_SYSTEM_PROMPT_SKYDIVE_V1);
+  }
   blocks.push(
     HAPPIER_BASE_SYSTEM_PROMPT_ATTACHMENTS_V1,
     HAPPIER_BASE_SYSTEM_PROMPT_LINKED_WORKSPACE_FILES_V1,

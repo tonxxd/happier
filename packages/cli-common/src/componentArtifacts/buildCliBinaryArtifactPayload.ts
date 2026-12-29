@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 import { CLI_BINARY_TARGETS, resolveCliToolsPlatformDir, resolveCurrentBinaryTarget, resolveExecutableName, type BinaryTarget } from './targets.js';
@@ -84,6 +85,25 @@ async function copyCliRuntimeTools(repoRoot: string, payloadDir: string, target:
     toolsDir: targetToolsDir,
     tools: target.os === 'windows' ? ['ripgrep'] : ['ripgrep', 'zellij'],
   });
+  if (target.os === 'darwin') {
+    const swiftSource = join(sourceToolsDir, 'skydive', 'happier-skydive-mcp.swift');
+    if (!existsSync(swiftSource)) {
+      await rm(targetArchivesDir, { recursive: true, force: true });
+      return;
+    }
+    const helperBasename = target.arch === 'x64'
+      ? 'happier-skydive-mcp-x64'
+      : 'happier-skydive-mcp';
+    const helperPath = join(targetToolsDir, 'unpacked', helperBasename);
+    const swiftArch = target.arch === 'x64' ? 'x86_64' : 'arm64';
+    const result = spawnSync('xcrun', [
+      'swiftc', '-O', '-target', `${swiftArch}-apple-macos13.0`, swiftSource, '-o', helperPath,
+    ], { stdio: 'inherit' });
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      throw new Error(`[component-artifacts] failed to compile Skydive MCP helper for ${target.os}-${target.arch}`);
+    }
+  }
   await rm(targetArchivesDir, { recursive: true, force: true });
 }
 

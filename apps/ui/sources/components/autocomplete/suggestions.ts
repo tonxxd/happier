@@ -95,6 +95,8 @@ export type GetSuggestionsOptions = Readonly<{
      * thread the signal down instead of widening this comment.
      */
     signal?: AbortSignal;
+    platformOs?: string | null;
+    agentId?: string | null;
 }>;
 
 function describeSuggestionFailure(reason: unknown): string {
@@ -210,6 +212,8 @@ type KindResolveArgs = Readonly<{
     catalogOverrides: ComposerSuggestionCatalogs | undefined;
     loadCatalogs: GetSuggestionsOptions['loadCatalogs'];
     signal: AbortSignal | undefined;
+    platformOs: string | null;
+    agentId: string | null;
 }>;
 
 /**
@@ -251,6 +255,8 @@ async function resolveKindCandidates(
         scope: args.scope,
         catalogs,
         limit: definition.limit,
+        platformOs: args.platformOs,
+        agentId: args.agentId,
     });
 }
 
@@ -287,6 +293,8 @@ export async function getSuggestions(
         catalogOverrides: options?.catalogs,
         loadCatalogs: options?.loadCatalogs,
         signal,
+        platformOs: options?.platformOs ?? null,
+        agentId: options?.agentId ?? null,
     };
 
     // Started once. Both settlement passes below observe THESE promises, so no kind

@@ -516,6 +516,7 @@ const sessionSubmitPort = createSyncBackedSubmitPort(sync);
 const SESSION_COMPOSER_SUGGESTION_KINDS: readonly ComposerSuggestionKindId[] = [
     'file',
     'vendorPlugin',
+    'skydive',
     // A reference is same-server only (D-8), and this host answers that from its own session.
     // The new-session composer offers `session` too, by declaring its spawn target instead
     // (`useNewSessionScreenModel`); the automation and participant composers do not, because

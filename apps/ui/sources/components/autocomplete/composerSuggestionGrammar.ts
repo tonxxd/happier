@@ -169,7 +169,7 @@ export function formatComposerSuggestionToken(trigger: ComposerSuggestionTrigger
     return `${trigger}"${value.replace(/"/g, '""')}"`;
 }
 
-export const COMPOSER_SUGGESTION_KIND_IDS = ['session', 'file', 'vendorPlugin', 'skill', 'slashCommand'] as const;
+export const COMPOSER_SUGGESTION_KIND_IDS = ['session', 'file', 'vendorPlugin', 'skydive', 'skill', 'slashCommand'] as const;
 
 export type ComposerSuggestionKindId = (typeof COMPOSER_SUGGESTION_KIND_IDS)[number];
 
@@ -181,6 +181,7 @@ const COMPOSER_SUGGESTION_KIND_TRIGGERS = {
     file: '@',
     vendorPlugin: '@',
     session: '@',
+    skydive: '@',
     skill: '$',
     slashCommand: '/',
 } as const satisfies Record<ComposerSuggestionKindId, ComposerSuggestionTrigger>;

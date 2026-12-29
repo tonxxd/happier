@@ -7637,6 +7637,7 @@ localTailscale: {
       files: 'ファイル',
       plugins: 'プラグイン',
       sessions: 'セッション',
+      skydive: 'SkyDive',
       skills: 'スキル',
       commands: 'コマンド',
     },

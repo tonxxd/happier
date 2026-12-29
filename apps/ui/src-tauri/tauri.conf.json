@@ -48,6 +48,9 @@
     "externalBin": [
       "binaries/hsetup"
     ],
+    "resources": [
+      "binaries/happier-skydive-mcp"
+    ],
     "windows": {
       "nsis": {
         "template": "installer/windows/installer.nsi",

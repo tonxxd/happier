@@ -7708,6 +7708,7 @@ export const it: TranslationStructure = {
       files: 'File',
       plugins: 'Plugin',
       sessions: 'Sessioni',
+      skydive: 'SkyDive',
       skills: 'Competenze',
       commands: 'Comandi',
     },
