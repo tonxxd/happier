@@ -334,12 +334,26 @@ export function isAcceptedLocalPendingProjection(message: PendingMessage): boole
     return message.deliveryStatus === 'accepted' && message.source !== 'server_pending';
 }
 
-/** Shared by row actions and the empty-composer shortcut; in-flight custody stays with its sender. */
+/**
+ * A local row bound for the durable server queue: still sending, or acknowledged but not yet
+ * refreshed. A direct provider send carries no outbox scope and stays with its sender.
+ */
+function isLocalServerQueueRow(message: PendingMessage): boolean {
+    return message.source === 'local_outbound'
+        && message.pendingOutboxScope !== undefined
+        && message.pendingOutboxQuarantineReason === undefined
+        && message.requestedActionMalformed !== true
+        && message.sendState !== 'failed'
+        && (message.pendingOutboxOperation === 'enqueue' || message.deliveryStatus === 'accepted');
+}
+
+/** Shared by row actions and the empty-composer shortcut; in-flight direct custody stays with its sender. */
 export function canUseDirectPendingDeliveryActions(message: PendingMessage, visualState = getPendingMessageVisualState(message)): boolean {
-    return message.source !== 'local_outbound'
+    const isServerQueueRow = message.source !== 'local_outbound'
         && !isAcceptedLocalPendingProjection(message)
+        && !message.pendingOutboxOperation;
+    return (isServerQueueRow || isLocalServerQueueRow(message))
         && message.pendingDecryptFailure?.kind !== 'decrypt_failed'
-        && !message.pendingOutboxOperation
         && visualState.kind !== 'cancelling'
         && visualState.kind !== 'cancel_failed'
         && visualState.kind !== 'materializing'

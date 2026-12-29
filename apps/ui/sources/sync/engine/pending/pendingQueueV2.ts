@@ -2504,6 +2504,35 @@ export async function updatePendingMessageV2(params: {
     }
 }
 
+/** An action chosen while its message is still being sent applies after that send settles. */
+async function waitForInFlightPendingEnqueue(
+    sessionId: string,
+    localId: string,
+    outboxScope: ServerAccountScope,
+): Promise<void> {
+    if (findPendingOutboxProjection(sessionId, localId, outboxScope)?.pendingOutboxOperation !== 'enqueue') return;
+    await runPendingEnqueueCommitInOrder(outboxScope, sessionId, async () => undefined);
+}
+
+/**
+ * The server does not know this message. When its send is still held locally, send it now instead of
+ * leaving the chosen action to the background retry. Returns whether the server now holds it.
+ */
+async function retryUnsentPendingEnqueue(params: {
+    sessionId: string;
+    localId: string;
+    request: (path: string, init?: RequestInit) => Promise<Response>;
+    outboxScope: ServerAccountScope;
+    wireMode: PendingInputServerWireMode;
+}): Promise<boolean> {
+    const unsent = await findPendingOutboxMessage(params.sessionId, params.localId, params.outboxScope);
+    if (unsent?.operation !== 'enqueue'
+        || readPendingEnqueueDeliveryMode(unsent.request.body) === 'external_handoff') return false;
+    const result = await retryPendingOutboxOperationV2(params);
+    if (!result.accepted) throw new Error('This message has not reached the server yet. It is still queued.');
+    return true;
+}
+
 export async function updatePendingRequestedActionV2(params: {
     sessionId: string;
     localId: string;
@@ -2518,7 +2547,8 @@ export async function updatePendingRequestedActionV2(params: {
     }
     const localId = params.localId;
     (await assertPendingOutboxTransportAllowed(params.sessionId, localId, params.outboxScope));
-    const response = await params.request(`${pendingMessagePath(params.sessionId, localId)}/action`, {
+    await waitForInFlightPendingEnqueue(params.sessionId, localId, params.outboxScope);
+    const patchRequestedAction = () => params.request(`${pendingMessagePath(params.sessionId, localId)}/action`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params.wireMode === 'pending_input_v2'
@@ -2536,6 +2566,10 @@ export async function updatePendingRequestedActionV2(params: {
                         : params.requestedAction,
             }),
     });
+    let response = await patchRequestedAction();
+    if (response.status === 404 && await retryUnsentPendingEnqueue(params)) {
+        response = await patchRequestedAction();
+    }
     // Acknowledge at the response boundary. A refresh started while the body loads may already
     // prove this row was materialized; it must not inherit the earlier acceptance fence.
     if (response.ok) {

@@ -541,4 +541,23 @@ describe('pending direct-delivery eligibility shared by composer and rows', () =
         expect(canUseDirectPendingDeliveryActions(pendingMessage({ pendingDecryptFailure: { kind: 'decrypt_failed' } }))).toBe(false);
         expect(canUseDirectPendingDeliveryActions(pendingMessage({ pendingDeliveryStatus: 'server_delivering' }))).toBe(false);
     });
+
+    it('allows a message still on its way to the server queue, but not a direct or failed send', () => {
+        const sending = {
+            source: 'local_outbound', deliveryStatus: 'queued', pendingOutboxOperation: 'enqueue',
+            pendingOutboxScope: { serverId: 'server', accountId: 'account' },
+        } as const;
+        expect(canUseDirectPendingDeliveryActions(pendingMessage(sending))).toBe(true);
+        expect(canUseDirectPendingDeliveryActions(pendingMessage({ ...sending, sendState: 'unconfirmed' }))).toBe(true);
+        expect(canUseDirectPendingDeliveryActions(pendingMessage({
+            ...sending, deliveryStatus: 'accepted', pendingOutboxOperation: undefined,
+        }))).toBe(true);
+
+        expect(canUseDirectPendingDeliveryActions(pendingMessage({ ...sending, sendState: 'failed' }))).toBe(false);
+        expect(canUseDirectPendingDeliveryActions(pendingMessage({ ...sending, pendingOutboxOperation: 'cancel' }))).toBe(false);
+        expect(canUseDirectPendingDeliveryActions(pendingMessage({ ...sending, requestedActionMalformed: true }))).toBe(false);
+        expect(canUseDirectPendingDeliveryActions(pendingMessage({
+            ...sending, deliveryStatus: 'accepted', pendingOutboxOperation: undefined, pendingOutboxScope: undefined,
+        }))).toBe(false);
+    });
 });

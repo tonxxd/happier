@@ -156,6 +156,27 @@ describe('pending transcript local delivery custody', () => {
         expect(screen.findAllHostsByTestId(`pendingMessages.retrySend:${localId}`)).toHaveLength(1);
     });
 
+    it('offers Send Now while a queued message is still on its way to the server', async () => {
+        const localId = 'still-sending-to-queue';
+        durableLocalIds.add(localId);
+        storage.getState().upsertPendingMessage(sessionId, {
+            id: localId, localId, createdAt: 1, updatedAt: 1,
+            source: 'local_outbound', deliveryStatus: 'queued', sendState: 'unconfirmed',
+            pendingOutboxOperation: 'enqueue',
+            pendingOutboxScope: { serverId: getActiveServerSnapshot().serverId, accountId: 'local-direct-account' },
+            text: 'still sending', rawRecord: { role: 'user', content: { type: 'text', text: 'still sending' }, meta: {} },
+        });
+        const screen = await renderScreen(<PendingMessagesTranscriptBlock
+            sessionId={sessionId}
+            pendingMessages={storage.getState().sessionPending[sessionId]!.messages}
+            discardedMessages={[]}
+        />);
+        await screen.pressByTestIdAsync(`pendingMessages.sendNow:${localId}`);
+        await vi.waitFor(() => expect({ actions: actionRequests, errors: vi.mocked(Modal.alert).mock.calls }).toEqual({
+            actions: [`/v2/sessions/${sessionId}/pending/${localId}/action`], errors: [],
+        }));
+    });
+
     it('keeps Send Now available for the exact server-owned row and retains its payload', async () => {
         const localId = 'durable-action-message';
         const rawRecord = { role: 'user', content: { type: 'text', text: 'queued on server' }, meta: {} } as const;
