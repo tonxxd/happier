@@ -25,13 +25,18 @@ Happier Lite keeps Happier's engine and trims the screens around it.
 | | |
 | --- | --- |
 | **One simple message box** | Just **+**, the model, the microphone and send. Attachments and goals live under **+**. |
-| **One list of all models** | Search every model from every agent and account in one place. Picking a model also picks the agent and account it belongs to. |
+| **One list of all models** | Search every model from every agent and account in one place. Picking a model also picks the agent and account it belongs to. Set the effort with a slider and turn on Fast mode where the model has it. |
 | **Chats are the home screen** | No bottom tabs and no separate inbox. Status, settings and new chat sit at the top. |
-| **Questions above the message box** | When an agent asks something, answer it there and step between questions with the arrows. |
+| **Questions above the message box** | When an agent asks something, answer it there and step between questions with the arrows, or use the keyboard. |
+| **Send now** | Send a queued message right away instead of waiting for the agent to finish, even if the message is still being sent. |
 | **Branch from any message** | Copies a Claude or Codex chat up to that message, using the agent's own history instead of a summary. |
 | **Mention other chats** | Type `@` to point an agent at another chat, even one on another computer. |
 | **Images in the chat** | Pictures an agent mentions appear inline and open full screen. |
+| **Full-screen diagrams** | Open any Mermaid diagram full screen, then zoom and pan. |
+| **Skydive on your Mac** | Type `@SkyDive` in a Codex chat to hand a desktop task to OpenAI's Skydive. [Experimental, see setup](#skydive). |
 | **Dictation** | Speak your message through any OpenAI-compatible transcription server you choose. |
+
+There are smaller fixes too: long links wrap inside messages, chats show a placeholder while they load, and Settings shows which update is running.
 
 <table>
   <tr>
@@ -74,9 +79,25 @@ Both apps update themselves, and both can sit next to the official Happier app.
 
 Create an account or sign in with an existing one. Lite works with Happier Cloud and with [your own relay](https://docs.happier.dev/self-hosting).
 
+## Skydive
+
+> [!WARNING]
+> This is new and has had little testing. Skydive controls your real desktop, so start with something harmless.
+
+In a Codex chat running on your Mac, type `@SkyDive` and describe the task. Codex passes it to Skydive, checks how it went and can stop it. It doesn't work with Claude or other agents, or with chats running on another kind of computer.
+
+You need:
+
+1. **Skydive**, from the ChatGPT app or Codex.
+2. **Happier Lite for Mac**, 0.2.29-lite.9 or later, in Applications. It includes the helper that talks to Skydive.
+3. **The service from this repository** running on that Mac. The official one can't start the helper. See [Build it yourself](#build-it-yourself).
+4. **Accessibility permission** for the program that runs the Happier service, in **System Settings → Privacy & Security → Accessibility**.
+
+Don't put passwords, one-time codes or card numbers in a task. To turn the feature off, start the service with `HAPPIER_SKYDIVE_MCP_ENABLED=0`.
+
 ## Good to know
 
-- **Branching from a message** needs the service from this repository. The official one doesn't support it yet.
+- **Branching from a message and Skydive** need the service from this repository. The official one doesn't support them.
 - **Push notifications** don't work in the Android app yet.
 - **Other platforms** aren't built here. Use the official apps with the same account.
 - **The [Happier docs](https://docs.happier.dev)** cover everything not listed above, but some screens look different here.
@@ -85,7 +106,7 @@ Create an account or sign in with an existing one. Lite works with Happier Cloud
 
 The apps are built from the `lite` branch by [`fork-android-apk.yml`](.github/workflows/fork-android-apk.yml) and [`fork-mac-app.yml`](.github/workflows/fork-mac-app.yml). `apps/ui/app.fork.cjs` and `apps/ui/src-tauri/tauri.fork.conf.json` hold the fork's name, icon and update address. To publish your own copy, change those and use your own signing keys.
 
-To build the service with message branching, you need Node, Yarn and Bun:
+To build the service with message branching and Skydive, you need Node, Yarn and Bun. This builds it for Linux; for an Apple silicon Mac, use `--targets=darwin-arm64` and install Xcode's command line tools first:
 
 ```bash
 yarn install
