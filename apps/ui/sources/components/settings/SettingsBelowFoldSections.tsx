@@ -383,8 +383,9 @@ const OtaVersionItem = React.memo(function OtaVersionItem({ router, theme }: Pic
         <Item
             testID="settings-ota-version-item"
             title={t('settings.otaUpdate')}
-            subtitle={isUpdatePending ? t('settings.otaUpdatePending') : undefined}
-            detail={running}
+            // Below the title: next to it, a phone cuts off the date and id.
+            subtitle={isUpdatePending ? `${running}\n${t('settings.otaUpdatePending')}` : running}
+            subtitleLines={0}
             icon={<Icon name="cloud-check" size={29} color={theme.colors.text.secondary} />}
             onPress={() => router.push(UPDATES_ROUTE)}
         />

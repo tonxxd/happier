@@ -64,9 +64,9 @@ describe('Settings over-the-air version', () => {
         const ota = items[version + 1];
 
         expect(ota.testID).toBe('settings-ota-version-item');
-        expect(ota.detail).toContain('01a2c1d8');
-        expect(ota.detail).toContain('2026');
-        expect(ota.subtitle).toBeUndefined();
+        expect(ota.subtitle).toContain('01a2c1d8');
+        expect(ota.subtitle).toContain('2026');
+        expect(ota.detail).toBeUndefined();
 
         await act(async () => { ota.onPress(); });
         expect(push).toHaveBeenCalledWith(UPDATES_ROUTE);
@@ -75,13 +75,13 @@ describe('Settings over-the-air version', () => {
     it('says none is running when the app started from the code inside the APK', async () => {
         updates.isEmbeddedLaunch = true;
         const ota = (await renderAbout()).find((item) => item.testID === 'settings-ota-version-item');
-        expect(ota?.detail).toBe(t('settings.otaUpdateNone'));
+        expect(ota?.subtitle).toBe(t('settings.otaUpdateNone'));
     });
 
     it('says when a downloaded update is waiting for a restart', async () => {
         updates.isUpdatePending = true;
         const ota = (await renderAbout()).find((item) => item.testID === 'settings-ota-version-item');
-        expect(ota?.subtitle).toBe(t('settings.otaUpdatePending'));
+        expect(ota?.subtitle).toContain(t('settings.otaUpdatePending'));
     });
 
     it('is absent where the app is not updated over the air', async () => {
