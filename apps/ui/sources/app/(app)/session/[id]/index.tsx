@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Platform, View } from 'react-native';
 import { SessionView } from '@/components/sessions/shell/SessionView';
 import { SessionInvalidLinkFallback } from '@/components/sessions/shell/SessionInvalidLinkFallback';
+import { SessionRouteLoadingSkeleton } from '@/components/sessions/shell/SessionRouteLoadingSkeleton';
 import { SessionRouteEntryGate } from '@/components/sessions/shell/surface/sessionRouteEntryPresentation';
 import { TranscriptSameSessionHandoffProvider } from '@/components/sessions/transcript/viewport/lifecycle/transcriptSameSessionHandoff';
 import type { AttachmentDraft } from '@/components/sessions/attachments/attachmentDraftModel';
@@ -27,7 +28,6 @@ import {
     useEndpointConnectivity,
     useSyncError,
 } from '@/sync/domains/state/storage';
-import { ActivitySpinner, HERO_SPINNER_SIZE } from '@/components/ui/feedback/ActivitySpinner';
 
 type InitialMobileSurfaceHintCache = Readonly<{
     sessionId: string;
@@ -189,11 +189,7 @@ function SessionRouteContent() {
     }
 
     if (routeHydrationState.kind === 'loading' && !sessionCached && !authRecoveryActive) {
-        return (
-            <View testID="session-route-loading" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                <ActivitySpinner size={HERO_SPINNER_SIZE} />
-            </View>
-        );
+        return <SessionRouteLoadingSkeleton />;
     }
 
     return (

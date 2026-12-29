@@ -1,3 +1,5 @@
+import { resolveTranscriptInitialFillCeilingMs } from '@/components/sessions/transcript/scroll/resolveTranscriptInitialFillTuning';
+
 /**
  * Single presentation-policy owner for the transcript first-paint placeholder.
  *
@@ -7,7 +9,13 @@
  * settlement join (Mermaid/Pierre/held-scroll) participates here.
  *
  * Rules encoded below, in evaluation order:
- * - a loaded, empty transcript is terminal — it shows its empty state, never a placeholder;
+ * - a transcript with no visible row stays covered while the history that could fill it is still
+ *   loading: before its newest page arrived, and while the initial fill pages past sidechain-only
+ *   activity. An uncovered list has nothing to show there except a blank screen. This wait has its
+ *   own, longer bound (`resolveTranscriptHistoryLoadFallbackDelayMs`) because the fill's own
+ *   ceiling is longer than a paint, and it never spends the paint deadline of the rows it delivers;
+ * - after that, a loaded, empty transcript is terminal — it shows its empty state, never a
+ *   placeholder;
  * - the single bounded deadline reveals with a named fallback outcome; it never claims the paint
  *   or placement it was waiting for actually happened;
  * - an entry whose painted rows this policy already revealed is never covered again. Covering a
@@ -39,6 +47,7 @@
 export type TranscriptFirstPaintCoverReason =
     | 'entry-placement'
     | 'first-list-paint'
+    | 'history-load'
     | 'markdown-runtime'
     | 'native-placement'
     | 'route-hydration';
@@ -66,6 +75,8 @@ export type TranscriptFirstPaintFacts = Readonly<{
     entryPlacementPending: boolean;
     firstListPaintObserved: boolean;
     firstListPaintPending: boolean;
+    historyLoadDeadlineElapsed: boolean;
+    historyLoadPending: boolean;
     isLoaded: boolean;
     itemCount: number;
     markdownRuntimePending: boolean;
@@ -77,6 +88,9 @@ export type TranscriptFirstPaintFacts = Readonly<{
 export function resolveTranscriptFirstPaintPresentation(
     facts: TranscriptFirstPaintFacts,
 ): TranscriptFirstPaintPresentation {
+    if (facts.historyLoadPending && facts.itemCount <= 0 && !facts.historyLoadDeadlineElapsed) {
+        return { covered: true, reason: 'history-load' };
+    }
     if (facts.isLoaded && facts.itemCount <= 0) {
         return { covered: false, outcome: 'loaded-empty' };
     }
@@ -135,4 +149,16 @@ export function resolveTranscriptFirstPaintFallbackDelayMs(tuning: Readonly<{
     return tuning.transcriptInitialFillBudgetMs
         + tuning.transcriptMountSettleQuiescentWindowMs * 2
         + 1;
+}
+
+/**
+ * Bound on the history-load cover: the initial fill's absolute ceiling, plus one paint fallback
+ * window for the page that was already in flight when the ceiling passed.
+ */
+export function resolveTranscriptHistoryLoadFallbackDelayMs(tuning: Readonly<{
+    transcriptInitialFillBudgetMs: number;
+    transcriptMountSettleQuiescentWindowMs: number;
+}>): number {
+    return resolveTranscriptInitialFillCeilingMs(tuning.transcriptInitialFillBudgetMs)
+        + resolveTranscriptFirstPaintFallbackDelayMs(tuning);
 }

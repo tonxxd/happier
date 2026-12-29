@@ -152,6 +152,7 @@ function createStableMembers(overrides?: {
         pinToBottomRespectingNativeMountSettle: vi.fn(),
         recordRestoreDecisionTelemetry: vi.fn(),
         recordEntryOwnerOutcome: vi.fn(),
+        recordInitialHistoryFillSettled: vi.fn(),
         recordViewportTelemetryEvent: vi.fn(),
         rendererKind: 'flashList' as const,
         renderWindowProjection,

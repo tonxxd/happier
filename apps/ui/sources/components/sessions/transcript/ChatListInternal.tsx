@@ -269,6 +269,9 @@ import { resolveTranscriptMountSettleTuning } from '@/components/sessions/transc
 import { useTranscriptEntrySliceReveal, useTranscriptFirstPaintState, useTranscriptItemsPipeline, useTranscriptToolAutoExpandEffect } from '@/components/sessions/transcript/items/useTranscriptItemsPipeline';
 import { useTranscriptItemRenderer, useTranscriptItemsEdgeSlots } from '@/components/sessions/transcript/rowHost/useTranscriptRowHost';
 import { useTranscriptExpansionState } from '@/components/sessions/transcript/rowHost/useTranscriptExpansionState';
+
+/** The relay's largest message page. */
+const EMPTY_TRANSCRIPT_OLDER_PAGE_SIZE = 500;
 export type { TranscriptViewportChangeState } from '@/components/sessions/transcript/chatListTypes';
 type ContentGrowthLiveTailCommandApplyEffect = NonNullable<TranscriptLifecycleHostContentGrowthLiveTailCommandPlan['contentGrowthLiveTailCommandEffect']>;
 type ExplicitJumpTakeoverApplyEffect = TranscriptLifecycleHostExplicitJumpPlan['explicitJumpTakeoverEffects'][number];
@@ -1189,6 +1192,9 @@ export const ChatListInternal = React.memo((props: ChatListInternalProps) => {
     }> | null>(null);
     const resolveSyncLoadOlderOptions = React.useCallback((): TranscriptPrependOlderLoadSyncOptions | undefined => {
         if (Platform.OS === 'web') return undefined;
+        // The small native page bounds the rows one prepend renders. With no row on screen the pages
+        // so far held only hidden activity, so a large page reaches the first message sooner.
+        if (listDataRef.current.length === 0) return { limit: EMPTY_TRANSCRIPT_OLDER_PAGE_SIZE };
         const configuredLimit = sync.getSyncTuning().transcriptNativeOlderMessagesPageSize;
         if (typeof configuredLimit !== 'number' || !Number.isFinite(configuredLimit)) return undefined;
         return { limit: Math.max(1, Math.trunc(configuredLimit)) };
@@ -1711,12 +1717,15 @@ export const ChatListInternal = React.memo((props: ChatListInternalProps) => {
     const resolveRollbackActionForMessage = React.useCallback((messageId: string): TranscriptRollbackAction | null => {
         return props.rollbackActionsByMessageId[messageId] ?? null;
     }, [props.rollbackActionsByMessageId]);
+    const [initialHistoryFillSettledSessionId, setInitialHistoryFillSettledSessionId] =
+        React.useState<string | null>(null);
     const firstPaintState = useTranscriptFirstPaintState({
         applySessionOpenLatchEffectsRef,
         currentSessionIdRef,
         entryAnchorForRender,
         entryRestoreOwner,
         firstListPaintObserved,
+        initialHistoryFillSettled: initialHistoryFillSettledSessionId === props.sessionId,
         isLoaded: props.isLoaded,
         isWarmKeepAliveInstance,
         itemCount: listData.length,
@@ -2172,6 +2181,7 @@ export const ChatListInternal = React.memo((props: ChatListInternalProps) => {
         pinToBottom,
         pinToBottomRespectingNativeMountSettle,
         recordEntryOwnerOutcome,
+        recordInitialHistoryFillSettled: setInitialHistoryFillSettledSessionId,
         recordRestoreDecisionTelemetry,
         recordViewportTelemetryEvent,
         rendererKind: mainTranscriptRendererBinding.renderer.kind,
@@ -2376,6 +2386,10 @@ export const ChatListInternal = React.memo((props: ChatListInternalProps) => {
         observeMountSettleMetrics,
         requestAutomaticLiveTailPin,
     ]);
+    // Reader-requested older pages can be sidechain-only too: with no row on screen the skeleton,
+    // not a lone spinner, stands for the page being loaded. The pager ends this on its own.
+    const showTranscriptPlaceholder = showFirstPaintPlaceholder
+        || (listData.length === 0 && olderPagination.isLoadingOlder);
     const transcriptItemsEdgeSlots = useTranscriptItemsEdgeSlots({
         bottomNotice: props.bottomNotice,
         composerInsetHeight,
@@ -2398,7 +2412,7 @@ export const ChatListInternal = React.memo((props: ChatListInternalProps) => {
         shouldUseNativeHotColdSplit,
         shouldUseWebHotColdSplit,
         showCatchUpOverlay: isCatchingUpNewer,
-        showFirstPaintPlaceholder,
+        showFirstPaintPlaceholder: showTranscriptPlaceholder,
         transcriptHotColdSegments,
         transcriptOlderLoadSpinnerDelayMs: sync.getSyncTuning().transcriptOlderLoadSpinnerDelayMs,
     });
@@ -2611,7 +2625,7 @@ export const ChatListInternal = React.memo((props: ChatListInternalProps) => {
                     transcriptContentWidthPx={Math.min(listLayoutWidthPx, transcriptContentMaxWidth)}
                     transcriptMaxWidthPx={transcriptContentMaxWidth}
                 />
-                {showFirstPaintPlaceholder ? (
+                {showTranscriptPlaceholder ? (
                     <TranscriptFirstPaintPlaceholder reducedMotion={reducedMotionPreferred} />
                 ) : null}
                 {jumpToBottomAffordance.isVisible ? (

@@ -155,6 +155,7 @@ function createEnvelopeHarness(params: Readonly<{
         pinToBottomRespectingNativeMountSettle: vi.fn(),
         recordRestoreDecisionTelemetry: vi.fn(),
         recordEntryOwnerOutcome: vi.fn(),
+        recordInitialHistoryFillSettled: vi.fn(),
         recordViewportTelemetryEvent: vi.fn(),
         rendererKind: params.rendererKind,
         renderWindowProjection,

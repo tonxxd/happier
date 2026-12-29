@@ -120,6 +120,7 @@ let syncErrorState: {
     serverId?: string;
 } | null = null;
 let isDataReadyState = false;
+let transcriptLoadedState = true;
 let sessionState: any = {
     id: 's1',
     seq: 1,
@@ -219,7 +220,7 @@ installSessionShellCommonModuleMocks({
             }),
             useSessionMessages: () => ({ messages: [], isLoaded: true }),
             useSessionMessagesVersion: () => 0,
-            useSessionTranscriptIds: () => ({ ids: [], isLoaded: true }),
+            useSessionTranscriptIds: () => ({ ids: [], isLoaded: transcriptLoadedState }),
             useSessionPendingMessages: () => ({ messages: [], discarded: [], isLoaded: true }),
             useSessionSubagentSourceMessages: () => [],
             useSessionRpcAvailabilityState: () => ({
@@ -275,7 +276,9 @@ vi.mock('@/components/sessions/transcript/ChatHeaderView', () => ({
     ),
 }));
 vi.mock('@/components/sessions/transcript/AgentContentView', () => ({
-    AgentContentView: (props: any) => React.createElement('AgentContentView', props, props.input ?? null),
+    AgentContentView: (props: any) => React.createElement(
+        'AgentContentView', props, props.content ?? null, props.input ?? null,
+    ),
 }));
 vi.mock('@/components/appShell/panes/AppPaneScopeHost', () => ({
     AppPaneScopeHost: (props: any) => React.createElement('AppPaneScopeHost', props, props.main ?? null),
@@ -297,9 +300,6 @@ vi.mock('@/components/sessions/pending/PendingMessagesDragReorderList', () => ({
 }));
 vi.mock('@/components/ui/empty/EmptyMessages', () => ({
     EmptyMessages: () => null,
-}));
-vi.mock('@/components/ui/forms/Deferred', () => ({
-    Deferred: (props: any) => React.createElement(React.Fragment, null, props.children),
 }));
 vi.mock('@/components/voice/surface/VoiceSurface', () => ({
     VoiceSurface: () => null,
@@ -487,8 +487,26 @@ describe('SessionView (data ready gating)', () => {
         );
 
         expect(screen.findAllByTestId('session-route-loading')).toHaveLength(1);
+        expect(screen.findAllByTestId('transcript-first-paint-placeholder').length).toBeGreaterThan(0);
         expect(screen.findAllByTestId('session-composer-input')).toHaveLength(0);
         expect(screen.findAllByTestId('session-header-action-menu-trigger')).toHaveLength(0);
+    });
+
+    it('shows the transcript skeleton, not a spinner, until the newest messages arrived', async () => {
+        const { SessionView } = await sessionViewModulePromise;
+        const renderSession = async () => await renderScreen(
+            <AppPaneProvider><SessionView id="s1" /></AppPaneProvider>,
+        );
+        transcriptLoadedState = false;
+        try {
+            const loading = await renderSession();
+            expect(loading.findAllByTestId('transcript-first-paint-placeholder').length).toBeGreaterThan(0);
+            expect(loading.findAllByType('ActivitySpinner')).toHaveLength(0);
+        } finally {
+            transcriptLoadedState = true;
+        }
+        const loaded = await renderSession();
+        expect(loaded.findAllByTestId('transcript-first-paint-placeholder')).toHaveLength(0);
     });
 
     it('renders retrying route hydration separately from cold loading', async () => {

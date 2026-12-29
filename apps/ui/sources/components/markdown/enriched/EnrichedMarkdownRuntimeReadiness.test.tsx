@@ -54,6 +54,7 @@ function createWebLegendFirstPaintDeps(): TranscriptFirstPaintStateDeps {
             hasOpenTransaction: () => false,
         } as unknown as EntryRestoreOwner,
         firstListPaintObserved: true,
+        initialHistoryFillSettled: true,
         isLoaded: true,
         isWarmKeepAliveInstance: false,
         itemCount: 1,

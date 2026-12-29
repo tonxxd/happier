@@ -15,6 +15,11 @@ function normalizeMaxNoProgressLoads(value: unknown): number {
     return Math.trunc(value);
 }
 
+/** Absolute bound on one initial fill, whatever progress it keeps making. */
+export function resolveTranscriptInitialFillCeilingMs(budgetMs: number): number {
+    return budgetMs * 5;
+}
+
 export function resolveTranscriptInitialFillTuning(params: Readonly<{
     transcriptInitialFillBudgetMs?: number;
     transcriptInitialFillMaxNoProgressLoads?: number;

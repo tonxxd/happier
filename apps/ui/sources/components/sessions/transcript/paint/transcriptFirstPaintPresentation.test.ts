@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     resolveTranscriptFirstPaintFallbackDelayMs,
     resolveTranscriptFirstPaintPresentation,
+    resolveTranscriptHistoryLoadFallbackDelayMs,
     type TranscriptFirstPaintCoverReason,
     type TranscriptFirstPaintFacts,
 } from './transcriptFirstPaintPresentation';
@@ -13,6 +14,8 @@ function facts(overrides: Partial<TranscriptFirstPaintFacts> = {}): TranscriptFi
         entryPlacementPending: false,
         firstListPaintObserved: true,
         firstListPaintPending: false,
+        historyLoadDeadlineElapsed: false,
+        historyLoadPending: false,
         isLoaded: false,
         itemCount: 10,
         markdownRuntimePending: false,
@@ -70,6 +73,35 @@ describe('transcript first-paint presentation policy', () => {
             nativePlacementPending: true,
             routeHydrationPending: true,
         }))).toEqual({ covered: false, outcome: 'loaded-empty' });
+    });
+
+    it('covers an empty transcript while the history that could fill it is still loading', () => {
+        for (const isLoaded of [false, true]) {
+            expect(resolveTranscriptFirstPaintPresentation(facts({
+                firstListPaintObserved: true,
+                historyLoadPending: true,
+                isLoaded,
+                itemCount: 0,
+            }))).toEqual({ covered: true, reason: 'history-load' });
+        }
+    });
+
+    it('does not end the history cover on the shorter paint deadline, only on its own', () => {
+        const pending = facts({ deadlineElapsed: true, historyLoadPending: true, isLoaded: true, itemCount: 0 });
+
+        expect(resolveTranscriptFirstPaintPresentation(pending)).toEqual({ covered: true, reason: 'history-load' });
+        expect(resolveTranscriptFirstPaintPresentation({
+            ...pending,
+            historyLoadDeadlineElapsed: true,
+        })).toEqual({ covered: false, outcome: 'loaded-empty' });
+    });
+
+    it('never holds rows that already exist for history that is still loading', () => {
+        expect(resolveTranscriptFirstPaintPresentation(facts({
+            historyLoadPending: true,
+            isLoaded: true,
+            itemCount: 1,
+        }))).toEqual({ covered: false, outcome: 'content-presentable' });
     });
 
     it('never re-covers an entry whose painted rows this policy already revealed', () => {
@@ -171,5 +203,10 @@ describe('transcript first-paint presentation policy', () => {
             transcriptInitialFillBudgetMs: 2_000,
             transcriptMountSettleQuiescentWindowMs: 120,
         })).toBe(2_241);
+        // The fill may chase visible rows for five budgets; one more window covers its last page.
+        expect(resolveTranscriptHistoryLoadFallbackDelayMs({
+            transcriptInitialFillBudgetMs: 2_000,
+            transcriptMountSettleQuiescentWindowMs: 120,
+        })).toBe(12_241);
     });
 });

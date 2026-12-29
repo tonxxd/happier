@@ -1522,6 +1522,7 @@ type SessionViewProps = Readonly<{
 }>;
 
 export const SessionView = React.memo((props: SessionViewProps) => {
+    const reducedMotionPreferred = useReducedMotionPreference();
     const sessionId = props.id;
     const router = useRouter();
     const pathname = usePathname();
@@ -1919,8 +1920,8 @@ export const SessionView = React.memo((props: SessionViewProps) => {
                     </View>
                 ) : ((!isDataReady && !session) || routeHydrationLoading) ? (
                     // Loading state
-                    <View testID="session-route-loading" style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                        <ActivitySpinner size={HERO_SPINNER_SIZE} color={theme.colors.text.secondary} />
+                    <View testID="session-route-loading" style={{ flex: 1 }}>
+                        <TranscriptFirstPaintPlaceholder reducedMotion={reducedMotionPreferred} />
                     </View>
                 ) : !session && (routeHydrationTerminalMissing || !routeHydrationState) ? (
                     // Deleted state
@@ -2192,7 +2193,9 @@ const SessionTranscriptContent = React.memo(function SessionTranscriptContent({
         applyTranscriptJumpHighlightForJumpResult(sessionId, result);
     }, [sessionId]);
 
-    const transcriptDeferredFallback = shouldRenderChatTimeline ? (
+    // Before the newest page arrives the timeline is not known to have content yet; the skeleton
+    // already takes its place, so it does not move when the transcript mounts.
+    const transcriptDeferredFallback = shouldRenderChatTimeline || (!isLoaded && !isEncryptedSessionLocked) ? (
         <TranscriptFirstPaintPlaceholder reducedMotion={reducedMotionPreferred} />
     ) : null;
     const transcriptCanMountWithoutDeferredWindow =
@@ -2253,7 +2256,7 @@ const SessionTranscriptContent = React.memo(function SessionTranscriptContent({
                     onEditPendingMessage={onEditPendingMessage}
                     routeHydrationPending={routeHydrationPending}
                 />
-            ) : null}
+            ) : transcriptDeferredFallback}
         </Deferred>
     );
 });
@@ -2271,7 +2274,6 @@ type SessionTranscriptPlaceholderProps = Readonly<{
     restoreButtonBackgroundColor: string;
     restoreButtonBorderColor: string;
     onRestoreSecretKeyPress: () => void;
-    activityColor: string;
 }>;
 
 const SessionTranscriptPlaceholder = React.memo(function SessionTranscriptPlaceholder({
@@ -2287,7 +2289,6 @@ const SessionTranscriptPlaceholder = React.memo(function SessionTranscriptPlaceh
     restoreButtonBackgroundColor,
     restoreButtonBorderColor,
     onRestoreSecretKeyPress,
-    activityColor,
 }: SessionTranscriptPlaceholderProps) {
     const { isLoaded, shouldRenderChatTimeline } = useSessionTranscriptRenderState({
         sessionId,
@@ -2348,11 +2349,8 @@ const SessionTranscriptPlaceholder = React.memo(function SessionTranscriptPlaceh
         );
     }
 
-    return isLoaded ? (
-        <EmptyMessages session={session} />
-    ) : (
-        <ActivitySpinner size={HERO_SPINNER_SIZE} color={activityColor} />
-    );
+    // While loading, the transcript slot shows its skeleton.
+    return isLoaded ? <EmptyMessages session={session} /> : null;
 });
 
 function SessionViewLoaded({
@@ -5219,7 +5217,6 @@ function SessionViewLoaded({
             restoreButtonBackgroundColor={theme.colors.surface.inset}
             restoreButtonBorderColor={theme.colors.border.default}
             onRestoreSecretKeyPress={() => router.push('/restore/manual')}
-            activityColor={theme.colors.text.secondary}
         />
     );
 

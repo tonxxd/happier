@@ -60,6 +60,8 @@ function createFillHarness(params: Readonly<{
     contentGrowthPerLoadPx: readonly number[];
     loadDurationMs: number;
     hasMoreAfterPlan?: boolean;
+    /** Rows the main lane shows; 0 = the newest pages hold only sidechain activity. */
+    visibleRowCount?: number;
 }>) {
     let nowMs = 1_000;
     vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
@@ -145,7 +147,7 @@ function createFillHarness(params: Readonly<{
         composerInsetHeightRef: { current: 0 },
         currentSessionIdRef: { current: 's1' },
         decomposedItems: items,
-        displayItemsLength: 1,
+        displayItemsLength: params.visibleRowCount ?? 1,
         disposeEntryRestoreTransactionForExitRef: { current: () => {} },
         entryRestoreDeadlineTimeoutRef: { current: null },
         entryRestoreOwner: createEntryRestoreOwner(),
@@ -170,7 +172,11 @@ function createFillHarness(params: Readonly<{
         listContentHeight: params.initialContentHeightPx,
         listContentHeightRef,
         listDataLength: 1,
-        listDataRef: { current: items },
+        listDataRef: {
+            current: Array.from({ length: params.visibleRowCount ?? 1 }, (_, index) => ({
+                kind: 'message' as const, id: `row-${index}`, messageId: `row-${index}`, createdAt: index, seq: index,
+            })),
+        },
         listLayoutHeight: params.layoutHeightPx,
         listLayoutHeightRef,
         listRef: { current: null },
@@ -184,6 +190,7 @@ function createFillHarness(params: Readonly<{
         pinToBottomRespectingNativeMountSettle: vi.fn(),
         recordRestoreDecisionTelemetry: vi.fn(),
         recordEntryOwnerOutcome: vi.fn(),
+        recordInitialHistoryFillSettled: vi.fn(),
         recordViewportTelemetryEvent: vi.fn(),
         rendererKind: 'flashList',
         renderWindowProjection,
@@ -676,6 +683,80 @@ describe('useTranscriptEntryHost initial fill sufficiency (S-L/S-M)', () => {
 
         // Window expires after ceil(2000 / 700) = 3 loads without displayable growth.
         expect(harness.loadOlder.mock.calls.length).toBeLessThanOrEqual(3);
+    });
+
+    it('keeps filling past the no-progress window while the reader has no row at all', async () => {
+        // Six raw-only pages (4200ms) before the first visible row: giving up after 2000ms left
+        // a blank screen whose only content was the "Earlier messages" button.
+        const harness = createFillHarness({
+            layoutHeightPx: 600,
+            initialContentHeightPx: 0,
+            contentGrowthPerLoadPx: [0, 0, 0, 0, 0, 0, 900],
+            loadDurationMs: 700,
+            hasMoreAfterPlan: true,
+            visibleRowCount: 0,
+        });
+
+        await renderHook(
+            (deps: EntryHostDeps) => useTranscriptEntryHost(deps),
+            { initialProps: harness.deps },
+        );
+        await vi.waitFor(() => {
+            expect(harness.sessionOpenLatch.initialFillStatus()).toBe('done');
+        });
+
+        expect(harness.loadOlder).toHaveBeenCalledTimes(7);
+        expect(harness.isScrollable()).toBe(true);
+    });
+
+    it.each(['ios', 'web'] as const)('pages on %s through more hidden pages than the no-progress limit while no row is visible', async (platformOS) => {
+        // Live: a chat ending in 1,200 hidden rows stopped after three pages on a blank screen,
+        // because the loader reports zero displayable messages for such a page.
+        Object.defineProperty(Platform, 'OS', { value: platformOS, configurable: true });
+        const harness = createFillHarness({
+            layoutHeightPx: 600,
+            initialContentHeightPx: 0,
+            contentGrowthPerLoadPx: [0, 0, 0, 0, 0, 2_000],
+            loadDurationMs: 300,
+            hasMoreAfterPlan: true,
+            visibleRowCount: 0,
+        });
+        const loadPage = harness.loadOlder.getMockImplementation()!;
+        harness.loadOlder.mockImplementation(async (options) => {
+            const result = await loadPage(options);
+            return result && harness.listContentHeightRef.current === 0 ? { ...result, loaded: 0 } : result;
+        });
+
+        await renderHook(
+            (deps: EntryHostDeps) => useTranscriptEntryHost(deps),
+            { initialProps: harness.deps },
+        );
+        await vi.waitFor(() => { expect(harness.deps.recordInitialHistoryFillSettled).toHaveBeenCalledWith('s1'); });
+        expect(harness.loadOlder).toHaveBeenCalledTimes(6);
+    });
+
+    it.each(['ios', 'web'] as const)('reports on %s that the history fill settled only after its last page', async (platformOS) => {
+        Object.defineProperty(Platform, 'OS', { value: platformOS, configurable: true });
+        const harness = createFillHarness({
+            layoutHeightPx: 600,
+            initialContentHeightPx: 0,
+            contentGrowthPerLoadPx: [0],
+            loadDurationMs: 100,
+            visibleRowCount: 0,
+        });
+        const settled = vi.mocked(harness.deps.recordInitialHistoryFillSettled);
+        const loadPage = harness.loadOlder.getMockImplementation()!;
+        harness.loadOlder.mockImplementation(async (options) => {
+            expect(settled).not.toHaveBeenCalled();
+            return await loadPage(options);
+        });
+
+        await renderHook(
+            (deps: EntryHostDeps) => useTranscriptEntryHost(deps),
+            { initialProps: harness.deps },
+        );
+        await vi.waitFor(() => { expect(settled).toHaveBeenCalledWith('s1'); });
+        expect(harness.loadOlder).toHaveBeenCalledTimes(2);
     });
 
     it('stops a perpetually-growing but never-sufficient fill at the absolute ceiling', async () => {

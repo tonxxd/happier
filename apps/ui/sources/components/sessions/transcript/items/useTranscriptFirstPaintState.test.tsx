@@ -28,6 +28,7 @@ function createDeps(
             hasOpenTransaction: () => true,
         } as unknown as EntryRestoreOwner,
         firstListPaintObserved: true,
+        initialHistoryFillSettled: true,
         isLoaded: true,
         isWarmKeepAliveInstance: false,
         itemCount: 10,
@@ -87,6 +88,86 @@ describe('bounded first-paint presentation', () => {
 
         expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(false);
 
+        await hook.unmount();
+    });
+
+    it('covers an empty transcript until the initial history fill settles', async () => {
+        vi.useFakeTimers();
+        const fillingDeps = createDeps({
+            entryAnchorForRender: null,
+            firstListPaintObserved: false,
+            initialHistoryFillSettled: false,
+            isLoaded: false,
+            itemCount: 0,
+        });
+        const hook = await renderHook(
+            (deps: TranscriptFirstPaintStateDeps) => useTranscriptFirstPaintState(deps),
+            { initialProps: fillingDeps },
+        );
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(true);
+
+        // The newest page arrived but holds only background-agent activity: nothing to show yet,
+        // for longer than the paint deadline.
+        await hook.rerender({ ...fillingDeps, isLoaded: true });
+        await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(true);
+
+        await hook.rerender({ ...fillingDeps, initialHistoryFillSettled: true, isLoaded: true });
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(false);
+
+        await hook.unmount();
+    });
+
+    it('reveals an empty transcript whose history load never settles once its own bound elapses', async () => {
+        vi.useFakeTimers();
+        const stalledDeps = createDeps({
+            entryAnchorForRender: null,
+            initialHistoryFillSettled: false,
+            itemCount: 0,
+        });
+        const hook = await renderHook(
+            (deps: TranscriptFirstPaintStateDeps) => useTranscriptFirstPaintState(deps),
+            { initialProps: stalledDeps },
+        );
+
+        await act(async () => { await vi.advanceTimersByTimeAsync(12_240); });
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(true);
+        await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(false);
+
+        await hook.unmount();
+    });
+
+    it('keeps the paint deadline for the rows that a history load finally delivers', async () => {
+        vi.useFakeTimers();
+        const fillingDeps = createDeps({
+            entryAnchorForRender: null,
+            firstListPaintObserved: false,
+            initialHistoryFillSettled: false,
+            itemCount: 0,
+            platformOS: 'web',
+        });
+        const hook = await renderHook(
+            (deps: TranscriptFirstPaintStateDeps) => useTranscriptFirstPaintState(deps),
+            { initialProps: fillingDeps },
+        );
+        await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+
+        // Rows exist but have not painted: the history wait must not have spent their own bound.
+        await hook.rerender({ ...fillingDeps, itemCount: 3 });
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(true);
+        await act(async () => { await vi.advanceTimersByTimeAsync(2_241); });
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(false);
+
+        await hook.unmount();
+    });
+
+    it('leaves an empty jump target to its own loader', async () => {
+        const hook = await renderHook(
+            (deps: TranscriptFirstPaintStateDeps) => useTranscriptFirstPaintState(deps),
+            { initialProps: createDeps({ initialHistoryFillSettled: false, itemCount: 0, jumpToSeqActive: true }) },
+        );
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(false);
         await hook.unmount();
     });
 
@@ -462,6 +543,10 @@ describe('web Legend open placement cover', () => {
             { initialProps: coldDeps },
         );
 
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(true);
+
+        // The rows arrive first and arm their own paint deadline.
+        await hook.rerender({ ...withColdRowsPainted(coldDeps), firstListPaintObserved: false });
         expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(true);
 
         // `onLoad` (firstListPaintObserved) fires inside Legend's `finishInitialScroll`, which is
@@ -886,8 +971,8 @@ describe('revealed transcript content is never re-covered', () => {
             { initialProps: coldDeps },
         );
 
-        // Nothing is loaded and nothing painted: there is no content to cover and none revealed.
-        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(false);
+        // Nothing is loaded yet: the cover stands for the history on its way, not for painted rows.
+        expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(true);
 
         await hook.rerender({ ...coldDeps, isLoaded: true, itemCount: 10 });
         expect(hook.getCurrent().showFirstPaintPlaceholder).toBe(true);

@@ -11,7 +11,10 @@ import type {
     TranscriptViewportTelemetryObservationReason,
     TranscriptViewportTelemetryScrollReason,
 } from '@/components/sessions/transcript/scroll/transcriptViewportTelemetry';
-import { resolveTranscriptInitialFillTuning } from '@/components/sessions/transcript/scroll/resolveTranscriptInitialFillTuning';
+import {
+    resolveTranscriptInitialFillCeilingMs,
+    resolveTranscriptInitialFillTuning,
+} from '@/components/sessions/transcript/scroll/resolveTranscriptInitialFillTuning';
 import type { RestoreDecisionTelemetryParams } from '@/components/sessions/transcript/viewport/telemetryHost/viewportEvents';
 import { readNativeAbsoluteScrollOffset } from '@/components/sessions/transcript/viewport/driver/readNativeAbsoluteScrollOffset';
 import {
@@ -196,6 +199,8 @@ type TranscriptEntryHostDeps = Readonly<{
         outcome: 'confirmed' | 'fallback';
         sessionId: string;
     }>): void;
+    /** The initial fill stopped paging: whatever is visible now is all the open will show. */
+    recordInitialHistoryFillSettled(sessionId: string): void;
     recordRestoreDecisionTelemetry(
         reason: TranscriptViewportTelemetryObservationReason,
         params?: RestoreDecisionTelemetryParams,
@@ -1294,12 +1299,15 @@ export function useTranscriptEntryHost(deps: TranscriptEntryHostDeps): Transcrip
             // concurrent load answers `in_flight` — this loop counted those answers as
             // no-progress and could exhaust `maxNoProgressLoads` without ever loading a page.
             // Filling to bottom-scrollability is not the contract for an anchored entry anyway.
-            if (!entersAtBottom) return;
+            if (!entersAtBottom) {
+                deps.recordInitialHistoryFillSettled(deps.sessionId);
+                return;
+            }
             const webFillController = new AbortController();
             deps.initialFillAbortRef.current?.abort();
             deps.initialFillAbortRef.current = webFillController;
             const webFillSignal = webFillController.signal;
-            fireAndForget((async () => {
+            const fillWebHistory = async () => {
                 // Same bounds as the open-phase loop, from the same owner — this is the same
                 // question ("how long may a fill chase sufficiency?"), so it must not grow a
                 // second answer. Being off the critical path buys latency, not licence: every
@@ -1332,7 +1340,7 @@ export function useTranscriptEntryHost(deps: TranscriptEntryHostDeps): Transcrip
                 // each add a couple of px of displayable height resets it every iteration and
                 // would page the whole session to cross one viewport. The open-phase loop
                 // guards that with an absolute ceiling; so must this one.
-                const absoluteFillDeadlineMs = startedAtMs + budgetMs * 5;
+                const absoluteFillDeadlineMs = startedAtMs + resolveTranscriptInitialFillCeilingMs(budgetMs);
                 let loadsWithoutProgress = 0;
                 let transientRetries = 0;
                 let contentHeightBaselinePx = deps.listContentHeightRef.current;
@@ -1362,11 +1370,17 @@ export function useTranscriptEntryHost(deps: TranscriptEntryHostDeps): Transcrip
                     await Promise.resolve();
                     await Promise.resolve();
                     const contentHeightPx = deps.listContentHeightRef.current;
-                    const madeProgress = contentHeightPx > contentHeightBaselinePx + 1;
-                    contentHeightBaselinePx = madeProgress ? contentHeightPx : contentHeightBaselinePx;
+                    const grew = contentHeightPx > contentHeightBaselinePx + 1;
+                    // A blank list has made progress while its cursor moves (see the native loop).
+                    const madeProgress = grew || deps.listDataRef.current.length === 0;
+                    contentHeightBaselinePx = grew ? contentHeightPx : contentHeightBaselinePx;
                     loadsWithoutProgress = madeProgress ? 0 : loadsWithoutProgress + 1;
                 }
-            })(), { tag: 'ChatList.webPostSettleFillToScrollable' });
+            };
+            fireAndForget(fillWebHistory().finally(() => {
+                // An aborted fill was superseded: its successor reports for the entry.
+                if (!webFillSignal.aborted) deps.recordInitialHistoryFillSettled(deps.sessionId);
+            }), { tag: 'ChatList.webPostSettleFillToScrollable' });
             return;
         }
         deps.initialFillAbortRef.current?.abort();
@@ -1399,7 +1413,7 @@ export function useTranscriptEntryHost(deps: TranscriptEntryHostDeps): Transcrip
             // growth); raw page progress keeps the stuck-server guard, and an absolute ceiling
             // bounds pathological fills. Removal condition: DR-029 readiness redesign
             // (POST-BURN) owning a first-class fill/readiness pipeline.
-            const absoluteFillDeadlineMs = startedAtMs + budgetMs * 5;
+            const absoluteFillDeadlineMs = startedAtMs + resolveTranscriptInitialFillCeilingMs(budgetMs);
             let lastDisplayableProgressAtMs = startedAtMs;
             let displayableContentHeightBaselinePx = deps.listContentHeightRef.current;
             // Settlement is load-bearing: the latch keeps the whole open phase (and
@@ -1413,12 +1427,21 @@ export function useTranscriptEntryHost(deps: TranscriptEntryHostDeps): Transcrip
                     if (signal.aborted) return;
                     if (isInitialFillSufficient() && deps.committedMessagesCount > 0) break;
                     if (deps.entrySliceWindowRef.current?.sessionId === deps.sessionId) break;
-                    if (Date.now() - lastDisplayableProgressAtMs >= budgetMs) break;
+                    // Giving up early is only acceptable when the reader has something to read. With
+                    // no row at all it leaves a blank screen, so only the ceiling bounds that case.
+                    if (
+                        deps.listDataRef.current.length > 0
+                        && Date.now() - lastDisplayableProgressAtMs >= budgetMs
+                    ) break;
                     if (Date.now() >= absoluteFillDeadlineMs) break;
                     const result = await deps.loadOlder({ preservePrependViewport: false, showLoadingIndicator: false });
                     if (!result) break;
                     if (result.status === 'no_more') break;
-                    const madeProgress = result.status === 'loaded' && result.loaded > 0;
+                    // `loaded` counts displayable messages. While no row is visible, a page that moved
+                    // the cursor through hidden activity is progress too; stopping after a few of
+                    // them left the reader on a blank screen.
+                    const madeProgress = result.status === 'loaded'
+                        && (result.loaded > 0 || deps.listDataRef.current.length === 0);
                     consecutiveNoProgressLoads = madeProgress ? 0 : consecutiveNoProgressLoads + 1;
                     await Promise.resolve();
                     await Promise.resolve();
@@ -1437,6 +1460,7 @@ export function useTranscriptEntryHost(deps: TranscriptEntryHostDeps): Transcrip
                     nowMs: Date.now(),
                     sessionId: deps.sessionId,
                 }).effects);
+                if (!signal.aborted) deps.recordInitialHistoryFillSettled(deps.sessionId);
             }
             if (signal.aborted) return;
             deps.observeMountSettleMetrics();
@@ -1457,10 +1481,12 @@ export function useTranscriptEntryHost(deps: TranscriptEntryHostDeps): Transcrip
         deps.jumpToSeq,
         deps.listContentHeight,
         deps.listContentHeightRef,
+        deps.listDataRef,
         deps.listLayoutHeight,
         deps.loadOlder,
         deps.observeMountSettleMetrics,
         deps.pinToBottomRespectingNativeMountSettle,
+        deps.recordInitialHistoryFillSettled,
         deps.sessionEntryViewportRef,
         deps.sessionId,
         deps.sessionOpenLatch,

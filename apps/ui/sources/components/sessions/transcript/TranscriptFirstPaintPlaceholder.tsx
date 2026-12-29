@@ -5,25 +5,27 @@ import { useLayoutMaxWidth } from '@/components/ui/layout/layout';
 
 const PLACEHOLDER_TOP_PADDING_PX = 18;
 const PLACEHOLDER_HORIZONTAL_PADDING_PX = 16;
-const PLACEHOLDER_ROW_GAP_PX = 14;
-const PLACEHOLDER_BUBBLE_RADIUS_PX = 8;
-const PLACEHOLDER_BUBBLE_PADDING_PX = 12;
-const PLACEHOLDER_BUBBLE_LINE_GAP_PX = 8;
+const PLACEHOLDER_ROW_GAP_PX = 28;
+const PLACEHOLDER_BUBBLE_PADDING_PX = 14;
+const PLACEHOLDER_LINE_GAP_PX = 12;
 const PLACEHOLDER_LINE_HEIGHT_PX = 10;
 const PLACEHOLDER_LINE_RADIUS_PX = 5;
+// The surface tokens sit within a few percent of the background in every theme, which made the
+// lines invisible. A text token is readable by definition; this only softens it to a stand-in.
+const PLACEHOLDER_LINE_OPACITY = 0.36;
 const PLACEHOLDER_PULSE_MS = 900;
 const PLACEHOLDER_MIN_OPACITY = 0.48;
 const PLACEHOLDER_MAX_OPACITY = 0.86;
 
+// Shaped like the transcript it stands for: the reader's messages in bubbles, agent text without.
 const PLACEHOLDER_ROWS: ReadonlyArray<Readonly<{
-    align: 'left' | 'right';
-    bubbleWidth: `${number}%`;
+    author: 'user' | 'agent';
     lineWidths: readonly `${number}%`[];
 }>> = [
-    { align: 'right', bubbleWidth: '68%', lineWidths: ['84%', '58%'] },
-    { align: 'left', bubbleWidth: '76%', lineWidths: ['88%', '72%', '54%'] },
-    { align: 'right', bubbleWidth: '58%', lineWidths: ['74%'] },
-    { align: 'left', bubbleWidth: '70%', lineWidths: ['82%', '62%'] },
+    { author: 'user', lineWidths: ['100%', '62%'] },
+    { author: 'agent', lineWidths: ['94%', '100%', '88%', '56%'] },
+    { author: 'user', lineWidths: ['78%'] },
+    { author: 'agent', lineWidths: ['98%', '90%', '100%', '84%', '40%'] },
 ];
 
 const stylesheet = StyleSheet.create((theme) => ({
@@ -42,23 +44,23 @@ const stylesheet = StyleSheet.create((theme) => ({
         alignSelf: 'center',
         gap: PLACEHOLDER_ROW_GAP_PX,
     },
-    bubble: {
-        maxWidth: '82%',
-        borderRadius: PLACEHOLDER_BUBBLE_RADIUS_PX,
-        backgroundColor: theme.colors.surface.inset,
-        padding: PLACEHOLDER_BUBBLE_PADDING_PX,
-        gap: PLACEHOLDER_BUBBLE_LINE_GAP_PX,
+    agentText: {
+        width: '100%',
+        gap: PLACEHOLDER_LINE_GAP_PX,
     },
-    bubbleLeft: {
-        alignSelf: 'flex-start',
-    },
-    bubbleRight: {
+    userBubble: {
         alignSelf: 'flex-end',
+        width: '64%',
+        borderRadius: theme.borderRadius.xl,
+        backgroundColor: theme.colors.message.user.background,
+        padding: PLACEHOLDER_BUBBLE_PADDING_PX,
+        gap: PLACEHOLDER_LINE_GAP_PX,
     },
     line: {
         height: PLACEHOLDER_LINE_HEIGHT_PX,
         borderRadius: PLACEHOLDER_LINE_RADIUS_PX,
-        backgroundColor: theme.colors.surface.pressedOverlay,
+        backgroundColor: theme.colors.text.tertiary,
+        opacity: PLACEHOLDER_LINE_OPACITY,
     },
     staticSurface: {
         flex: 1,
@@ -141,11 +143,7 @@ export function TranscriptFirstPaintPlaceholder(
             {PLACEHOLDER_ROWS.map((row, rowIndex) => (
                 <View
                     key={rowIndex}
-                    style={[
-                        styles.bubble,
-                        row.align === 'left' ? styles.bubbleLeft : styles.bubbleRight,
-                        { width: row.bubbleWidth },
-                    ]}
+                    style={row.author === 'user' ? styles.userBubble : styles.agentText}
                 >
                     {row.lineWidths.map((width, lineIndex) => (
                         <View

@@ -53,6 +53,7 @@ import {
 } from '@/components/markdown/enriched/preloadEnrichedMarkdownRuntime';
 import {
     resolveTranscriptFirstPaintFallbackDelayMs,
+    resolveTranscriptHistoryLoadFallbackDelayMs,
     resolveTranscriptFirstPaintPresentation,
 } from '@/components/sessions/transcript/paint/transcriptFirstPaintPresentation';
 import type { SessionOpenLatch } from '@/components/sessions/transcript/viewport/sessionOpen/sessionOpenLatch';
@@ -798,6 +799,8 @@ export type TranscriptFirstPaintStateDeps = Readonly<{
     entryAnchorForRender: SessionViewportAnchorSnapshot | null;
     entryRestoreOwner: EntryRestoreOwner;
     firstListPaintObserved: boolean;
+    /** The initial fill stopped paging older history for this session. */
+    initialHistoryFillSettled: boolean;
     isLoaded: boolean;
     isWarmKeepAliveInstance: boolean;
     itemCount: number;
@@ -828,6 +831,7 @@ export function useTranscriptFirstPaintState(deps: TranscriptFirstPaintStateDeps
         entryAnchorForRender,
         entryRestoreOwner,
         firstListPaintObserved,
+        initialHistoryFillSettled,
         isLoaded,
         isWarmKeepAliveInstance,
         itemCount,
@@ -949,6 +953,27 @@ export function useTranscriptFirstPaintState(deps: TranscriptFirstPaintStateDeps
         });
     const [firstPaintDeadlineElapsedSessionId, setFirstPaintDeadlineElapsedSessionId] =
         React.useState<string | null>(null);
+    // No row to show yet, and the history that could bring one is still loading. A jump entry has
+    // its own target loader and its own landing; no initial fill runs or settles for it.
+    const historyLoadPending =
+        itemCount <= 0 && !jumpToSeqActive && (!isLoaded || !initialHistoryFillSettled);
+    // Loading the newest page and paging past it are separate waits, each with a full bound.
+    const historyLoadKey = historyLoadPending
+        ? `${sessionId}:${isLoaded ? 'older-pages' : 'newest-page'}`
+        : null;
+    const [historyLoadDeadlineElapsedKey, setHistoryLoadDeadlineElapsedKey] =
+        React.useState<string | null>(null);
+    React.useEffect(() => {
+        if (historyLoadKey == null) return;
+        const timeoutId = setTimeout(
+            () => setHistoryLoadDeadlineElapsedKey(historyLoadKey),
+            resolveTranscriptHistoryLoadFallbackDelayMs({
+                transcriptInitialFillBudgetMs,
+                transcriptMountSettleQuiescentWindowMs,
+            }),
+        );
+        return () => clearTimeout(timeoutId);
+    }, [historyLoadKey, transcriptInitialFillBudgetMs, transcriptMountSettleQuiescentWindowMs]);
     // The web bottom-entry landing has no cover fact of its own. It could only hold the frames
     // `firstListPaintPending` already holds: the policy reveals on this entry's own painted rows
     // (`firstListPaintObserved && itemCount > 0`) ahead of any landing hold, and before that paint
@@ -1003,6 +1028,9 @@ export function useTranscriptFirstPaintState(deps: TranscriptFirstPaintStateDeps
             platformOS === 'web' &&
             rendererKind === 'legendList' &&
             !firstListPaintObserved,
+        historyLoadDeadlineElapsed:
+            historyLoadKey != null && historyLoadKey === historyLoadDeadlineElapsedKey,
+        historyLoadPending,
         isLoaded,
         itemCount,
         // Both remaining data-availability facts only describe rows the transcript already
@@ -1043,10 +1071,12 @@ export function useTranscriptFirstPaintState(deps: TranscriptFirstPaintStateDeps
     const nativeLatchFallbackEligibleRef = React.useRef(false);
     nativeLatchFallbackEligibleRef.current =
         platformOS !== 'web' && isLoaded && itemCount > 0;
-    const presentationCoveredRef = React.useRef(false);
-    presentationCoveredRef.current = presentation.covered;
+    // The history wait is bounded by its own timer above.
+    const paintCovered = presentation.covered && presentation.reason !== 'history-load';
+    const paintCoveredRef = React.useRef(false);
+    paintCoveredRef.current = paintCovered;
 
-    // The single bound on the placeholder. One timer per cover episode, armed the first time the
+    // The single bound on the paint cover. One timer per cover episode, armed the first time the
     // placeholder covers; the handle guard means a longer cover cannot extend it. It reveals with
     // `deadline-fallback` and never asserts that the pending paint or placement happened. A cover
     // that ended on its own before the deadline does not latch, so a later legitimate cover — a
@@ -1056,7 +1086,7 @@ export function useTranscriptFirstPaintState(deps: TranscriptFirstPaintStateDeps
     // cancel and re-arm the handle across a session entry.
     React.useEffect(() => {
         if (firstPaintDeadlineElapsedSessionId === sessionId) return;
-        if (!presentation.covered) return;
+        if (!paintCovered) return;
         if (nativeFirstPaintFallbackReleaseTimeoutRef.current?.sessionId === sessionId) return;
         const handle = {
             sessionId,
@@ -1067,7 +1097,7 @@ export function useTranscriptFirstPaintState(deps: TranscriptFirstPaintStateDeps
                 nativeFirstPaintFallbackReleaseTimeoutRef.current = null;
             }
             if (currentSessionIdRef.current !== handle.sessionId) return;
-            if (presentationCoveredRef.current) {
+            if (paintCoveredRef.current) {
                 setFirstPaintDeadlineElapsedSessionId(handle.sessionId);
             }
             if (!nativeLatchFallbackEligibleRef.current) return;
@@ -1089,7 +1119,7 @@ export function useTranscriptFirstPaintState(deps: TranscriptFirstPaintStateDeps
         firstPaintDeadlineElapsedSessionId,
         nativeFirstPaintFallbackReleaseTimeoutRef,
         nativeViewportPaintObservedRef,
-        presentation.covered,
+        paintCovered,
         sessionId,
         sessionOpenLatch,
         transcriptInitialFillBudgetMs,
