@@ -12,6 +12,7 @@ const mermaidMocks = vi.hoisted(() => ({
     initialize: vi.fn(),
     render: vi.fn(),
 }));
+const modalMocks = vi.hoisted(() => ({ show: vi.fn(() => 'modal-id') }));
 
 vi.mock('mermaid', () => ({
     default: mermaidMocks,
@@ -33,12 +34,41 @@ vi.mock('react-native-unistyles', async () => {
     return createUnistylesMock();
 });
 
-installMarkdownCommonModuleMocks();
+installMarkdownCommonModuleMocks({
+    modal: async () => {
+        const { createModalModuleMock } = await import('@/dev/testkit/mocks/modal');
+        return createModalModuleMock({ spies: { show: modalMocks.show } }).module;
+    },
+});
 
 describe('MermaidRenderer web boundary', () => {
     beforeEach(() => {
         mermaidMocks.initialize.mockClear();
         mermaidMocks.render.mockReset();
+        modalMocks.show.mockClear();
+    });
+
+    it('opens the drawn diagram in the full-screen image viewer', async () => {
+        mermaidMocks.render.mockResolvedValue({
+            svg: '<svg id="m" width="100%" style="max-width: 800px;" viewBox="0 0 800 200"><foreignObject><div>one<br>two & three</div></foreignObject></svg>',
+        });
+        const { MermaidRenderer } = await import('./MermaidRenderer.web');
+        const screen = await renderScreen(<MermaidRenderer content="graph TD; A-->B" />);
+        try {
+            await screen.pressByTestIdAsync('mermaid-fullscreen-button');
+            const [config] = modalMocks.show.mock.calls[0] as unknown as [{ props: { images: { kind: string; uri: string }[] } }];
+            const [image] = config.props.images;
+            expect(image?.kind).toBe('direct');
+            const svg = new DOMParser()
+                .parseFromString(decodeURIComponent(image!.uri.split(',')[1]!), 'image/svg+xml')
+                .documentElement;
+            expect(svg.nodeName).toBe('svg');
+            // An <img> needs a real size: a percentage would leave the viewer guessing the proportions.
+            expect([svg.getAttribute('width'), svg.getAttribute('height')]).toEqual(['800', '200']);
+            expect(svg.textContent).toBe('onetwo & three');
+        } finally {
+            await screen.unmount();
+        }
     });
 
     it('dynamically renders and sanitizes Mermaid SVG', async () => {

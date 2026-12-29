@@ -9535,6 +9535,8 @@ settingsSession: {
         codeCopied: '程式碼已複製',
         copyFailed: '複製失敗',
         mermaidRenderFailed: '渲染 mermaid 圖表失敗',
+        diagram: '圖表',
+        openDiagramFullScreen: '全螢幕開啟圖表',
         table: {
             open: '開啟表格',
             copyCsv: '複製為 CSV',

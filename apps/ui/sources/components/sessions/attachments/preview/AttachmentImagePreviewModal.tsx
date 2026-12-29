@@ -31,6 +31,7 @@ import {
     shouldDismissFromPull,
     type GallerySize,
 } from './imageGalleryGeometry';
+import { observeImageGalleryZoomInput } from './imageGalleryZoomInput';
 
 export type AttachmentImagePreviewModalImage =
     | Readonly<{
@@ -420,6 +421,39 @@ export const AttachmentImagePreviewModal = React.memo(function AttachmentImagePr
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [index, showImage]);
+
+    React.useEffect(() => {
+        if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.addEventListener) return;
+        const placeImage = (toScale: number, x: number, y: number) => {
+            const natural = naturalSize.value;
+            scale.value = toScale;
+            imageX.value = clampImageOffset({
+                offset: x,
+                scale: toScale,
+                fittedLength: resolveFittedLength({ axis: 'width', natural, viewport }),
+                viewportLength: viewport.width,
+            });
+            imageY.value = clampImageOffset({
+                offset: y,
+                scale: toScale,
+                fittedLength: resolveFittedLength({ axis: 'height', natural, viewport }),
+                viewportLength: viewport.height,
+            });
+        };
+        // The gallery fills the window, so window coordinates are gallery coordinates.
+        return observeImageGalleryZoomInput(window, {
+            onZoom: ({ factor, x, y }) => {
+                const fromScale = scale.value;
+                const toScale = clampImageScale(fromScale * factor);
+                placeImage(
+                    toScale,
+                    resolveOffsetAroundFocalPoint({ offset: imageX.value, focal: x - viewport.width / 2, fromScale, toScale }),
+                    resolveOffsetAroundFocalPoint({ offset: imageY.value, focal: y - viewport.height / 2, fromScale, toScale }),
+                );
+            },
+            onPan: ({ x, y }) => placeImage(scale.value, imageX.value + x, imageY.value + y),
+        });
+    }, [imageX, imageY, naturalSize, scale, viewport]);
 
     const rowStyle = useAnimatedStyle(() => ({
         transform: [{ translateX: rowX.value }, { translateY: pullY.value }],

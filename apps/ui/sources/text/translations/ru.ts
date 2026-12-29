@@ -11438,6 +11438,8 @@ settingsSession: {
       codeCopied: "Код скопирован",
       copyFailed: "Ошибка копирования",
       mermaidRenderFailed: "Не удалось отобразить диаграмму mermaid",
+      diagram: "Диаграмма",
+      openDiagramFullScreen: "Открыть диаграмму на весь экран",
       table: {
           open: "Открыть таблицу",
           copyCsv: "Копировать как CSV",

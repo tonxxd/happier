@@ -11759,6 +11759,8 @@ settingsSession: {
     codeCopied: "コードをコピーしました",
     copyFailed: "コピーに失敗しました",
     mermaidRenderFailed: "Mermaidダイアグラムのレンダリングに失敗しました",
+    diagram: "ダイアグラム",
+    openDiagramFullScreen: "ダイアグラムを全画面で開く",
     table: {
         open: "表を開く",
         copyCsv: "CSVとしてコピー",

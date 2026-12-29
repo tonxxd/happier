@@ -12,6 +12,7 @@ const clipboardMocks = vi.hoisted(() => ({
 }));
 const modalMocks = vi.hoisted(() => ({
   alert: vi.fn(),
+  show: vi.fn(() => 'modal-id'),
 }));
 const linkingMocks = vi.hoisted(() => ({
   canOpenURL: vi.fn(async () => true),
@@ -52,6 +53,10 @@ installMarkdownCommonModuleMocks({
         });
     },
 });
+
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 
 vi.mock('./mermaidWebViewBundle.generated', () => ({
   MERMAID_WEBVIEW_BUNDLE_JS: [
@@ -185,6 +190,31 @@ describe('MermaidRenderer', () => {
       expect(linkingMocks.openURL).not.toHaveBeenCalled();
     } finally {
       await screen?.unmount();
+    }
+  });
+
+  it('opens a zoomable copy of the diagram full screen, with the same locked-down WebView', async () => {
+    const { MermaidRenderer } = await import('./MermaidRenderer');
+    const screen = await renderScreen(<MermaidRenderer content={'graph TD\\nA-->B'} />);
+    await screen.pressByTestIdAsync('mermaid-fullscreen-button');
+    await screen.unmount();
+
+    const [config] = modalMocks.show.mock.calls[0] as unknown as [{ component: React.ComponentType<any>; props: Record<string, unknown> }];
+    const onClose = vi.fn();
+    const setChrome = vi.fn();
+    const FullScreen = config.component;
+    lastWebViewProps = null;
+    const modal = await renderScreen(<FullScreen {...config.props} onClose={onClose} setChrome={setChrome} />);
+    try {
+      expect(setChrome).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'fullScreen' }));
+      expect(lastWebViewHtml).toContain('user-scalable=yes');
+      expect(lastWebViewHtml).toContain("default-src 'none'");
+      expect(lastWebViewProps).toMatchObject({ scrollEnabled: true, allowFileAccess: false, incognito: true });
+      expect((lastWebViewProps as any)?.onShouldStartLoadWithRequest?.({ url: 'https://tracker.example/pixel' })).toBe(false);
+      await modal.pressByTestIdAsync('mermaid-fullscreen-close');
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      await modal.unmount();
     }
   });
 

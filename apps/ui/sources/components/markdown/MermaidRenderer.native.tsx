@@ -1,14 +1,12 @@
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { CopiedPill } from '@/components/ui/copy/CopiedPill';
-import { useTemporaryCopyFeedback } from '@/components/ui/copy/useTemporaryCopyFeedback';
-import { Text } from '@/components/ui/text/Text';
-import { Typography } from '@/constants/Typography';
-import { Modal } from '@/modal';
+import { Icon } from '@/components/ui/icons/Icon';
+import { useChromeSafeAreaInsets } from '@/components/ui/layout/useChromeSafeAreaInsets';
+import { Modal, type CustomModalInjectedProps } from '@/modal';
 import { t } from '@/text';
-import { setClipboardStringSafe } from '@/utils/ui/clipboard';
+import { MermaidDiagramActions } from './MermaidDiagramActions';
 import { MERMAID_WEBVIEW_BUNDLE_JS } from './mermaidWebViewBundle.generated';
 
 const MAX_MERMAID_WEBVIEW_MESSAGE_BYTES = 1_024;
@@ -48,26 +46,16 @@ export function shouldAllowMermaidWebViewNavigation(url: string): boolean {
     return url === 'about:blank';
 }
 
-export const MermaidRenderer = React.memo((props: {
+const INLINE_VIEWPORT = 'width=device-width, initial-scale=1.0';
+const ZOOMABLE_VIEWPORT = `${INLINE_VIEWPORT}, minimum-scale=1.0, maximum-scale=6.0, user-scalable=yes`;
+
+/** Draws one diagram in a locked-down WebView. `zoomable` lets it be pinched and dragged. */
+const MermaidDiagramWebView = React.memo(function MermaidDiagramWebView(props: Readonly<{
     content: string;
-}) => {
+    zoomable?: boolean;
+    onHeight?: (height: number) => void;
+}>) {
     const { theme } = useUnistyles();
-    const [dimensions, setDimensions] = React.useState({ width: 0, height: 200 });
-    const copyFeedback = useTemporaryCopyFeedback();
-
-    const copyMermaid = React.useCallback(async () => {
-        const copied = await setClipboardStringSafe(props.content);
-        if (copied) {
-            copyFeedback.markCopied('mermaid');
-            return;
-        }
-        Modal.alert(t('common.error'), t('markdown.copyFailed'), [{ text: t('common.ok'), style: 'cancel' }]);
-    }, [copyFeedback, props.content]);
-
-    const onLayout = React.useCallback((event: { nativeEvent: { layout: { width: number } } }) => {
-        const { width } = event.nativeEvent.layout;
-        setDimensions(prev => ({ ...prev, width }));
-    }, []);
 
     // Never interpolate Mermaid source into HTML; treat it as data to prevent XSS.
     // Escape '<' so sequences like '</script>' cannot terminate the script tag.
@@ -80,7 +68,7 @@ export const MermaidRenderer = React.memo((props: {
         <html>
         <head>
             <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <meta name="viewport" content="${props.zoomable ? ZOOMABLE_VIEWPORT : INLINE_VIEWPORT}">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; media-src 'none'; font-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
             <style>
                 body {
@@ -93,6 +81,7 @@ export const MermaidRenderer = React.memo((props: {
                     justify-content: center;
                     align-items: center;
                     width: 100%;
+                    ${props.zoomable ? 'min-height: calc(100vh - 32px);' : ''}
                 }
                 #mermaid-container svg {
                     max-width: 100%;
@@ -152,45 +141,82 @@ export const MermaidRenderer = React.memo((props: {
     `;
 
     return (
-        <View style={style.container} onLayout={onLayout}>
-            <View style={[style.innerContainer, { height: dimensions.height }]}>
-                <View style={style.copyButtonWrapper}>
-                    <Pressable testID="mermaid-copy-button" style={style.copyButton} onPress={copyMermaid}>
-                        {copyFeedback.isCopied('mermaid') ? (
-                            <CopiedPill visible testID="mermaid-copy-feedback" />
-                        ) : (
-                            <Text style={style.copyButtonText}>{t('common.copy')}</Text>
-                        )}
-                    </Pressable>
-                </View>
-                <WebView
-                    source={{ html }}
-                    style={{ flex: 1 }}
-                    scrollEnabled={false}
-                    originWhitelist={['*']}
-                    onShouldStartLoadWithRequest={(request) => shouldAllowMermaidWebViewNavigation(request.url)}
-                    injectedJavaScriptBeforeContentLoaded={MERMAID_WEBVIEW_INJECTED_JAVASCRIPT}
-                    injectedJavaScriptForMainFrameOnly
-                    javaScriptCanOpenWindowsAutomatically={false}
-                    setSupportMultipleWindows={false}
-                    mixedContentMode="never"
-                    allowFileAccess={false}
-                    allowUniversalAccessFromFileURLs={false}
-                    cacheEnabled={false}
-                    incognito
-                    domStorageEnabled={false}
-                    sharedCookiesEnabled={false}
-                    thirdPartyCookiesEnabled={false}
-                    onMessage={(event) => {
-                        const data = parseMermaidWebViewMessage(event.nativeEvent.data);
-                        if (data?.type === 'dimensions') {
-                            setDimensions(prev => ({
-                                ...prev,
-                                height: Math.max(prev.height, data.height),
-                            }));
-                        }
-                    }}
-                />
+        <WebView
+            source={{ html }}
+            style={{ flex: 1 }}
+            scrollEnabled={props.zoomable === true}
+            setBuiltInZoomControls={props.zoomable === true}
+            setDisplayZoomControls={false}
+            originWhitelist={['*']}
+            onShouldStartLoadWithRequest={(request) => shouldAllowMermaidWebViewNavigation(request.url)}
+            injectedJavaScriptBeforeContentLoaded={MERMAID_WEBVIEW_INJECTED_JAVASCRIPT}
+            injectedJavaScriptForMainFrameOnly
+            javaScriptCanOpenWindowsAutomatically={false}
+            setSupportMultipleWindows={false}
+            mixedContentMode="never"
+            allowFileAccess={false}
+            allowUniversalAccessFromFileURLs={false}
+            cacheEnabled={false}
+            incognito
+            domStorageEnabled={false}
+            sharedCookiesEnabled={false}
+            thirdPartyCookiesEnabled={false}
+            onMessage={(event) => {
+                const data = parseMermaidWebViewMessage(event.nativeEvent.data);
+                if (data?.type === 'dimensions') props.onHeight?.(data.height);
+            }}
+        />
+    );
+});
+
+type MermaidFullScreenModalProps = CustomModalInjectedProps & Readonly<{ content: string }>;
+
+const CLOSE_BUTTON_SIZE = Platform.OS === 'android' ? 48 : 44;
+
+function MermaidFullScreenModal(props: MermaidFullScreenModalProps) {
+    const { onClose, setChrome } = props;
+    const insets = useChromeSafeAreaInsets();
+
+    React.useLayoutEffect(() => {
+        setChrome?.({ kind: 'fullScreen', title: t('markdown.diagram') });
+    }, [setChrome]);
+
+    return (
+        <View style={style.fullScreen}>
+            <MermaidDiagramWebView content={props.content} zoomable />
+            <Pressable
+                testID="mermaid-fullscreen-close"
+                accessibilityRole="button"
+                accessibilityLabel={t('common.close')}
+                onPress={onClose}
+                style={({ pressed }) => [
+                    style.closeButton,
+                    { top: insets.top + 8, right: insets.right + 8 },
+                    pressed ? style.closeButtonPressed : null,
+                ]}
+            >
+                <Icon name="x" size={20} color={style.closeIcon.color} />
+            </Pressable>
+        </View>
+    );
+}
+
+export const MermaidRenderer = React.memo((props: {
+    content: string;
+}) => {
+    const [height, setHeight] = React.useState(200);
+    const growToHeight = React.useCallback((next: number) => {
+        setHeight((current) => Math.max(current, next));
+    }, []);
+    const openFullScreen = React.useCallback(() => {
+        Modal.show({ component: MermaidFullScreenModal, props: { content: props.content } });
+    }, [props.content]);
+
+    return (
+        <View style={style.container}>
+            <View style={[style.innerContainer, { height }]}>
+                <MermaidDiagramActions content={props.content} onOpenFullScreen={openFullScreen} />
+                <MermaidDiagramWebView content={props.content} onHeight={growToHeight} />
             </View>
         </View>
     );
@@ -206,22 +232,24 @@ const style = StyleSheet.create((theme) => ({
         backgroundColor: theme.colors.surface.elevated,
         borderRadius: 8,
     },
-    copyButtonWrapper: {
+    fullScreen: {
+        flex: 1,
+        alignSelf: 'stretch',
+        backgroundColor: theme.colors.surface.elevated,
+    },
+    closeButton: {
         position: 'absolute',
-        top: 8,
-        right: 8,
-        zIndex: 10,
-        opacity: 0.9,
-    },
-    copyButton: {
+        width: CLOSE_BUTTON_SIZE,
+        height: CLOSE_BUTTON_SIZE,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 999,
         backgroundColor: theme.colors.surface.inset,
-        borderRadius: 6,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
     },
-    copyButtonText: {
-        ...Typography.default('semiBold'),
+    closeButtonPressed: {
+        opacity: 0.7,
+    },
+    closeIcon: {
         color: theme.colors.text.primary,
-        fontSize: 12,
     },
 }));

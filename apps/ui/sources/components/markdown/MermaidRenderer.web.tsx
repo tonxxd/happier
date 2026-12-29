@@ -1,14 +1,13 @@
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { CopiedPill } from '@/components/ui/copy/CopiedPill';
-import { useTemporaryCopyFeedback } from '@/components/ui/copy/useTemporaryCopyFeedback';
 import { Text } from '@/components/ui/text/Text';
 import { Typography } from '@/constants/Typography';
 import { Modal } from '@/modal';
 import { t } from '@/text';
-import { setClipboardStringSafe } from '@/utils/ui/clipboard';
+import { MermaidDiagramActions } from './MermaidDiagramActions';
 import { sanitizeRenderedMermaidSvg } from './mermaidSanitize';
+import { createMermaidSvgImageUri } from './mermaidSvgImage';
 
 const webStyle: React.CSSProperties = {
     backgroundColor: '#1a1a1a',
@@ -34,19 +33,20 @@ export const MermaidRenderer = React.memo((props: {
         status: 'pending',
         svg: null,
     }));
-    const copyFeedback = useTemporaryCopyFeedback();
     const currentRenderState = renderState.content === props.content
         ? renderState
         : { content: props.content, status: 'pending' as const, svg: null };
 
-    const copyMermaid = React.useCallback(async () => {
-        const copied = await setClipboardStringSafe(props.content);
-        if (copied) {
-            copyFeedback.markCopied('mermaid');
-            return;
-        }
-        Modal.alert(t('common.error'), t('markdown.copyFailed'), [{ text: t('common.ok'), style: 'cancel' }]);
-    }, [copyFeedback, props.content]);
+    const svg = currentRenderState.svg;
+    const openFullScreen = React.useCallback(async () => {
+        const uri = svg ? createMermaidSvgImageUri(svg) : null;
+        if (!uri) return;
+        const { AttachmentImagePreviewModal } = await import('@/components/sessions/attachments/preview/AttachmentImagePreviewModal');
+        Modal.show({
+            component: AttachmentImagePreviewModal,
+            props: { images: [{ kind: 'direct', uri, title: t('markdown.diagram') }] },
+        });
+    }, [svg]);
 
     React.useEffect(() => {
         let isMounted = true;
@@ -108,15 +108,7 @@ export const MermaidRenderer = React.memo((props: {
     return (
         <View style={style.container}>
             <View style={style.diagramWrapper}>
-                <View style={style.copyButtonWrapper}>
-                    <Pressable testID="mermaid-copy-button" style={style.copyButton} onPress={copyMermaid}>
-                        {copyFeedback.isCopied('mermaid') ? (
-                            <CopiedPill visible testID="mermaid-copy-feedback" />
-                        ) : (
-                            <Text style={style.copyButtonText}>{t('common.copy')}</Text>
-                        )}
-                    </Pressable>
-                </View>
+                <MermaidDiagramActions content={props.content} onOpenFullScreen={openFullScreen} />
                 <WebDiv
                     style={webStyle}
                     dangerouslySetInnerHTML={{ __html: currentRenderState.svg }}
@@ -134,24 +126,6 @@ const style = StyleSheet.create((theme) => ({
     diagramWrapper: {
         position: 'relative',
         width: '100%',
-    },
-    copyButtonWrapper: {
-        position: 'absolute',
-        top: 8,
-        right: 8,
-        zIndex: 10,
-        opacity: 0.9,
-    },
-    copyButton: {
-        backgroundColor: theme.colors.surface.inset,
-        borderRadius: 6,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-    },
-    copyButtonText: {
-        ...Typography.default('semiBold'),
-        color: theme.colors.text.primary,
-        fontSize: 12,
     },
     loadingContainer: {
         justifyContent: 'center',

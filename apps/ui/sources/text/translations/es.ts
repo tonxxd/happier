@@ -11532,6 +11532,8 @@ settingsSession: {
       codeCopied: "Código copiado",
       copyFailed: "Error al copiar",
       mermaidRenderFailed: "Error al renderizar el diagrama mermaid",
+      diagram: "Diagrama",
+      openDiagramFullScreen: "Abrir el diagrama a pantalla completa",
       table: {
           open: "Abrir tabla",
           copyCsv: "Copiar como CSV",

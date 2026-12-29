@@ -152,6 +152,44 @@ describe('AttachmentImagePreviewModal', () => {
         expect(onClose).toHaveBeenCalledTimes(2);
     });
 
+    describe('trackpad and mouse wheel', () => {
+        const listeners = new Map<string, (event: unknown) => void>();
+
+        beforeEach(() => {
+            listeners.clear();
+            vi.stubGlobal('window', {
+                addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener),
+                removeEventListener: (type: string) => listeners.delete(type),
+            });
+        });
+
+        afterEach(() => {
+            vi.unstubAllGlobals();
+        });
+
+        async function openGallery() {
+            const { AttachmentImagePreviewModal } = await import('./AttachmentImagePreviewModal');
+            return await renderScreen(<AttachmentImagePreviewModal onClose={() => {}} images={threeImages} initialIndex={0} />);
+        }
+
+        async function send(type: string, event: Record<string, unknown>) {
+            const preventDefault = vi.fn();
+            await act(async () => {
+                listeners.get(type)?.({ deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 450, clientY: 350, preventDefault, ...event });
+            });
+            return preventDefault;
+        }
+
+        it('keeps the page itself from zooming or scrolling behind the gallery', async () => {
+            const screen = await openGallery();
+            expect(await send('wheel', { ctrlKey: true, deltaY: -50 })).toHaveBeenCalled();
+            expect(await send('wheel', { deltaY: 30 })).toHaveBeenCalled();
+            expect(await send('gesturechange', { scale: 2 })).toHaveBeenCalled();
+            await screen.unmount();
+            expect([...listeners.keys()]).toEqual([]);
+        });
+    });
+
     it('renders session-backed images through the shared session preview hook', async () => {
         const { AttachmentImagePreviewModal } = await import('./AttachmentImagePreviewModal');
         const setChrome = vi.fn();
