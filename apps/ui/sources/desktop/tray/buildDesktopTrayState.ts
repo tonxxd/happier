@@ -100,7 +100,7 @@ const COUNT_PLACEHOLDER = '{count}';
 
 export function buildDesktopTrayLabels(t: Translate): DesktopTrayLabels {
     return {
-        title: 'Happier',
+        title: 'Happier Lite',
         open: t('settingsDesktop.trayOpen'),
         openInHappier: t('settingsDesktop.trayOpenInHappier'),
         settings: t('settingsDesktop.traySettings'),

@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
 export type BrandWordmarkProps = Readonly<{
-    /** Height in px; width scales 5x like the existing wizard logotype. Default 32. */
+    /** Height in px; width scales 6x to fit the wordmark. Default 32. */
     height?: number;
     testID?: string;
 }>;
@@ -18,7 +18,7 @@ export type BrandWordmarkProps = Readonly<{
 export const BrandWordmark = React.memo(function BrandWordmark(props: BrandWordmarkProps) {
     const { theme } = useUnistyles();
     const height = props.height ?? 32;
-    const width = Math.round(height * 5);
+    const width = Math.round(height * 6);
     const styles = stylesheet;
     return (
         <Image

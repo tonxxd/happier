@@ -7195,7 +7195,7 @@ export const de: TranslationStructure = {
     },
 
     sidebar: {
-        sessionsTitle: 'Happier',
+        sessionsTitle: 'Happier Lite',
     },
 
     toolView: {
@@ -9895,7 +9895,7 @@ settingsSession: {
 
     updates: {
         title: 'Updates',
-        thisAppTitle: 'Happier',
+        thisAppTitle: 'Happier Lite',
         happierCliTitle: 'Happier CLI',
         sections: {
             thisApp: 'Diese App',

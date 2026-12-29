@@ -7874,7 +7874,7 @@ localTailscale: {
   },
 
   sidebar: {
-    sessionsTitle: "Happier",
+    sessionsTitle: "Happier Lite",
   },
 
   toolView: {
@@ -10682,7 +10682,7 @@ settingsSession: {
 
   updates: {
     title: "アップデート",
-    thisAppTitle: "Happier",
+    thisAppTitle: "Happier Lite",
     happierCliTitle: "Happier CLI",
     sections: {
       thisApp: "このアプリ",

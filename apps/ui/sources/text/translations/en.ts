@@ -7226,7 +7226,7 @@ export const en = {
     },
 
     sidebar: {
-        sessionsTitle: 'Happier',
+        sessionsTitle: 'Happier Lite',
     },
 
     toolView: {
@@ -9926,7 +9926,7 @@ settingsSession: {
 
     updates: {
         title: 'Updates',
-        thisAppTitle: 'Happier',
+        thisAppTitle: 'Happier Lite',
         happierCliTitle: 'Happier CLI',
         sections: {
             thisApp: 'This app',

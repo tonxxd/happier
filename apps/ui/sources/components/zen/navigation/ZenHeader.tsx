@@ -82,7 +82,6 @@ function HeaderTitle() {
 }
 
 function HeaderLeft() {
-    const { theme } = useUnistyles();
     return (
         <View style={{
             width: 32,
@@ -94,7 +93,6 @@ function HeaderLeft() {
                 source={require('@/assets/images/logo-black.png')}
                 contentFit="contain"
                 style={[{ width: 24, height: 24 }]}
-                tintColor={theme.colors.chrome.header.foreground}
             />
         </View>
     );

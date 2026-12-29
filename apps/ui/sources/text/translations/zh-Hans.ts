@@ -7389,7 +7389,7 @@ export const zhHans: TranslationStructure = {
   },
 
   sidebar: {
-    sessionsTitle: "Happier",
+    sessionsTitle: "Happier Lite",
   },
 
   toolView: {
@@ -10088,7 +10088,7 @@ settingsSession: {
 
   updates: {
     title: "更新",
-    thisAppTitle: "Happier",
+    thisAppTitle: "Happier Lite",
     happierCliTitle: "Happier CLI",
     sections: {
       thisApp: "此应用",

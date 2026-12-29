@@ -7194,7 +7194,7 @@ deps: {
     },
 
     sidebar: {
-        sessionsTitle: 'Happier',
+        sessionsTitle: 'Happier Lite',
     },
 
     toolView: {
@@ -9831,7 +9831,7 @@ settingsSession: {
 
     updates: {
         title: 'Actualitzacions',
-        thisAppTitle: 'Happier',
+        thisAppTitle: 'Happier Lite',
         happierCliTitle: 'Happier CLI',
         sections: {
             thisApp: 'Aquesta app',
