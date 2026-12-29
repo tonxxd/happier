@@ -89,6 +89,7 @@ export function RootLayoutNavigationEffects(): React.ReactElement | null {
     const usesHappierVoice = storage((state) =>
         state.settings.voice.providerId === 'realtime_elevenlabs'
         && state.settings.voice.adapters.realtime_elevenlabs.billingMode === 'happier');
+    const accountSettingsRead = storage((state) => state.settingsVersion !== null);
     const activeServerAccountScope = useActiveServerAccountScope();
     const isTerminalConnectRoute = segments.includes('terminal') && segments.includes('connect');
 
@@ -234,8 +235,10 @@ export function RootLayoutNavigationEffects(): React.ReactElement | null {
 
     // Server capability gating: if the server doesn't support Happier Voice (misconfigured/disabled),
     // default the user's voice mode to off (they can still choose BYO ElevenLabs in settings).
+    // Voice settings are saved as one block, so this waits until the account's own have been read:
+    // on a new sign-in the store still holds defaults, and saving those erases the account's setup.
     React.useEffect(() => {
-        if (!auth.isAuthenticated) return;
+        if (!auth.isAuthenticated || !accountSettingsRead) return;
         if (happierVoiceSupported !== false) return;
         if (!usesHappierVoice) return;
         let cancelled = false;
@@ -243,7 +246,8 @@ export function RootLayoutNavigationEffects(): React.ReactElement | null {
             const { applySystemSettings } = await import('@/sync/store/settingsWriters');
 
             if (cancelled) return;
-            const currentVoice = storage.getState().settings.voice;
+            const { settings: { voice: currentVoice }, settingsVersion } = storage.getState();
+            if (settingsVersion === null) return;
             if (currentVoice.providerId !== 'realtime_elevenlabs') return;
             if (currentVoice.adapters.realtime_elevenlabs.billingMode !== 'happier') return;
             applySystemSettings({ voice: { ...currentVoice, providerId: 'off' } });
@@ -251,7 +255,7 @@ export function RootLayoutNavigationEffects(): React.ReactElement | null {
         return () => {
             cancelled = true;
         };
-    }, [auth.isAuthenticated, happierVoiceSupported, usesHappierVoice]);
+    }, [accountSettingsRead, auth.isAuthenticated, happierVoiceSupported, usesHappierVoice]);
 
     if (debugRouterEnabled && Platform.OS === 'web') {
         return (

@@ -32,7 +32,7 @@ const OpenAiCompatSttSettings: LocalSttProviderSpec['Settings'] = (props) => {
         onPress={() => {
           fireAndForget((async () => {
             const raw = await Modal.prompt(t('settingsVoice.local.sttBaseUrlTitle'), t('settingsVoice.local.sttBaseUrlDescription'), {
-              placeholder: cfg.openaiCompat.baseUrl ?? '',
+              defaultValue: cfg.openaiCompat.baseUrl ?? '',
             });
             if (raw === null) return;
             setOpenAiCompat({ baseUrl: String(raw).trim() || null });
