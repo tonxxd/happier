@@ -2434,6 +2434,9 @@ export const es: TranslationStructure = {
     about: "Acerca de",
     actionsSettingsAboutSubtitle:
       "Habilita o deshabilita acciones globalmente, por superficie (UI/voz/MCP) y por ubicación (dónde aparecen en la interfaz). Las acciones deshabilitadas se bloquean de forma segura en tiempo de ejecución.",
+    otaUpdate: 'Actualización inalámbrica',
+    otaUpdateNone: 'Ninguna, se usa la app instalada',
+    otaUpdatePending: 'Descargada. Reinicia la app para usarla.',
     aboutFooter:
       "Happier Coder es un cliente móvil para Codex y Claude Code. Usa cifrado de extremo a extremo por defecto, con restauración de la cuenta en tus otros dispositivos. No está afiliado con Anthropic.",
     whatsNew: "Novedades",

@@ -515,6 +515,11 @@ vi.mock('expo-modules-core', async () => await import('./expoModulesCoreStub'));
 
 // `expo-updates` is native-oriented and pulls in platform-specific modules that Node/Vitest can't parse.
 vi.mock('expo-updates', () => ({
+    channel: null,
+    createdAt: null,
+    isEmbeddedLaunch: false,
+    runtimeVersion: null,
+    updateId: null,
     useUpdates: () => ({
         currentlyRunning: {},
         isChecking: false,

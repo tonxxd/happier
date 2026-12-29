@@ -9,6 +9,9 @@ import { t } from '@/text';
 import { trackWhatsNewClicked } from '@/track';
 import { requestReview } from '@/utils/system/requestReview';
 import { ICON_SIZE, Icon } from '@/components/ui/icons/Icon';
+import { UPDATES_ROUTE } from '@/components/updates/updatesRoute';
+import { useUpdates } from '@/hooks/inbox/useUpdates';
+import { readCurrentAppRuntimeInfo } from '@/sync/runtime/readCurrentAppRuntimeInfo';
 
 type SettingsBelowFoldSectionsRouter = ReturnType<typeof useRouter>;
 type SettingsBelowFoldSectionsTheme = ReturnType<typeof useUnistyles>['theme'];
@@ -366,6 +369,28 @@ const SettingsDeveloperSection = React.memo(function SettingsDeveloperSection({
     );
 });
 
+/** Which over-the-air update is running; the app version above it only changes with a new install. */
+const OtaVersionItem = React.memo(function OtaVersionItem({ router, theme }: Pick<SettingsBelowFoldSectionsProps, 'router' | 'theme'>) {
+    const { isUpdatePending } = useUpdates();
+    const { launchSource, updateCreatedAt, updateId } = React.useMemo(() => readCurrentAppRuntimeInfo(), []);
+    const running = launchSource === 'ota' && updateId
+        ? [
+            updateCreatedAt ? new Date(updateCreatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null,
+            updateId.slice(0, 8),
+        ].filter(Boolean).join(' · ')
+        : t('settings.otaUpdateNone');
+    return (
+        <Item
+            testID="settings-ota-version-item"
+            title={t('settings.otaUpdate')}
+            subtitle={isUpdatePending ? t('settings.otaUpdatePending') : undefined}
+            detail={running}
+            icon={<Icon name="cloud-check" size={29} color={theme.colors.text.secondary} />}
+            onPress={() => router.push(UPDATES_ROUTE)}
+        />
+    );
+});
+
 type SettingsAboutSectionProps = Readonly<Pick<SettingsBelowFoldSectionsProps,
     | 'appVersion'
     | 'handleGitHub'
@@ -473,6 +498,7 @@ const SettingsAboutSection = React.memo(function SettingsAboutSection({
                 onPress={handleVersionClick}
                 showChevron={false}
             />
+            {Platform.OS !== 'web' ? <OtaVersionItem router={router} theme={theme} /> : null}
         </ItemGroup>
     );
 });

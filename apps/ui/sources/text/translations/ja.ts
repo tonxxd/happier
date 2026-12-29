@@ -2748,6 +2748,9 @@ localTailscale: {
     about: "このアプリについて",
     actionsSettingsAboutSubtitle:
       "アクションをグローバルに、サーフェス（UI/音声/MCP）別、配置（UI 内の表示場所）別に有効/無効にできます。無効化されたアクションは実行時に安全側（フェイルクローズ）でブロックされます。",
+    otaUpdate: 'OTAアップデート',
+    otaUpdateNone: 'なし（インストール済みのアプリを使用中）',
+    otaUpdatePending: 'ダウンロード済みです。アプリを再起動すると適用されます。',
     aboutFooter:
       "Happier CoderはCodexとClaude Codeのモバイルクライアントです。デフォルトでエンドツーエンド暗号化され、他のデバイスでもアカウントを復元できます。Anthropicとは提携していません。",
     whatsNew: "新機能",

@@ -2380,6 +2380,9 @@ export const zhHans: TranslationStructure = {
     about: "关于",
     actionsSettingsAboutSubtitle:
       "可全局、按界面（UI/语音/MCP）以及按展示位置（在界面中出现的位置）启用或禁用操作。被禁用的操作在运行时会以安全方式（fail-closed）被阻止。",
+    otaUpdate: '在线更新',
+    otaUpdateNone: '无，正在使用已安装的应用',
+    otaUpdatePending: '已下载。重启应用后生效。',
     aboutFooter:
       "Happier Coder 是一个 Codex 和 Claude Code 移动客户端。默认启用端到端加密，并可在其他设备上恢复您的账户。与 Anthropic 无关联。",
     whatsNew: "更新日志",
