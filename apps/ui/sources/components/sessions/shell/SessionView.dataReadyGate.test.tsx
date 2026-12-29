@@ -258,7 +258,7 @@ installSessionShellCommonModuleMocks({
 vi.mock('react-native-safe-area-context', () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: safeAreaState.bottom, left: 0, right: 0 }),
 }));
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     useFocusEffect: () => {},
     useIsFocused: () => true,
 }));

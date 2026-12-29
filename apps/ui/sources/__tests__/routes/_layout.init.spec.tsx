@@ -243,7 +243,7 @@ vi.mock('@/auth/context/AuthContext', () => {
     };
 });
 
-vi.mock('@react-navigation/native', () => {
+vi.mock('expo-router/build/react-navigation/native/index', () => {
     const React = require('react');
     return {
         ThemeProvider: ({ children }: { children: React.ReactNode }) => React.createElement('ThemeProvider', null, children),

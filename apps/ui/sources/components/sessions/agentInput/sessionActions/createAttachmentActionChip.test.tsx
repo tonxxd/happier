@@ -2,7 +2,7 @@ import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderScreen } from '@/dev/testkit';
 
-import { InteractionManager, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import type { ActionListItem } from '@/components/ui/lists/ActionListSection';
 
 vi.mock('@/text', async () => {
@@ -28,7 +28,6 @@ describe('createAttachmentActionChip', () => {
         const { createAttachmentActionChip } = await import('./createAttachmentActionChip');
         const originalOs = Platform.OS;
         (Platform as any).OS = 'ios';
-        const queuedInteractionCallbacks: Array<() => void> = [];
         const queuedTimeoutCallbacks: Array<{ handler: () => void; timeout: number }> = [];
         const runQueuedTimeout = (delay: number) => {
             const index = queuedTimeoutCallbacks.findIndex((entry) => entry.timeout === delay);
@@ -36,20 +35,6 @@ describe('createAttachmentActionChip', () => {
             const [entry] = queuedTimeoutCallbacks.splice(index, 1);
             entry!.handler();
         };
-        type RunAfterInteractionsTask = Parameters<typeof InteractionManager.runAfterInteractions>[0];
-        const createRunAfterInteractionsResult = (): ReturnType<typeof InteractionManager.runAfterInteractions> => ({
-            then: (onfulfilled, onrejected) => Promise.resolve().then(() => onfulfilled?.(), onrejected),
-            done: () => undefined,
-            cancel: () => undefined,
-        });
-        const runAfterInteractionsSpy = vi
-            .spyOn(InteractionManager, 'runAfterInteractions')
-            .mockImplementation((task?: RunAfterInteractionsTask) => {
-                if (typeof task === 'function') {
-                    queuedInteractionCallbacks.push(task);
-                }
-                return createRunAfterInteractionsResult();
-            });
         const setTimeoutSpy = vi
             .spyOn(globalThis, 'setTimeout')
             .mockImplementation((handler: TimerHandler, timeout?: number) => {
@@ -106,9 +91,6 @@ describe('createAttachmentActionChip', () => {
             await contentScreen.pressByTestIdAsync('attachments-action-add-image');
             expect(requestClose).toHaveBeenCalled();
             expect(onPickImage).not.toHaveBeenCalled();
-            expect(runAfterInteractionsSpy).toHaveBeenCalledTimes(1);
-            queuedInteractionCallbacks.shift()?.();
-            expect(onPickImage).not.toHaveBeenCalled();
             expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 250);
             runQueuedTimeout(250);
             expect(onPickImage).toHaveBeenCalledTimes(1);
@@ -116,9 +98,6 @@ describe('createAttachmentActionChip', () => {
             requestClose.mockClear();
             await contentScreen.pressByTestIdAsync('attachments-action-add-file');
             expect(requestClose).toHaveBeenCalled();
-            expect(onPickFile).not.toHaveBeenCalled();
-            expect(runAfterInteractionsSpy).toHaveBeenCalledTimes(2);
-            queuedInteractionCallbacks.shift()?.();
             expect(onPickFile).not.toHaveBeenCalled();
             expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 250);
             runQueuedTimeout(250);
@@ -128,15 +107,11 @@ describe('createAttachmentActionChip', () => {
             await contentScreen.pressByTestIdAsync('attachments-action-paste-image');
             expect(requestClose).toHaveBeenCalled();
             expect(onPasteImage).not.toHaveBeenCalled();
-            expect(runAfterInteractionsSpy).toHaveBeenCalledTimes(3);
-            queuedInteractionCallbacks.shift()?.();
-            expect(onPasteImage).not.toHaveBeenCalled();
             expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 250);
             runQueuedTimeout(250);
             expect(onPasteImage).toHaveBeenCalledTimes(1);
         } finally {
             setTimeoutSpy.mockRestore();
-            runAfterInteractionsSpy.mockRestore();
             (Platform as any).OS = originalOs;
         }
     });
@@ -207,12 +182,6 @@ describe('createAttachmentActionChip', () => {
             (Platform as any).OS = originalOs;
         }
     });
-
-    // NOTE: a "JS-thread starvation fallback" case used to live here. It mocked
-    // `InteractionManager.runAfterInteractions` to never invoke its task, which RN 0.81's
-    // `InteractionManagerStub` cannot do (it always resolves on a microtask), and it asserted a
-    // timeout fallback that could therefore never fire. Both the fallback and the test were removed;
-    // the iOS case above covers the real contract (interaction task -> 250ms popover-dismiss delay).
 
     it('on web it keeps the attach chip as a direct action (no chooser popover)', async () => {
         const { createAttachmentActionChip } = await import('./createAttachmentActionChip');

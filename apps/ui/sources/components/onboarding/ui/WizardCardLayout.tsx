@@ -58,7 +58,7 @@ const stylesheet = StyleSheet.create((theme, _runtime) => ({
         alignSelf: 'stretch',
     },
     scrim: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         position: 'absolute',
         backgroundColor: theme.colors.overlay.scrimWizard,
     },

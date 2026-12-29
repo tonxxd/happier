@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { InteractionManager } from 'react-native';
+import { runAfterInteractionsWithFallback } from '@/utils/timing/runAfterInteractionsWithFallback';
 
 import { type AgentId } from '@/agents/catalog/catalog';
 import type { AIBackendProfile } from '@/sync/domains/profiles/profileCompatibility';
@@ -127,8 +127,7 @@ export function useNewSessionPermissionModeState(params: Readonly<{
 
         // Profile-only follow-up stays deferred. A backend/profile transition cancels it;
         // same-scope metadata refreshes use the latest canonical resolver when it runs.
-        const task = InteractionManager.runAfterInteractions(applyCurrentDefault);
-        return () => task.cancel();
+        return runAfterInteractionsWithFallback(applyCurrentDefault);
     }, [applyPermissionMode, params.agentType, params.selectedProfileId, targetKey]);
 
     return {

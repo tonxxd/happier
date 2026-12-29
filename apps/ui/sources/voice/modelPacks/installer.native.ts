@@ -107,17 +107,17 @@ function removePackUpdateDir(fs: InstallerFs, id: string): void {
   if (stagingDir.exists) stagingDir.delete();
 }
 
-function writeInstalledManifest(meta: Pick<ExpoFile, 'write'>, manifest: ModelPackManifest): void {
-  // Expo File.write creates a missing file. Publishing the receipt is part of installation,
+function writeInstalledManifest(meta: Pick<ExpoFile, 'writeSync'>, manifest: ModelPackManifest): void {
+  // Expo File.writeSync creates a missing file. Publishing the receipt is part of installation,
   // so a write failure must reach the caller instead of reporting an unusable pack as ready.
-  meta.write(JSON.stringify({ manifest }));
+  meta.writeSync(JSON.stringify({ manifest }));
 }
 
 async function applyPackUpdate(opts: {
   fs: InstallerFs;
   id: string;
   rootDir: Pick<ExpoDirectory, 'uri'>;
-  meta: Pick<ExpoFile, 'exists' | 'delete' | 'write'>;
+  meta: Pick<ExpoFile, 'exists' | 'delete' | 'writeSync'>;
   installed: ModelPackManifest;
   remote: ModelPackManifest;
   signal: AbortSignal;
@@ -158,7 +158,7 @@ async function applyPackUpdate(opts: {
   for (const f of changed) {
     const target = getPackFile(opts.fs, opts.rootDir, f.path, { createParents: true });
     if (target.exists) target.delete();
-    getPackFile(opts.fs, stagingDir, f.path).move(target);
+    getPackFile(opts.fs, stagingDir, f.path).moveSync(target);
   }
   removePackUpdateDir(opts.fs, opts.id);
   writeInstalledManifest(opts.meta, opts.remote);

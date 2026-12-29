@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -13,6 +13,7 @@ type MetroPatchTestGlobals = {
     };
     globalEvalWithSourceUrl?: ReturnType<typeof vi.fn>;
     __hmrEvalCount?: number;
+    _WORKLETS_BUNDLE_MODE_ENABLED?: boolean;
     WebSocket?: typeof WebSocket;
 };
 
@@ -28,26 +29,30 @@ function createTempFixtureDir(prefix: string): string {
     return mkdtempSync(join(tmpdir(), prefix));
 }
 
-function writeFixtureFiles(rootDir: string, files: Record<string, string>): void {
-    for (const [relativePath, contents] of Object.entries(files)) {
-        const absolutePath = join(rootDir, relativePath);
-        mkdirSync(dirname(absolutePath), { recursive: true });
-        writeFileSync(absolutePath, contents);
-    }
+function readPatch(packageName: string): Readonly<{ fileName: string; contents: string }> {
+    const patchDir = join(getRepoRoot(), 'apps/ui/patches');
+    const fileNames = readdirSync(patchDir).filter((name) => name.startsWith(`${packageName}+`));
+    if (fileNames.length !== 1) throw new Error(`Expected one ${packageName} patch, found ${fileNames.length}`);
+    return { fileName: fileNames[0]!, contents: readFileSync(join(patchDir, fileNames[0]!), 'utf8') };
 }
 
-function applyPatch(rootDir: string, patchRelativePath: string): void {
+/** Copies the installed package into the fixture and takes our patch back out of it. */
+function installUnpatchedPackage(rootDir: string, packageName: string): void {
+    const installedDir = dirname(require.resolve(`${packageName}/package.json`));
+    cpSync(installedDir, join(rootDir, 'node_modules', packageName), {
+        recursive: true,
+        filter: (source) => !source.slice(installedDir.length).includes('node_modules'),
+    });
+    const { version } = JSON.parse(readFileSync(join(installedDir, 'package.json'), 'utf8')) as { version: string };
+    writeFileSync(join(rootDir, 'package.json'), JSON.stringify({ dependencies: { [packageName]: version } }));
+
     const result = spawnSync(
         'git',
-        ['apply', '--unsafe-paths', join(getRepoRoot(), patchRelativePath)],
-        {
-            cwd: rootDir,
-            encoding: 'utf8',
-        },
+        ['apply', '--reverse', '--unsafe-paths', join(getRepoRoot(), 'apps/ui/patches', readPatch(packageName).fileName)],
+        { cwd: rootDir, encoding: 'utf8' },
     );
-
     if (result.status !== 0) {
-        throw new Error(`Failed to apply ${patchRelativePath}: ${result.stderr || result.stdout}`);
+        throw new Error(`The installed ${packageName} is not patched: ${result.stderr || result.stdout}`);
     }
 }
 
@@ -88,13 +93,11 @@ describe('apps/ui patch-package Metro worklets patches', () => {
         Reflect.deleteProperty(testGlobals, 'globalEvalWithSourceUrl');
         Reflect.deleteProperty(testGlobals, 'WebSocket');
         Reflect.deleteProperty(testGlobals, '__hmrEvalCount');
+        Reflect.deleteProperty(testGlobals, '_WORKLETS_BUNDLE_MODE_ENABLED');
     });
 
     it('hashes generated worklet files from both supported layouts using stable file content', () => {
-        const patchContents = readFileSync(
-            join(getRepoRoot(), 'apps/ui/patches/metro+0.83.3.patch'),
-            'utf8',
-        );
+        const patchContents = readPatch('metro').contents;
 
         expect(patchContents).toContain('react-native-worklets/.worklets/');
         expect(patchContents).toContain('react-native-worklets/__generatedWorklets/');
@@ -107,185 +110,25 @@ describe('apps/ui patch-package Metro worklets patches', () => {
         const fixtureDir = createTempFixtureDir('happier-ui-metro-patch-package-');
         fixtureDirs.push(fixtureDir);
 
-        writeFixtureFiles(fixtureDir, {
-            'package.json': JSON.stringify({
-                dependencies: {
-                    metro: '0.83.3',
-                },
-            }),
-            'node_modules/metro/package.json': JSON.stringify({
-                name: 'metro',
-                version: '0.83.3',
-            }),
-            'node_modules/metro/src/node-haste/DependencyGraph.js': `${Array.from({ length: 185 }, (_, index) => `// fixture padding ${index + 1}`).join('\n')}
-    return (0, _nullthrows.default)(this._fileSystem).getAllFiles();
-  }
-  async getOrComputeSha1(mixedPath) {
-    const result = await this._fileSystem.getOrComputeSha1(mixedPath);
-    if (!result || !result.sha1) {
-      throw new Error(\`Failed to get the SHA-1 for: \${mixedPath}.
-      Potential causes:
-        1) The file is not watched. Ensure it is under the configured \`projectRoot\` or \`watchFolders\`.
-        2) Check \`blockList\` in your metro.config.js and make sure it isn't excluding the file path.
-        3) The file may have been deleted since it was resolved - try refreshing your app.
-        4) Otherwise, this is a bug in Metro or the configured resolver - please report it.\`);
-    }
-    return result;
-  }
-`,
-        });
+        installUnpatchedPackage(fixtureDir, 'metro');
+        const graphPath = join(fixtureDir, 'node_modules/metro/src/node-haste/DependencyGraph.js');
+        expect(readFileSync(graphPath, 'utf8')).not.toContain('react-native-worklets/');
 
-        applyPatchPackage(fixtureDir, {
-            'metro+0.83.3.patch': readFileSync(
-                join(getRepoRoot(), 'apps/ui/patches/metro+0.83.3.patch'),
-                'utf8',
-            ),
-        });
+        const patch = readPatch('metro');
+        applyPatchPackage(fixtureDir, { [patch.fileName]: patch.contents });
 
-        expect(readFileSync(
-            join(fixtureDir, 'node_modules/metro/src/node-haste/DependencyGraph.js'),
-            'utf8',
-        )).toEqual(expect.stringContaining('react-native-worklets/.worklets/'));
-        expect(readFileSync(
-            join(fixtureDir, 'node_modules/metro/src/node-haste/DependencyGraph.js'),
-            'utf8',
-        )).toEqual(expect.stringContaining('react-native-worklets/__generatedWorklets/'));
+        const patched = readFileSync(graphPath, 'utf8');
+        expect(patched).toContain('react-native-worklets/.worklets/');
+        expect(patched).toContain('react-native-worklets/__generatedWorklets/');
     });
 
     it('continues normal HMR eval when the worklets update hook throws', () => {
         const fixtureDir = createTempFixtureDir('happier-ui-metro-runtime-patch-');
         fixtureDirs.push(fixtureDir);
 
-        writeFixtureFiles(fixtureDir, {
-            'node_modules/metro-runtime/src/modules/HMRClient.js': `"use strict";
-
-const EventEmitter = require("./vendor/eventemitter3");
-const inject = ({ module: [id, code], sourceURL }) => {
-  if (global.globalEvalWithSourceUrl) {
-    global.globalEvalWithSourceUrl(code, sourceURL);
-  } else {
-    eval(code);
-  }
-};
-const injectUpdate = (update) => {
-  update.added.forEach(inject);
-  update.modified.forEach(inject);
-};
-class HMRClient extends EventEmitter {
-  _isEnabled = false;
-  _pendingUpdate = null;
-  _queue = [];
-  _state = "opening";
-  constructor(url) {
-    super();
-    this._ws = new global.WebSocket(url);
-    this._ws.onopen = () => {
-      this._state = "open";
-      this.emit("open");
-      this._flushQueue();
-    };
-    this._ws.onerror = (error) => {
-      this.emit("connection-error", error);
-    };
-    this._ws.onclose = (closeEvent) => {
-      this._state = "closed";
-      this.emit("close", closeEvent);
-    };
-    this._ws.onmessage = (message) => {
-      const data = JSON.parse(String(message.data));
-      switch (data.type) {
-        case "bundle-registered":
-          this.emit("bundle-registered");
-          break;
-        case "update-start":
-          this.emit("update-start", data.body);
-          break;
-        case "update":
-          this.emit("update", data.body);
-          break;
-        case "update-done":
-          this.emit("update-done");
-          break;
-        case "error":
-          this.emit("error", data.body);
-          break;
-        default:
-          this.emit("error", {
-            type: "unknown-message",
-            message: data,
-          });
-      }
-    };
-    this.on("update", (update) => {
-      if (this._isEnabled) {
-        injectUpdate(update);
-      } else if (this._pendingUpdate == null) {
-        this._pendingUpdate = update;
-      } else {
-        this._pendingUpdate = update;
-      }
-    });
-  }
-  close() {
-    this._ws.close();
-  }
-  send(message) {
-    switch (this._state) {
-      case "opening":
-        this._queue.push(message);
-        break;
-      case "open":
-        this._ws.send(message);
-        break;
-      case "closed":
-        break;
-      default:
-        throw new Error("[WebSocketHMRClient] Unknown state: " + this._state);
-    }
-  }
-  _flushQueue() {
-    this._queue.forEach((message) => this.send(message));
-    this._queue.length = 0;
-  }
-  enable() {
-    this._isEnabled = true;
-    const update = this._pendingUpdate;
-    this._pendingUpdate = null;
-    if (update != null) {
-      injectUpdate(update);
-    }
-  }
-  disable() {
-    this._isEnabled = false;
-  }
-  isEnabled() {
-    return this._isEnabled;
-  }
-  hasPendingUpdates() {
-    return this._pendingUpdate != null;
-  }
-}
-module.exports = HMRClient;
-`,
-            'node_modules/metro-runtime/src/modules/vendor/eventemitter3.js': `module.exports = class EventEmitter {
-  constructor() {
-    this.listeners = new Map();
-  }
-  on(eventName, handler) {
-    const existing = this.listeners.get(eventName) || [];
-    existing.push(handler);
-    this.listeners.set(eventName, existing);
-  }
-  emit(eventName, ...args) {
-    for (const handler of this.listeners.get(eventName) || []) {
-      handler(...args);
-    }
-  }
-};
-`,
-        });
-
-        applyPatch(fixtureDir, 'apps/ui/patches/metro-runtime+0.83.3.patch');
+        installUnpatchedPackage(fixtureDir, 'metro-runtime');
+        const patch = readPatch('metro-runtime');
+        applyPatchPackage(fixtureDir, { [patch.fileName]: patch.contents });
 
         const hmrClientModulePath = join(
             fixtureDir,
@@ -310,6 +153,7 @@ module.exports = HMRClient;
 
             send(_message: string) {}
         } as unknown as typeof WebSocket;
+        testGlobals._WORKLETS_BUNDLE_MODE_ENABLED = true;
         testGlobals.__workletsModuleProxy = {
             propagateModuleUpdate: vi.fn(() => {
                 throw new Error('worklets hook failed');

@@ -32,7 +32,7 @@ export type XtermWebViewSurfaceProps = Readonly<{
 export const XtermWebViewSurface = React.forwardRef<XtermWebViewSurfaceHandle, XtermWebViewSurfaceProps>(
     function XtermWebViewSurface(props, ref) {
         const { theme } = useUnistyles();
-        const webViewRef = React.useRef<WebView>(null);
+        const webViewRef = React.useRef<WebView<object>>(null);
         const readyRef = React.useRef(false);
         const pendingWriteRef = React.useRef('');
         const bootRetryCountRef = React.useRef(0);

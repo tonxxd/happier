@@ -226,7 +226,7 @@ export const RoundButton = React.memo(React.forwardRef<
                         fallbackColor={display.backgroundColor}
                         gradient={display.gradient}
                         borderRadius={10}
-                        style={StyleSheet.absoluteFillObject}
+                        style={StyleSheet.absoluteFill}
                     />
                 ) : null}
                 {doLoading && (

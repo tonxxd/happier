@@ -38,7 +38,7 @@ vi.mock('expo-router', async () => {
     return routerMock.module;
 });
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
   useIsFocused: () => true,
 }));
 

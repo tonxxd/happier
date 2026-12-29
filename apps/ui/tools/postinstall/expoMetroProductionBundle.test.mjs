@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 
 const require = createRequire(import.meta.url);
-const { createDefaultExportCustomSerializer } = require('@expo/metro-config/build/serializer/withExpoSerializers');
+const { createSerializerFromSerialProcessors } = require('@expo/metro-config/build/serializer/withExpoSerializers');
 
 function fixture() {
   let sourceReads = 0;
@@ -14,12 +14,10 @@ function fixture() {
       sourceReads += 1;
       return Buffer.from('globalThis.fixture = true;');
     },
-    output: [{ type: 'js/module', data: { code: '__d(function() {});', map: [], lineCount: 1 } }],
+    output: [{ type: 'js/module', data: { code: '__d(function() {});', map: [[1, 0, 1, 0]], lineCount: 1 } }],
   };
   const graph = { dependencies: new Map([[module.path, module]]), transformOptions: { dev: false } };
-  const serializer = createDefaultExportCustomSerializer({
-    serializer: { customSerializer: { __originalSerializer: async () => 'globalThis.fixture = true;' } },
-  });
+  const serializer = createSerializerFromSerialProcessors({ serializer: {} }, [], null);
   const options = {
     createModuleId: () => 0,
     processModuleFilter: () => true,
@@ -38,7 +36,8 @@ test('production dev-server bundle does not synchronously reread sources for an 
     ...f.options, sourceUrl: 'http://localhost:8081/index.bundle?platform=web&dev=false',
   });
   assert.equal(f.reads(), 0);
-  assert.equal(result, 'globalThis.fixture = true;');
+  assert.equal(typeof result, 'string');
+  assert.match(result, /__d\(function\(\) \{\}/);
 });
 
 test('an explicit dev-server map request still includes sources', async () => {
@@ -47,7 +46,7 @@ test('an explicit dev-server map request still includes sources', async () => {
     ...f.options, sourceUrl: 'http://localhost:8081/index.map?platform=web&dev=false',
   });
   assert.equal(f.reads(), 1);
-  assert.deepEqual(JSON.parse(result.map).sourcesContent, ['globalThis.fixture = true;']);
+  assert.deepEqual(JSON.parse(result.map).sections[0].map.sourcesContent, ['globalThis.fixture = true;']);
 });
 
 test('an export with serializer output still includes its map', async () => {

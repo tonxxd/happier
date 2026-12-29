@@ -6,6 +6,8 @@ import {
     requireOptionalNativeModule,
 } from './expoModulesCoreStub';
 
+export { PermissionStatus, Platform } from './expoModulesCoreStub';
+
 const expoStub = {
     requireNativeModule,
     requireOptionalNativeModule,

@@ -437,7 +437,7 @@ export function BaseModal({
 
 const styles = StyleSheet.create(() => ({
     portalRoot: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         zIndex: 100000,
         elevation: 100000,
     },
@@ -449,7 +449,7 @@ const styles = StyleSheet.create(() => ({
           ...Platform.select({ web: { pointerEvents: 'auto' as const } })
       },
     backdrop: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         backgroundColor: 'transparent',
     },
     content: {

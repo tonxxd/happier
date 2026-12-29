@@ -76,9 +76,9 @@ async function createHarness(options: { status?: number; pending?: boolean; fail
     get exists() { return files.has(this.uri); }
     create() { if (!this.exists) files.set(this.uri, new Uint8Array()); }
     delete() { files.delete(this.uri); }
-    write(value: string) { files.set(this.uri, new TextEncoder().encode(value)); }
+    writeSync(value: string) { files.set(this.uri, new TextEncoder().encode(value)); }
     async text() { return new TextDecoder().decode(files.get(this.uri)); }
-    move(destination: { uri: string }) {
+    moveSync(destination: { uri: string }) {
       const bytes = files.get(this.uri);
       if (!bytes) throw new Error('move_source_missing');
       if (files.has(destination.uri) || new Directory(destination.uri).exists) throw new Error('move_destination_exists');
@@ -90,7 +90,7 @@ async function createHarness(options: { status?: number; pending?: boolean; fail
       let offset = 0;
       const fileUri = this.uri;
       return {
-        readBytes(length: number) {
+        async readBytes(length: number) {
           jsHashReads.count += 1;
           if (length > 4 * 1024 * 1024) throw new Error('whole_file_read');
           const chunk = (files.get(fileUri) ?? new Uint8Array()).slice(offset, offset + length);

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import type { DirectSessionRetentionRequest, DirectSessionRetentionState } from '@happier-dev/protocol';
 import { useRouter } from 'expo-router';
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from 'expo-router/build/react-navigation/native/index';
 import { useShallow } from 'zustand/react/shallow';
 
 import { listLocalHistoryProviders } from '@/agents/registry/registryCore';

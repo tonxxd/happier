@@ -1,6 +1,6 @@
 import React from 'react';
 import { Animated, Platform, Pressable, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import { GestureDetector, Swipeable, type ComposedGesture, type GestureType } from 'react-native-gesture-handler';
+import { GestureDetector, type LegacyComposedGesture, type GestureType } from 'react-native-gesture-handler';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useRouter } from 'expo-router';
 
@@ -67,6 +67,7 @@ import {
 } from '@/components/sessions/debug/sessionDebugInformation';
 import { copySessionDebugInformationToClipboard, isSessionCopyActionId } from '@/components/sessions/debug/sessionDebugClipboard';
 import { Icon } from '@/components/ui/icons/Icon';
+import { SWIPE_ACTION_WIDTH, SwipeActionRow, type SwipeActionRowMethods } from '@/components/ui/lists/SwipeActionRow';
 import { Modal } from '@/modal';
 import {
     createSessionCopyMenuItem,
@@ -139,7 +140,7 @@ type SessionItemBaseProps = Readonly<{
     activityTimeMode?: SessionItemActivityTimeMode;
     compact?: boolean;
     compactMinimal?: boolean;
-    reorderHandleGesture?: GestureType | ComposedGesture;
+    reorderHandleGesture?: GestureType | LegacyComposedGesture;
     isBeingDragged?: boolean;
     nativeInlineDragEnabled?: boolean;
     nativeContextMenuOpen?: boolean;
@@ -655,7 +656,7 @@ const stylesheet = StyleSheet.create((theme) => ({
         fontSize: 10,
     },
     swipeAction: {
-        width: 112,
+        width: SWIPE_ACTION_WIDTH,
         height: '100%',
         alignItems: 'center',
         justifyContent: 'center',
@@ -769,7 +770,7 @@ const SessionItemContent = React.memo(
             };
         }, [isSessionIdentityLoading, identitySkeletonOpacity]);
         const navigateToSession = useNavigateToSession();
-        const swipeableRef = React.useRef<Swipeable | null>(null);
+        const swipeableRef = React.useRef<SwipeActionRowMethods | null>(null);
         const sessionActionTarget = React.useMemo(
             () => createSessionActionTarget({
                 session: resolvedSession,
@@ -1841,14 +1842,13 @@ const SessionItemContent = React.memo(
                 onPointerEnter={isWeb ? handleRowPointerEnter : undefined}
                 onPointerLeave={isWeb ? handleRowPointerLeave : undefined}
             >
-                <Swipeable
+                <SwipeActionRow
                     ref={swipeableRef}
                     renderRightActions={renderRightActions}
-                    overshootRight={false}
                     enabled={!mutatingSession}
                 >
                     {itemContent}
-                </Swipeable>
+                </SwipeActionRow>
                 {menuNodes}
             </View>
         );

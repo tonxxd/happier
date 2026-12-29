@@ -151,7 +151,7 @@ installNewPickRouteCommonModuleMocks({
     }),
 });
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     CommonActions: {
         setParams: (params: Record<string, unknown>) => ({
             type: 'SET_PARAMS',

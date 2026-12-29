@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { AppState, InteractionManager, Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import { runAfterInteractionsWithFallback } from '@/utils/timing/runAfterInteractionsWithFallback';
 
 import {
     TEXT_INPUT_LARGE_TEXT_CHANGE_DEBOUNCE_MS,
@@ -149,7 +150,7 @@ export function useNewSessionDraftAutoPersist(params: Readonly<{
         if (Platform.OS === 'web') {
             persistDraftNowRef.current();
         } else {
-            InteractionManager.runAfterInteractions(() => {
+            runAfterInteractionsWithFallback(() => {
                 persistDraftNowRef.current();
             });
         }

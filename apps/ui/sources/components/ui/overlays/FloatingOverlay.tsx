@@ -93,7 +93,7 @@ interface FloatingOverlayProps {
     maxHeight?: number;
     scrollEnabled?: boolean;
     showScrollIndicator?: boolean;
-    keyboardShouldPersistTaps?: boolean | 'always' | 'never' | 'handled';
+    keyboardShouldPersistTaps?: 'always' | 'never' | 'handled';
     edgeFades?: FloatingOverlayEdgeFades;
     containerStyle?: StyleProp<ViewStyle>;
     scrollViewStyle?: StyleProp<ViewStyle>;

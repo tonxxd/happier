@@ -25,7 +25,7 @@ type ScopedViewedLifecycleInput = Parameters<typeof useSessionViewedLifecycle>[0
     serverId?: string | null;
 }>;
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     useFocusEffect: (effect: () => void | (() => void)) => {
         React.useEffect(() => {
             const cleanup = effect();

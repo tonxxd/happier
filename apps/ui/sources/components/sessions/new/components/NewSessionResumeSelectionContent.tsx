@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { InteractionManager, Platform, Pressable, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { Platform, Pressable, View } from 'react-native';
+import { runAfterInteractionsWithFallback } from '@/utils/timing/runAfterInteractionsWithFallback';
+import { useFocusEffect } from 'expo-router/build/react-navigation/native/index';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
 import { DEFAULT_AGENT_ID, getAgentCore, isAgentId, type AgentId } from '@/agents/catalog/catalog';
@@ -196,12 +197,12 @@ export function NewSessionResumeSelectionContent(props: NewSessionResumeSelectio
 
         const cleanup = focusInputWithRetries();
         let interactionCleanup: (() => void) | undefined;
-        const task = InteractionManager.runAfterInteractions(() => {
+        const cancelDeferredFocus = runAfterInteractionsWithFallback(() => {
             interactionCleanup = focusInputWithRetries();
         });
 
         return () => {
-            task.cancel?.();
+            cancelDeferredFocus();
             interactionCleanup?.();
             cleanup();
         };

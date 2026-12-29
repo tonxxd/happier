@@ -6,7 +6,7 @@ import { randomUUID } from '@/platform/randomUUID';
 
 type ExpoFileHandleLike = {
     offset?: number | null;
-    writeBytes: (bytes: Uint8Array) => void;
+    writeBytes: (bytes: Uint8Array) => Promise<void>;
     close: () => void;
 };
 
@@ -149,7 +149,7 @@ export async function createNativeCacheFileSink(input: Readonly<{
                 close,
                 cleanup,
                 writeBytes: async (bytes) => {
-                    handle.writeBytes(bytes);
+                    await handle.writeBytes(bytes);
                 },
             },
         };

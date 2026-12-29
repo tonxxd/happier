@@ -57,7 +57,7 @@ export function resetConnectedServicesCommonModuleMockState() {
  * Call this AT MODULE SCOPE (alongside `installConnectedServicesCommonModuleMocks`).
  */
 export function installConnectedServiceDetailShellMocks() {
-    vi.mock('@react-navigation/native', () => ({
+    vi.mock('expo-router/build/react-navigation/native/index', () => ({
         useIsFocused: () => true,
     }));
 

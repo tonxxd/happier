@@ -27,7 +27,7 @@ vi.mock('expo-file-system', () => ({
             if (fs.openError) throw fs.openError;
             return {
                 offset: 0,
-                writeBytes: (bytes: Uint8Array) => fs.files.get(this.uri)!.push(...bytes),
+                writeBytes: async (bytes: Uint8Array) => fs.files.get(this.uri)!.push(...bytes),
                 close: () => { if (fs.closeError) throw fs.closeError; },
             };
         }

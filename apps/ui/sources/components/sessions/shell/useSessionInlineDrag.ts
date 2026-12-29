@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { Platform, type ViewStyle } from 'react-native';
 import { useSharedValue, useAnimatedStyle, withSpring, type AnimatedStyle } from 'react-native-reanimated';
-import { Gesture, type ComposedGesture, type GestureType } from 'react-native-gesture-handler';
+import { Gesture, type LegacyComposedGesture, type GestureType } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useUnistyles } from 'react-native-unistyles';
 import { createDragHapticsSession, type DragHapticsOutcome } from '@/components/ui/treeDragDrop/createDragHapticsSession';
@@ -114,7 +114,7 @@ export type UseSessionInlineDragParams = Readonly<{
 }>;
 
 export type UseSessionInlineDragResult = Readonly<{
-    gesture: GestureType | ComposedGesture | undefined;
+    gesture: GestureType | LegacyComposedGesture | undefined;
     animatedStyle: AnimatedStyle<ViewStyle>;
 }>;
 

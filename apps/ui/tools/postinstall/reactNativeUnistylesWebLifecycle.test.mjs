@@ -15,8 +15,10 @@ test('vendored Unistyles releases ScrollView nodes after updates and unmount', a
     const previousGlobals = Object.fromEntries(names.map((name) => [name, globalThis[name]]));
     const originalLoad = Module._load;
     let root;
-    t.after(() => {
+    t.after(async () => {
         root?.unmount();
+        // React's Node host queues browser work with setImmediate; keep the DOM globals until it has run.
+        await new Promise((resolve) => setImmediate(resolve));
         Module._load = originalLoad;
         for (const name of names) globalThis[name] = previousGlobals[name];
         dom.window.close();

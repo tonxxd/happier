@@ -9,3 +9,25 @@ diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/Consta
  #include <limits>
  
  // https://webaudio.github.io/web-audio-api/
+diff --git a/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/AudioAPIModule.h b/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/AudioAPIModule.h
+--- a/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/AudioAPIModule.h
++++ b/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/AudioAPIModule.h
+@@ -5,7 +5,6 @@
+ 
+ #include <ReactCommon/CallInvokerHolder.h>
+ #include <fbjni/fbjni.h>
+-#include <react/jni/CxxModuleWrapper.h>
+ #include <react/jni/JMessageQueueThread.h>
+ #include <memory>
+ #include <utility>
+diff --git a/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/NativeAudioPlayer.hpp b/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/NativeAudioPlayer.hpp
+--- a/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/NativeAudioPlayer.hpp
++++ b/node_modules/react-native-audio-api/android/src/main/cpp/audioapi/android/core/NativeAudioPlayer.hpp
+@@ -2,7 +2,6 @@
+ 
+ 
+ #include <fbjni/fbjni.h>
+-#include <react/jni/CxxModuleWrapper.h>
+ #include <react/jni/JMessageQueueThread.h>
+ #include <memory>
+ #include <utility>

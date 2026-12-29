@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import type { ScrollView, ScrollViewProps } from 'react-native';
 import { View, FlatList } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { UserSearchResult } from '@/components/friends/UserSearchResult';
 import { searchUsersByUsername, sendFriendRequest } from '@/sync/api/social/apiFriends';
@@ -23,7 +24,8 @@ type KeyboardAwareItemListProps = ScrollViewProps & Readonly<{
     children?: React.ReactNode;
 }>;
 
-const FriendsSearchKeyboardAwareItemList = React.forwardRef<ScrollView, KeyboardAwareItemListProps>(
+// The keyboard controller drives the list's insets through `animatedProps`.
+const FriendsSearchKeyboardAwareItemList = Animated.createAnimatedComponent(React.forwardRef<ScrollView, KeyboardAwareItemListProps>(
     function FriendsSearchKeyboardAwareItemList({ children, ...props }, ref) {
         return (
             <ItemList ref={ref} {...props}>
@@ -31,7 +33,7 @@ const FriendsSearchKeyboardAwareItemList = React.forwardRef<ScrollView, Keyboard
             </ItemList>
         );
     },
-);
+));
 
 export default function SearchFriendsScreen() {
     const { theme } = useUnistyles();

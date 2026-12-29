@@ -15,18 +15,12 @@ import {
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock('react-native-reanimated', () => ({}));
-
 vi.mock('@/components/ui/forms/dropdown/DropdownMenu', () => ({
     DropdownMenu: (props: any) => React.createElement('DropdownMenu', props),
 }));
 
 vi.mock('@/components/ui/forms/dropdown/ContextMenu', () => ({
     ContextMenu: (props: any) => React.createElement('ContextMenu', props),
-}));
-
-vi.mock('react-native-gesture-handler', () => ({
-    Swipeable: (props: any) => React.createElement('Swipeable', props),
 }));
 
 vi.mock('@/components/ui/text/Text', () => ({

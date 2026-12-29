@@ -14,6 +14,7 @@ declare module 'expo-router' {
             hrefInputParams:
                 | { pathname: Router.RelativePathString; params?: Router.UnknownInputParams }
                 | { pathname: Router.ExternalPathString; params?: Router.UnknownInputParams }
+                | { pathname: string; params?: Router.UnknownInputParams }
                 | { pathname: `/${string}`; params?: Router.UnknownInputParams };
             hrefOutputParams:
                 | { pathname: Router.RelativePathString; params?: Router.UnknownOutputParams }

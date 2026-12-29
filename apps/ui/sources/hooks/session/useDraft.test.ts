@@ -63,7 +63,7 @@ const draftRepositoryHarness = vi.hoisted(() => {
   };
 });
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
   useIsFocused: () => isFocused,
 }));
 

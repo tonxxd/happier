@@ -96,7 +96,7 @@ export const PrimaryCircleIconButton = React.memo(
               fallbackColor={backgroundColor}
               gradient={primary.gradient}
               borderRadius={16}
-              style={StyleSheet.absoluteFillObject}
+              style={StyleSheet.absoluteFill}
             />
           ) : null}
           {props.loading ? (

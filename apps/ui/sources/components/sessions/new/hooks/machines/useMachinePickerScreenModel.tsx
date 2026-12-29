@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Pressable, Platform } from 'react-native';
+import { Pressable, Platform, type ColorValue } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 
 import { useAllMachines, useSessions, useSetting, useSettingMutable } from '@/sync/domains/state/storage';
@@ -45,7 +45,7 @@ function useMachinePickerScreenOptions(params: Readonly<{
         </Pressable>
     ), [params.onBack, params.theme.colors.chrome.header.foreground]);
 
-    const headerTitle = React.useCallback(({ tintColor }: { children: string; tintColor?: string }) => (
+    const headerTitle = React.useCallback(({ tintColor }: { children: string; tintColor?: ColorValue }) => (
         <HeaderTitleWithAction
             title={params.title}
             tintColor={tintColor ?? params.theme.colors.chrome.header.foreground}

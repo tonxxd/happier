@@ -55,6 +55,8 @@ async function waitForCreatedAudioPlayerListener(eventName: string) {
 }
 
 async function waitForCreatedAudioPlayer() {
+    // The player's module loads on first use, which takes more than microtasks.
+    await vi.dynamicImportSettled();
     await waitForCondition(() => createdAudioPlayers.length > 0, 'created audio player');
 }
 

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Platform, View, useWindowDimensions } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router/build/react-navigation/native/index';
 import { useVideoPlayer, VideoView, type VideoPlayerStatus } from 'expo-video';
 import { StyleSheet } from 'react-native-unistyles';
 import { useIsHostVisible } from '@/hooks/ui/useIsHostVisible';
@@ -92,7 +92,7 @@ function FileVideoPlayer(props: Readonly<{ uri: string; filePath: string; onRetr
                 testID="file-video-player"
                 player={player}
                 nativeControls
-                allowsFullscreen
+                fullscreenOptions={FULLSCREEN_OPTIONS}
                 allowsPictureInPicture={false}
                 onFullscreenEnter={() => props.onFullscreenChange(true)}
                 onFullscreenExit={() => props.onFullscreenChange(false)}
@@ -105,6 +105,8 @@ function FileVideoPlayer(props: Readonly<{ uri: string; filePath: string; onRetr
         </>
     );
 }
+
+const FULLSCREEN_OPTIONS = { enable: true } as const;
 
 const styles = StyleSheet.create((theme) => ({
     container: { width: '100%', maxWidth: 720, marginBottom: 14 },

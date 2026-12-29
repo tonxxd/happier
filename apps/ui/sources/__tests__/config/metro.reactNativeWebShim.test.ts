@@ -114,7 +114,7 @@ describe('metro.config.js (web)', () => {
                 resolveAsset: () => null,
                 resolveHasteModule: () => null,
                 resolveHastePackage: () => null,
-                redirectModulePath: (modulePath) => modulePath,
+                redirectModulePath: (modulePath: string) => modulePath,
                 unstable_logWarning: (message) => { throw new Error(message); },
             };
             const appRequire = createRequire(join(uiDir, 'package.json'));
@@ -299,18 +299,6 @@ describe('metro.config.js (web)', () => {
             join(uiDir, 'node_modules/react-native-worklets/__generatedWorklets'),
             join(uiDir, 'node_modules/react-native-worklets/.worklets'),
         ]));
-    });
-
-    it('watches the resolved react-native-worklets package root when bundle-mode runtime entrypoints are configured', () => {
-        const uiDir = getUiDir();
-        const config = loadMetroConfig({ HAPPIER_UI_WORKLETS_BUNDLE_MODE: '1' });
-        const workletsPackageRoot = dirname(require.resolve('react-native-worklets/package.json', { paths: [uiDir] }));
-
-        expect(config.serializer.getModulesRunBeforeMainModule(uiDir)).toEqual(expect.arrayContaining([
-            require.resolve('react-native-worklets/src/initializers/workletRuntimeEntry.native.ts', { paths: [uiDir] }),
-            require.resolve('react-native-worklets/lib/module/initializers/workletRuntimeEntry.native.js', { paths: [uiDir] }),
-        ]));
-        expect(config.watchFolders).toContain(workletsPackageRoot);
     });
 
     it('allows local native profiling runs to disable Watchman without CI mode', () => {

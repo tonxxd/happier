@@ -1,9 +1,12 @@
 import type { InstallerFs, InstallerOverrides } from './types';
 
+let expoFileSystem: Promise<InstallerFs> | null = null;
+
 export async function getFs(overrides: InstallerOverrides): Promise<InstallerFs> {
   if (overrides.fs) return overrides.fs;
-  const fs = await import('expo-file-system');
-  return fs;
+  // Screens refresh while an install runs, so overlapping callers share one load.
+  expoFileSystem ??= import('expo-file-system');
+  return expoFileSystem;
 }
 
 // This transport fetches small JSON manifests; artifact downloads go directly to native files.

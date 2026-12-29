@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icons/Icon';
 
 const stylesheet = StyleSheet.create((theme) => ({
     overlay: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         borderRadius: 12,
         backgroundColor: theme.colors.surface.pressedOverlay,
         justifyContent: 'center',

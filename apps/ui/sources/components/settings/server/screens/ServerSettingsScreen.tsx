@@ -1,6 +1,7 @@
 import * as React from 'react';
 import type { ScrollView, ScrollViewProps } from 'react-native';
 import { Platform } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
 import { ItemList } from '@/components/ui/lists/ItemList';
@@ -21,7 +22,8 @@ type KeyboardAwareItemListProps = ScrollViewProps & Readonly<{
     children?: React.ReactNode;
 }>;
 
-const ServerSettingsKeyboardAwareItemList = React.forwardRef<ScrollView, KeyboardAwareItemListProps>(
+// The keyboard controller drives the list's insets through `animatedProps`.
+const ServerSettingsKeyboardAwareItemList = Animated.createAnimatedComponent(React.forwardRef<ScrollView, KeyboardAwareItemListProps>(
     function ServerSettingsKeyboardAwareItemList({ children, ...props }, ref) {
         return (
             <ItemList ref={ref} {...props}>
@@ -29,7 +31,7 @@ const ServerSettingsKeyboardAwareItemList = React.forwardRef<ScrollView, Keyboar
             </ItemList>
         );
     },
-);
+));
 
 export function ServerSettingsScreen() {
     useUnistyles();

@@ -92,7 +92,7 @@ export const embeddedTerminalPaneStyles = StyleSheet.create((theme) => ({
         ...Typography.default('semiBold'),
     },
     overlay: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 16,

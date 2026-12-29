@@ -1,9 +1,9 @@
 import * as React from 'react';
 import { Platform, Pressable, View, type AccessibilityActionEvent } from 'react-native';
-import { Swipeable } from 'react-native-gesture-handler';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
 import { Item } from '@/components/ui/lists/Item';
+import { SWIPE_ACTION_WIDTH, SwipeActionRow, type SwipeActionRowMethods } from '@/components/ui/lists/SwipeActionRow';
 import { Icon } from '@/components/ui/icons/Icon';
 import { Text } from '@/components/ui/text/Text';
 import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
@@ -32,7 +32,7 @@ export const InboxSessionReviewRow = React.memo(function InboxSessionReviewRow(p
     onMarkRead?: () => Promise<void> | void;
 }>) {
     const { theme } = useUnistyles();
-    const swipeableRef = React.useRef<Swipeable | null>(null);
+    const swipeableRef = React.useRef<SwipeActionRowMethods | null>(null);
     const testIdPrefix = `inbox.review_session.${props.serverId ?? 'local'}.${props.sessionId}`;
 
     const markRead = React.useCallback(() => {
@@ -108,7 +108,7 @@ export const InboxSessionReviewRow = React.memo(function InboxSessionReviewRow(p
     if (Platform.OS === 'web' || !props.onMarkRead) return row;
 
     return (
-        <Swipeable
+        <SwipeActionRow
             ref={swipeableRef}
             renderRightActions={() => (
                 <Pressable
@@ -133,17 +133,16 @@ export const InboxSessionReviewRow = React.memo(function InboxSessionReviewRow(p
                     </Text>
                 </Pressable>
             )}
-            overshootRight={false}
             enabled={!props.pending}
         >
             {row}
-        </Swipeable>
+        </SwipeActionRow>
     );
 });
 
 const styles = StyleSheet.create((theme) => ({
     swipeAction: {
-        width: 112,
+        width: SWIPE_ACTION_WIDTH,
         height: '100%',
         minHeight: 48,
         alignItems: 'center',

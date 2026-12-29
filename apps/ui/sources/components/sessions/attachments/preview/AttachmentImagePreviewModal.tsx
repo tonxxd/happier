@@ -65,7 +65,7 @@ const stylesheet = StyleSheet.create(() => ({
         ...Platform.select({ web: { touchAction: 'none', userSelect: 'none', cursor: 'grab' } as object }),
     },
     backdrop: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         backgroundColor: imageGalleryColors.background,
     },
     row: {

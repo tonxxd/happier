@@ -69,14 +69,14 @@ function createFs(files = new Map<string, Uint8Array>(), options: {
       }
       files.delete(this.uri);
     }
-    write(value: string | Uint8Array) {
+    writeSync(value: string | Uint8Array) {
       files.set(this.uri, typeof value === 'string' ? new TextEncoder().encode(value) : new Uint8Array(value));
     }
     async text() { return new TextDecoder().decode(files.get(this.uri)); }
     // Whole-file reads must stay unavailable: these fixtures also protect the Android heap contract.
     async bytes(): Promise<Uint8Array> { throw new Error('whole_file_read_exceeds_js_heap'); }
-    // expo-file-system's File.move updates `uri` to the destination.
-    move(destination: { uri: string }) {
+    // expo-file-system's File.moveSync updates `uri` to the destination.
+    moveSync(destination: { uri: string }) {
       const data = files.get(this.uri);
       if (!data) throw new Error('move_source_missing');
       if (files.has(destination.uri) || new Directory(destination.uri).exists) throw new Error('move_destination_exists');
@@ -95,7 +95,7 @@ function createFs(files = new Map<string, Uint8Array>(), options: {
       const handle = {};
       options.openHandles?.add(handle);
       return {
-        readBytes(length: number) {
+        async readBytes(length: number) {
           if (length > MAX_BOUNDED_READ_BYTES) throw new Error('read_exceeds_js_heap_budget');
           const chunk = data.slice(offset, offset + length);
           offset += chunk.length;
@@ -583,7 +583,7 @@ describe('modelPacks installer (native)', () => {
       { path: 'model.onnx', url: 'https://example.com/model.onnx', sha256: 'a'.repeat(64), sizeBytes: 1 },
     ]);
     const meta = new fs.File(PACK_URI, 'pack.json');
-    meta.write(JSON.stringify({ manifest: oldManifest }));
+    meta.writeSync(JSON.stringify({ manifest: oldManifest }));
     const bytes = new Uint8Array([1]);
     useNativeDownloads(fs, () => bytes);
     const remote = manifest([
@@ -602,7 +602,7 @@ describe('modelPacks installer (native)', () => {
         fs.files.set(`${PACK_URI}/${path}`, bytes);
         return { path, url: `https://example.com/v1/${path}`, sha256: await sha256Hex(bytes), sizeBytes: bytes.length };
       })), 'v1');
-      new fs.File(PACK_URI, 'pack.json').write(JSON.stringify({ manifest: installed }));
+      new fs.File(PACK_URI, 'pack.json').writeSync(JSON.stringify({ manifest: installed }));
       return installed;
     }
 
@@ -850,7 +850,7 @@ describe('modelPacks installer (native)', () => {
         [`${PACK_URI}/model.onnx`, new Uint8Array(5)],
         [`${STAGING_URI}/model.onnx`, new Uint8Array(2)],
       ]));
-      new fs.File(PACK_URI, 'pack.json').write(JSON.stringify({ manifest: manifest([
+      new fs.File(PACK_URI, 'pack.json').writeSync(JSON.stringify({ manifest: manifest([
         { path: 'model.onnx', url: 'https://example.com/model.onnx', sha256: 'a'.repeat(64), sizeBytes: 5 },
       ]) }));
       const summary = await getModelPackInstallSummary({ packId: 'example' }, { fs });
@@ -880,7 +880,7 @@ describe('filesystem mutation failures', () => {
   it.each(['corrupt', 'unreadable'] as const)('warns without exposing contents when repairing a %s installed receipt', async (failure) => {
     const fs = createFs();
     const privateContents = 'private_receipt_contents';
-    new fs.File(PACK_URI, 'pack.json').write(privateContents);
+    new fs.File(PACK_URI, 'pack.json').writeSync(privateContents);
     const BaseFile = fs.File;
     class ReceiptFile extends BaseFile {
       override async text() {
@@ -909,9 +909,9 @@ describe('filesystem mutation failures', () => {
     const fs = createFs();
     const BaseFile = fs.File;
     class FailingReceiptFile extends BaseFile {
-      override write(value: string | Uint8Array) {
+      override writeSync(value: string | Uint8Array) {
         if (this.uri.endsWith('/pack.json')) throw new Error('ENOSPC_receipt_write');
-        super.write(value);
+        super.writeSync(value);
       }
     }
     const bytes = new Uint8Array([1, 2, 3]);
@@ -972,16 +972,16 @@ describe('filesystem mutation failures', () => {
     const after = new Uint8Array([2]);
     const old = manifest(await Promise.all(['a.bin', 'b.bin'].map(async (path) => ({ path, url: `https://example.com/v1/${path}`, sha256: await sha256Hex(before), sizeBytes: 1 }))));
     for (const path of ['a.bin', 'b.bin']) fs.files.set(`${PACK_URI}/${path}`, before);
-    new fs.File(PACK_URI, 'pack.json').write(JSON.stringify({ manifest: old }));
+    new fs.File(PACK_URI, 'pack.json').writeSync(JSON.stringify({ manifest: old }));
     const BaseFile = fs.File;
     class UndeletableReceiptFile extends BaseFile {
       override delete() {
         if (this.uri.endsWith('/pack.json')) throw new Error('EACCES_receipt_delete');
         super.delete();
       }
-      override move(destination: { uri: string }) {
+      override moveSync(destination: { uri: string }) {
         if (this.uri.includes('/modelPackUpdates/') && this.uri.endsWith('/b.bin')) throw new Error('EIO_second_file_move');
-        super.move(destination);
+        super.moveSync(destination);
       }
     }
     useNativeDownloads(fs, () => after);

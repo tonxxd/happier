@@ -28,7 +28,7 @@ const fetchMoreArchivedSessionsSpy = vi.hoisted(() => vi.fn(async () => {}));
 const fetchMoreSessionsSpy = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock('@/text', () => createTextModuleMock({ translate: (key: string) => key }));
-vi.mock('@react-navigation/native', async () => {
+vi.mock('expo-router/build/react-navigation/native/index', async () => {
     const { createReactNavigationNativeMock } = await import('@/dev/testkit/mocks/reactNavigation');
     return createReactNavigationNativeMock();
 });

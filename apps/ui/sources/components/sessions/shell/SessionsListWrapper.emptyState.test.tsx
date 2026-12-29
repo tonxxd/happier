@@ -159,7 +159,7 @@ vi.mock('@/components/sessions/shell/NewSessionDraftsSection', () => ({
         draftId: `draft-${index}`,
     })),
 }));
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     useIsFocused: () => React.useSyncExternalStore(
         (listener) => {
             focusState.listeners.add(listener);

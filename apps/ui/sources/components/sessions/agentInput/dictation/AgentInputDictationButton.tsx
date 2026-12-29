@@ -156,7 +156,8 @@ export const AgentInputDictationButton = React.memo(function AgentInputDictation
             onPress={handlePress}
             style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
         >
-            <View style={[styles.circle, recording ? styles.circleRecording : null]}>
+            {/* Android drops an idle view without visible styles and brings it back without its radius. */}
+            <View collapsable={false} style={[styles.circle, recording ? styles.circleRecording : null]}>
                 {busy ? (
                     <ActivitySpinner size="small" color={theme.colors.composer.chipTint} />
                 ) : recording ? (
