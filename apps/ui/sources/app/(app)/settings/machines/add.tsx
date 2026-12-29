@@ -4,10 +4,10 @@ import { ItemList } from '@/components/ui/lists/ItemList';
 import { DesktopOnlySetupNotice } from '@/components/settings/machines/DesktopOnlySetupNotice';
 import { MachineSetupFlowScreen } from '@/components/settings/machines/MachineSetupFlowScreen';
 import { t } from '@/text';
-import { isTauriDesktop } from '@/utils/platform/tauri';
+import { isDesktopLocalSetupAvailable } from '@/setup/desktopLocalSetupAvailability';
 
 export default function AddMachineRoute() {
-    if (!isTauriDesktop()) {
+    if (!isDesktopLocalSetupAvailable()) {
         return (
             <ItemList>
                 <DesktopOnlySetupNotice

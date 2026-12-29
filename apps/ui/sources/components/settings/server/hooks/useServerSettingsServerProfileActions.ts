@@ -17,11 +17,11 @@ import {
     type ThisComputerRelayService,
 } from '@/setup/deriveDesktopLocalSetupSnapshot';
 import { BackgroundServiceTaskError, disconnectThisComputerFromRelay } from '@/setup/desktopBackgroundServiceControl';
+import { isDesktopLocalSetupAvailable } from '@/setup/desktopLocalSetupAvailability';
 import { desktopSetupCoordinator } from '@/setup/desktopSetupCoordinator';
 import { countActiveLocalAgentSessions } from '@/setup/resolveDesktopCloseDaemonDecision';
 import { getActiveServerSnapshot } from '@/sync/domains/server/serverRuntime';
 import { getStorage } from '@/sync/domains/state/storageStore';
-import { isTauriDesktop } from '@/utils/platform/tauri';
 
 import type { ServerAuthStatus } from './useServerAuthStatusByServerId';
 
@@ -31,7 +31,7 @@ import type { ServerAuthStatus } from './useServerAuthStatusByServerId';
  * service follows the selection and is not the relay's own.
  */
 function findThisComputerRelayService(profile: ServerProfile): ThisComputerRelayService | null {
-    if (!isTauriDesktop()) {
+    if (!isDesktopLocalSetupAvailable()) {
         return null;
     }
     const inspection = desktopSetupCoordinator.readInspectionSnapshot();
@@ -60,7 +60,7 @@ function thisComputerServicesKnown(): boolean {
  * may disconnect.
  */
 function describeThisComputerOnRemoval(profile: ServerProfile, service: ThisComputerRelayService | null): string | null {
-    if (!isTauriDesktop()) {
+    if (!isDesktopLocalSetupAvailable()) {
         return null;
     }
     if (!service) {
@@ -145,7 +145,7 @@ export function useServerSettingsServerProfileActions(params: Readonly<{
         // from this computer's own inventory (a no-op when nothing serves the relay, a user-owned
         // service left alone), never from what the app happened to see. Nothing else is removed
         // unless it succeeded: credentials and the profile are what a retry needs.
-        if (isTauriDesktop()) {
+        if (isDesktopLocalSetupAvailable()) {
             try {
                 await disconnectThisComputerFromRelay(profile.serverUrl);
             } catch (err) {

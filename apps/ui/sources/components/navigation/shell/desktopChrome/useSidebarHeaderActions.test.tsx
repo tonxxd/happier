@@ -39,7 +39,9 @@ vi.mock('@/hooks/server/useFriendsEnabled', () => ({
 }));
 
 describe('useSidebarHeaderActions', () => {
-    it('exposes only implemented sidebar header actions when social and inbox actions are unavailable', async () => {
+    it('offers settings and new session only, even when friends and inbox are available', async () => {
+        shellFeatureState.friendsEnabled = true;
+        shellFeatureState.inboxAvailable = true;
         const { useSidebarHeaderActions } = await import('./useSidebarHeaderActions');
 
         const hook = await renderHook(() => useSidebarHeaderActions());

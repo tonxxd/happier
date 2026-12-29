@@ -101,6 +101,23 @@ async function importCoordinator() {
 }
 
 describe('desktopSetupCoordinator', () => {
+    it('never reads this computer in a build that ships without the setup helper', async () => {
+        vi.stubEnv('EXPO_PUBLIC_HAPPIER_DESKTOP_LOCAL_SETUP_ENABLED', '0');
+        try {
+            mocks.runner.start.mockClear();
+            const { createDesktopSetupCoordinator } = await importCoordinator();
+            const coordinator = createDesktopSetupCoordinator();
+
+            await expect(coordinator.inspect()).resolves.toEqual({ status: 'pending' });
+            await expect(coordinator.inspect({ fresh: true })).resolves.toEqual({ status: 'pending' });
+
+            expect(coordinator.readInspectionSnapshot()).toEqual({ status: 'pending' });
+            expect(mocks.runner.start).not.toHaveBeenCalled();
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it('keeps post-setup facts and task identity when an older tray inspection starts and settles late', async () => {
         const { createSystemTaskRunner } = await import('@/components/systemTasks/createSystemTaskRunner');
         const { buildLocalMachineSetupSystemTaskSpec } = await import('@/components/systemTasks/buildLocalMachineSetupSystemTaskSpec');

@@ -1039,6 +1039,20 @@ describe('app/_layout init resilience', () => {
         expect(screen.tree.findAllByType('DesktopLocalSetupRuntime' as any)).toHaveLength(1);
     });
 
+    it('never mounts the setup lifecycle in a desktop build that ships without the setup helper', async () => {
+        vi.stubEnv('EXPO_PUBLIC_HAPPIER_DESKTOP_LOCAL_SETUP_ENABLED', '0');
+        try {
+            bootCredentialsState.value = { token: 'token', secret: 'secret' };
+            shellChromeState.isTauriDesktop = true;
+
+            const screen = await renderSettledRootLayout();
+
+            expect(screen.tree.findAllByType('DesktopLocalSetupRuntime' as any)).toHaveLength(0);
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it('never mounts the setup lifecycle before sign-in, off desktop, or in the pet overlay window', async () => {
         const { standardCleanup } = await import('@/dev/testkit');
         shellChromeState.isTauriDesktop = true;

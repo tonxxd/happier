@@ -20,7 +20,7 @@ import {
     resolveCurrentAppVariant,
     resolvePreferredPublicReleaseRingLabelForCurrentApp,
 } from '@/sync/runtime/currentAppVariant';
-import { isTauriDesktop } from '@/utils/platform/tauri';
+import { isDesktopLocalSetupAvailable } from '@/setup/desktopLocalSetupAvailability';
 import { isWindowsWebHost } from '@/utils/platform/webMobileHeuristics';
 
 import type { SessionGettingStartedDecisionKind } from './gettingStartedModel';
@@ -632,7 +632,7 @@ function ThisComputerGuidanceSlot(props: Readonly<{
 }>): React.ReactElement {
     // Only the desktop app has a "this computer" to describe; everywhere else the generic card is
     // the whole story and no drift projection is mounted.
-    return isTauriDesktop()
+    return isDesktopLocalSetupAvailable()
         ? <ThisComputerGuidanceCard fallback={props.fallback} besideHomePanel={props.variant !== 'newSessionBlocking'} />
         : props.fallback;
 }
@@ -690,7 +690,7 @@ export function useSessionGettingStartedGuidanceBaseModel(): SessionGettingStart
 function useSessionGettingStartedGuidanceViewModelBase(): SessionGettingStartedGuidanceViewModel {
     const baseModel = useSessionGettingStartedGuidanceBaseModel();
     const resolveNewSessionOrdinaryEntryRoute = useResolveNewSessionOrdinaryEntryRoute();
-    const canOpenSetup = isTauriDesktop();
+    const canOpenSetup = isDesktopLocalSetupAvailable();
     const onOpenSetup = React.useCallback(() => {
         // The manual "set up / repair this computer" surface is the settings one. `/setup` is the
         // pre-auth relay chooser plus the remote-machine continuation; first-run local setup runs

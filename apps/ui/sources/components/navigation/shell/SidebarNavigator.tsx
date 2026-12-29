@@ -28,8 +28,6 @@ import { resolvePaneFocusModeRouteScopeId } from '@/components/appShell/panes/fo
 import { isTauriDesktop } from '@/utils/platform/tauri';
 import { DesktopMainContentDragSurface } from '@/components/navigation/desktopWindowChrome/DesktopMainContentDragSurface';
 import { isDesktopPetOverlayWindowContext } from '@/components/pets/desktop/runtime/isDesktopPetOverlayWindowContext';
-import { useInboxAvailable } from '@/hooks/inbox/useInboxAvailable';
-import { useInboxSummary } from '@/hooks/inbox/useInboxSummary';
 
 const TERMINAL_CONNECT_ROUTE = '/terminal/connect';
 const EXPANDED_SIDEBAR_MIN_WINDOW_WIDTH_PX = SIDEBAR_DOCK_MIN_WIDTH_PX + PANE_SIZING_DEFAULTS.mainMinPx;
@@ -112,8 +110,6 @@ export const SidebarNavigator = React.memo(() => {
     const isDesktopPetOverlayWindow = isDesktopPetOverlayWindowContext();
     const bypassSidebar = Platform.OS === 'web' && isTerminalConnectWebPathname(pathname);
     const showSidebar = auth.isAuthenticated && isTablet && !isDesktopPetOverlayWindow && !bypassSidebar;
-    const inboxSummary = useInboxSummary();
-    const inboxEnabled = useInboxAvailable();
     const routeScopeId = React.useMemo(() => resolvePaneFocusModeRouteScopeId(pathname), [pathname]);
     const { state: paneState, dispatch: dispatchPaneAction } = useAppPaneContext();
     const focusedScopeId = paneState.focusMode.scopeId;
@@ -247,8 +243,6 @@ export const SidebarNavigator = React.memo(() => {
             focusModeActive={paneFocusModeChromeActive}
             onExitFocusMode={handleCollapsedSidebarExitFocusMode}
             onRequestExpand={handleCollapsedSidebarExpand}
-            inboxSummary={inboxSummary}
-            inboxEnabled={inboxEnabled}
         />
     ) : (
         <ResizableDockedPane
@@ -265,11 +259,7 @@ export const SidebarNavigator = React.memo(() => {
                     ? { onWheel: stopScrollEventPropagationOnWeb, onTouchMove: stopScrollEventPropagationOnWeb }
                     : {})}
             >
-                <SidebarView
-                    sidebarWidthPx={sidebarWidth}
-                    inboxSummary={inboxSummary}
-                    inboxEnabled={inboxEnabled}
-                />
+                <SidebarView sidebarWidthPx={sidebarWidth} />
             </View>
         </ResizableDockedPane>
     );

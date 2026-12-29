@@ -1,6 +1,5 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import type { ReactTestInstance } from 'react-test-renderer';
 import { act } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findTestInstanceByTypeContainingText, pressTestInstanceAsync, renderScreen } from '@/dev/testkit';
@@ -13,10 +12,6 @@ const routerPushSpy = vi.hoisted(() => vi.fn());
 
 const automationsSupportState = vi.hoisted(() => ({
     enabled: true,
-}));
-
-const friendRequestsState = vi.hoisted(() => ({
-    items: [] as Array<{ id: string }>,
 }));
 
 const socketStatusState = vi.hoisted(() => ({
@@ -62,8 +57,6 @@ installNavigationShellCommonModuleMocks({
         const { createPartialStorageModuleMock } = await import('@/dev/testkit/mocks/storage');
         return createPartialStorageModuleMock(importOriginal, {
             useSocketStatus: () => ({ status: socketStatusState.status, lastError: socketStatusState.lastError }),
-            useFriendRequests: () => friendRequestsState.items,
-            useFriendRequestCount: () => friendRequestsState.items.length,
             useSetting: () => false,
             useSyncError: () => syncErrorState.value as any,
             useRealtimeStatus: () => 'disconnected',
@@ -205,10 +198,6 @@ vi.mock('@/components/ui/status/StatusDot', () => ({
     StatusDot: 'StatusDot',
 }));
 
-vi.mock('@/components/ui/buttons/FABWide', () => ({
-    FABWide: (props: any) => React.createElement('FABWide', props),
-}));
-
 vi.mock('@/components/voice/surface/VoiceSurface', () => ({
     VoiceSurface: 'VoiceSurface',
 }));
@@ -247,17 +236,11 @@ function styleListHasExplicitFallbackDimensions(style: unknown, dimensions: Read
     });
 }
 
-function requireTestInstance(node: ReactTestInstance | null, label: string): ReactTestInstance {
-    expect(node, `${label} should be present`).toBeTruthy();
-    return node!;
-}
-
 describe('SidebarView header automations button', () => {
     beforeEach(() => {
         routerPushSpy.mockReset();
         automationsSupportState.enabled = true;
         featureEnabledState.voice = false;
-        friendRequestsState.items = [];
         socketStatusState.status = 'connected';
         socketStatusState.lastError = null;
         syncErrorState.value = null;
@@ -315,13 +298,6 @@ describe('SidebarView header automations button', () => {
         expect(() => screen.findByProps({ accessibilityLabel: 'automations.openA11y' })).toThrow();
     });
 
-    it('does not render the wide FAB button in the sidebar', async () => {
-        const { SidebarView } = await import('./SidebarView');
-        const screen = await renderScreen(<SidebarView />);
-
-        expect(screen.findAllByType('FABWide')).toHaveLength(0);
-    });
-
     it('does not render VoiceSurface when voice is disabled', async () => {
         const { SidebarView } = await import('./SidebarView');
         const screen = await renderScreen(<SidebarView />);
@@ -335,17 +311,6 @@ describe('SidebarView header automations button', () => {
         const screen = await renderScreen(<SidebarView />);
 
         expect(screen.findAllByType('VoiceSurface')).toHaveLength(1);
-    });
-
-    it('shows friend request counts on the friends header action', async () => {
-        friendRequestsState.items = [{ id: 'fr-1' }, { id: 'fr-2' }];
-        const { SidebarView } = await import('./SidebarView');
-        const screen = await renderScreen(<SidebarView />);
-
-        const friendsButton = findTestInstanceByTypeContainingText(screen.tree, 'Pressable', '2');
-
-        expect(friendsButton).toBeTruthy();
-        expect(findTestInstanceByTypeContainingText(friendsButton!, 'Text', '2')).toBeTruthy();
     });
 
     it('constrains the server status row to the shrinking title column before the header icons', async () => {
@@ -394,45 +359,13 @@ describe('SidebarView header automations button', () => {
         expect(screen.findAllByTestId('nav-new-session').length).toBeGreaterThan(0);
     });
 
-    it('folds header icons into an overflow menu when the sidebar is narrow', async () => {
+    it('keeps settings and new session in reach when the sidebar is narrow', async () => {
         const { SidebarView } = await import('./SidebarView');
 
         const screen = await renderScreen(<SidebarView sidebarWidthPx={250} />);
 
-        expect(screen.findAllByTestId('sidebar-header-actions-overflow').length).toBeGreaterThan(0);
-        // Compact layout hides inbox/friends into the overflow menu.
-        expect(screen.findAllByTestId('sidebar-inbox-button')).toHaveLength(0);
+        expect(screen.findAllByTestId('sidebar-header-actions-overflow')).toHaveLength(0);
+        expect(screen.findAllByTestId('nav-settings').length).toBeGreaterThan(0);
         expect(screen.findAllByTestId('nav-new-session').length).toBeGreaterThan(0);
-    });
-
-    it('keeps the overflow trigger left of real header icons in compact mode', async () => {
-        const { SidebarView } = await import('./SidebarView');
-
-        const screen = await renderScreen(<SidebarView sidebarWidthPx={250} />);
-
-        const overflow = requireTestInstance(
-            screen.findByTestId('sidebar-header-actions-overflow'),
-            'overflow trigger',
-        );
-        const settings = requireTestInstance(
-            screen.findByTestId('nav-settings'),
-            'settings button',
-        );
-        const newSession = requireTestInstance(
-            screen.findByTestId('nav-new-session'),
-            'new session button',
-        );
-
-        expect(overflow.parent).toBe(settings.parent);
-        expect(overflow.parent).toBe(newSession.parent);
-
-        const parent = requireTestInstance(overflow.parent, 'header action parent');
-        const order = parent.children
-            .filter((child): child is ReactTestInstance => typeof child === 'object' && child !== null && 'props' in (child as any))
-            .map((child) => child.props?.testID ?? child.props?.accessibilityLabel)
-            .filter(Boolean) as string[];
-
-        expect(order.indexOf('sidebar-header-actions-overflow')).toBeLessThan(order.indexOf('nav-settings'));
-        expect(order.indexOf('sidebar-header-actions-overflow')).toBeLessThan(order.indexOf('nav-new-session'));
     });
 });

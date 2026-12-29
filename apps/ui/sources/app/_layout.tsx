@@ -72,6 +72,7 @@ import { ThemePreferenceTransitionHost } from '@/components/settings/appearance/
 import { useTauriMainWindowBackgroundColor } from '@/desktop/window/useTauriMainWindowBackgroundColor';
 import { OnboardingShowcaseAutoShowMount } from '@/onboarding/showcase';
 import { DesktopBackgroundServiceCloseGuard } from '@/setup/DesktopBackgroundServiceCloseGuard';
+import { isDesktopLocalSetupAvailable } from '@/setup/desktopLocalSetupAvailability';
 import { DesktopLocalSetupWarmup } from '@/setup/DesktopLocalSetupWarmup';
 import { DesktopLocalSetupRuntime } from '@/setup/DesktopLocalSetupRuntime';
 import { DesktopMainContentDragSurface } from '@/components/navigation/desktopWindowChrome/DesktopMainContentDragSurface';
@@ -812,7 +813,7 @@ function RootAppShell(props: Readonly<{
               * the Home presents it (`DesktopLocalSetupPanel`). Sign-out unmounts it, so the next
               * sign-in starts a fresh first run.
               */}
-            {tauriDesktop && auth.isAuthenticated && !props.isDesktopPetOverlayWindow ? <DesktopLocalSetupRuntime /> : null}
+            {isDesktopLocalSetupAvailable() && auth.isAuthenticated && !props.isDesktopPetOverlayWindow ? <DesktopLocalSetupRuntime /> : null}
             {!props.isDesktopPetOverlayWindow ? <OnboardingShowcaseAutoShowMount /> : null}
             {appShellChromeHost === 'narrow-desktop-fallback' || appShellChromeHost === 'unauth-shell' ? (
                 <DesktopFallbackShellChrome safeArea={props.safeArea} />

@@ -1,6 +1,5 @@
 import { View, Pressable, Platform, Linking, useWindowDimensions } from 'react-native';
 import { useFriendsEnabled } from '@/hooks/server/useFriendsEnabled';
-import { useIsTablet } from '@/utils/platform/responsive';
 import { useOpenExternalUrl } from '@/hooks/ui/useOpenExternalUrl';
 import { Image } from 'expo-image';
 import * as React from 'react';
@@ -84,7 +83,6 @@ export const SettingsView = React.memo(function SettingsView() {
     const bio = getBio(profile);
     const updatesSubtitle = describeUpdatesSettingsSubtitle(useSharedUpdatesSummary());
     const friendsEnabled = useFriendsEnabled();
-    const isTablet = useIsTablet();
     const pushRoute = React.useCallback((route: Parameters<typeof router.push>[0]) => {
         deferOnWeb(() => {
             navigateWithBlurOnWeb(() => {
@@ -414,8 +412,7 @@ export const SettingsView = React.memo(function SettingsView() {
                 </>
             )}
 
-            {/* Wide layouts reach friends from the sidebar; phones reach them from here. */}
-            {friendsEnabled && !isTablet ? (
+            {friendsEnabled ? (
                 <ItemGroup title={t('settings.social')}>
                     <Item
                         testID="settings-friends-item"

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import renderer, { act } from 'react-test-renderer';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pressTestInstanceAsync, renderScreen } from '@/dev/testkit';
 import { installMachinesSettingsCommonModuleMocks } from './machinesSettingsTestHelpers';
 
@@ -134,6 +134,10 @@ vi.mock('./machinesSettingsViewModel', () => ({
 }));
 
 describe('MachinesSettingsView', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
     beforeEach(() => {
         routerPushSpy.mockClear();
         tauriDesktopState.value = false;
@@ -212,6 +216,17 @@ describe('MachinesSettingsView', () => {
             await pressTestInstanceAsync(setupThisComputerItem!);
         });
         expect(routerPushSpy).toHaveBeenCalledWith('/settings/machines/this-computer');
+    });
+
+    it('offers no setup actions in a desktop build that ships without the setup helper', async () => {
+        tauriDesktopState.value = true;
+        vi.stubEnv('EXPO_PUBLIC_HAPPIER_DESKTOP_LOCAL_SETUP_ENABLED', '0');
+
+        const { MachinesSettingsView } = await import('./MachinesSettingsView');
+        const tree = (await renderScreen(React.createElement(MachinesSettingsView))).tree;
+
+        const groups = tree.findAllByType('Group' as any);
+        expect(groups.map((group: any) => group.props.title)).toEqual(['settings.machines']);
     });
 
     it('renders relay drift on web as a read-only notice instead of a repair action card', async () => {

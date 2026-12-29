@@ -20,9 +20,7 @@ import { SidebarCollapseIcon } from '../SidebarIcons';
 import { SidebarLogoButton } from '../SidebarLogoButton';
 import { Icon } from '@/components/ui/icons/Icon';
 import { ActionOperationActivityButton } from '@/components/inbox/actionOperations/ActionOperationActivityButton';
-import { InboxPopoverButton } from '@/components/inbox/InboxPopoverButton';
 import { UpdatesEntry } from '@/components/updates/UpdatesPopoverButton';
-import type { InboxSummary } from '@/hooks/inbox/useInboxSummary';
 
 type DesktopSidebarChromeProps = Readonly<{
     sidebarWidthPx?: number | null;
@@ -39,8 +37,6 @@ type DesktopSidebarChromeProps = Readonly<{
     renderHeaderOverflowVisual: () => React.ReactNode;
     popoverBoundaryRef: React.RefObject<any>;
     desktopWindowControls?: React.ReactNode;
-    inboxSummary?: InboxSummary | null;
-    inboxEnabled?: boolean;
 }>;
 
 export const DesktopSidebarChrome = React.memo((props: DesktopSidebarChromeProps) => {
@@ -116,14 +112,6 @@ export const DesktopSidebarChrome = React.memo((props: DesktopSidebarChromeProps
                                 testID="desktop-sidebar-updates-button"
                             />
                         )}
-                        {props.inboxEnabled && props.inboxSummary ? (
-                            <InboxPopoverButton
-                                summary={props.inboxSummary}
-                                testID="sidebar-inbox-button"
-                                buttonSize={32}
-                                iconSize={DESKTOP_SIDEBAR_CHROME_ICON_GLYPH_SIZE_PX}
-                            />
-                        ) : null}
                         <ActionOperationActivityButton
                             testID="desktop-sidebar-action-operations"
                             buttonSize={32}
@@ -171,8 +159,8 @@ export const DesktopSidebarChrome = React.memo((props: DesktopSidebarChromeProps
                         {props.desktopWindowControls}
                     </DesktopShellWindowControlsHost>
                     <View testID="desktop-sidebar-chrome-utility-row" style={styles.utilityRow}>
-                        {/* The desktop top rail holds window-level utilities; inbox and activity stay
-                            in the sidebar's icon row. Back/forward lead; Updates follows them. */}
+                        {/* The desktop top rail holds window-level utilities; activity stays in the
+                            sidebar's icon row. Back/forward lead; Updates follows them. */}
                         {props.onPressBack ? (
                             <PressableSurface
                                 testID="sidebar-back-button"

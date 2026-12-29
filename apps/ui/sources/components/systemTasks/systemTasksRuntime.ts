@@ -1,3 +1,4 @@
+import { buildIncludesDesktopSetupHelper } from '@/setup/desktopLocalSetupAvailability';
 import { isTauriDesktop } from '@/utils/platform/tauri';
 
 import { createDeterministicSystemTaskBridge } from './createDeterministicSystemTaskBridge';
@@ -14,7 +15,7 @@ function resolveRunnerMode(): SystemTaskRunnerMode {
         return explicitMode;
     }
     if (isTauriDesktop()) {
-        return 'tauri';
+        return buildIncludesDesktopSetupHelper() ? 'tauri' : 'unavailable';
     }
     if (process.env.NODE_ENV === 'test') {
         return 'dev';

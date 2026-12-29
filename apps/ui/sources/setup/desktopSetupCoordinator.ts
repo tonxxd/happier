@@ -42,6 +42,7 @@ import {
     thisComputerCanConnectToo,
     type RelayReconciliationDecision,
 } from './relayReconciliationConsent';
+import { buildIncludesDesktopSetupHelper } from './desktopLocalSetupAvailability';
 import { resolveAppAccountLabel, resolveDaemonAccountLabel } from './thisComputerLabels';
 
 /**
@@ -601,6 +602,8 @@ export function createDesktopSetupCoordinator(deps: Readonly<{
     };
 
     const inspect = (options?: Readonly<{ fresh?: boolean }>): Promise<DesktopLocalInspection> => {
+        // Nothing here can answer, so nothing is ever known about this computer.
+        if (!buildIncludesDesktopSetupHelper()) return Promise.resolve(PENDING_INSPECTION);
         if (!inspection || options?.fresh) {
             // The facts stand until they are replaced: readers keep the last established ones and
             // learn separately that a read is running.

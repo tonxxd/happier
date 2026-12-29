@@ -188,10 +188,6 @@ vi.mock('@/components/ui/buttons/RoundButton', () => ({
     RoundButton: 'RoundButton',
 }));
 
-vi.mock('@/components/ui/buttons/FABWide', () => ({
-    FABWide: 'FABWide',
-}));
-
 vi.mock('@/components/sessions/shell/SessionsListWrapper', async () => {
     const ReactModule = await import('react');
     const MockSessionsListWrapper = (props: Readonly<{ pathname?: string }>) => {
@@ -269,22 +265,14 @@ describe('MainView sidebar actions', () => {
         MainView = mainViewModule.MainView;
     }, 120_000);
 
-    it('renders the wide start-new-session CTA in the sidebar instead of header action buttons', async () => {
-        let tree: renderer.ReactTestRenderer | null = null;
-        tree = (await renderScreen(<MainView variant="sidebar" />)).tree;
+    it('leaves starting a session to the sidebar header, without a second button over the list', async () => {
+        const { tree } = await renderScreen(<MainView variant="sidebar" />);
 
-        const fab = tree!.findByType('FABWide');
-        fab.props.onPress({ nativeEvent: { ctrlKey: true } });
-
-        expect(routerPushSpy).toHaveBeenCalledWith({
-            pathname: '/new',
-            params: {
-                draftId: expect.any(String),
-                draftOrigin: 'ordinary',
-            },
-        });
-        expect(() => findPressableByLabel(tree!, 'New session')).toThrow();
-        expect(() => findPressableByLabel(tree!, 'Open automations')).toThrow();
+        for (const button of tree.root.findAll((node) => String(node.type) === 'Pressable')) {
+            button.props.onPress?.({ nativeEvent: {} });
+        }
+        expect(routerPushSpy).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/new' }));
+        expect(() => findPressableByLabel(tree, 'Open automations')).toThrow();
     });
 
     async function renderPhoneHeaderRight() {

@@ -18,7 +18,6 @@ import {
     resolveSidebarSessionListSurfaceInteractive,
     SESSION_LIST_SURFACE_OWNER_SIDEBAR,
 } from '@/components/sessions/shell/surface/sessionListSurfaceOwnership';
-import { FABWide } from '@/components/ui/buttons/FABWide';
 import { SessionsListWrapper } from '@/components/sessions/shell/SessionsListWrapper';
 import { useScreenSafeAreaBackdrop } from '@/components/navigation/safeArea/HorizontalSafeArea';
 import { Header } from '@/components/navigation/Header';
@@ -218,8 +217,6 @@ const SidebarMainViewContent = React.memo(function SidebarMainViewContent({
 }>) {
     const { theme } = useUnistyles();
     const { directSessionsEnabled, storageKind, storageFilter, setStorageKind } = useSessionListStorageKind();
-    const router = useRouter();
-    const resolveNewSessionOrdinaryEntryRoute = useResolveNewSessionOrdinaryEntryRoute();
     const activeSessionId = React.useMemo(() => readSessionIdFromPathname(pathname), [pathname]);
     const surfaceOwnership = React.useMemo(
         () => resolveSessionListSurfaceOwnership({
@@ -238,13 +235,6 @@ const SidebarMainViewContent = React.memo(function SidebarMainViewContent({
         activeSessionId,
         sessionListSurfaceDataActive: surfaceOwnership.dataActive,
     });
-
-    const handleNewSession = React.useCallback((event?: unknown) => {
-        const { draftId, draftOrigin } = resolveNewSessionOrdinaryEntryRoute({
-            forceFresh: shouldForceFreshNewSessionEntryFromPressEvent(event),
-        });
-        router.push({ pathname: '/new', params: { draftId, draftOrigin } });
-    }, [resolveNewSessionOrdinaryEntryRoute, router]);
 
     const storageChrome = (
         <SessionsListStorageChrome
@@ -304,12 +294,7 @@ const SidebarMainViewContent = React.memo(function SidebarMainViewContent({
         );
     }
 
-    return (
-        <>
-            {content}
-            <FABWide onPress={handleNewSession} />
-        </>
-    );
+    return content;
 });
 
 const PhoneMainViewContent = React.memo(function PhoneMainViewContent({

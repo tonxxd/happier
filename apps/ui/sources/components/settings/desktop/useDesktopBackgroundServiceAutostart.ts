@@ -3,7 +3,7 @@ import * as React from 'react';
 import { readManagedLoginStartMode, type DesktopBackgroundServiceAutostartMode } from '@/setup/deriveDesktopLocalSetupSnapshot';
 import { setBackgroundServiceAutostart } from '@/setup/desktopBackgroundServiceControl';
 import { useDesktopLocalInspection } from '@/setup/useDesktopLocalInspection';
-import { isTauriDesktop } from '@/utils/platform/tauri';
+import { isDesktopLocalSetupAvailable } from '@/setup/desktopLocalSetupAvailability';
 
 /**
  * Whether the Happier background service on this computer starts at login.
@@ -34,7 +34,7 @@ function readErrorMessage(error: unknown): string {
 }
 
 export function useDesktopBackgroundServiceAutostart(): DesktopBackgroundServiceAutostartState {
-    const supported = React.useMemo(() => isTauriDesktop(), []);
+    const supported = React.useMemo(() => isDesktopLocalSetupAvailable(), []);
     const [writing, setWriting] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
 

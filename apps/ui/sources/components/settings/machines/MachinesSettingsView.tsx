@@ -6,6 +6,7 @@ import { ItemList } from '@/components/ui/lists/ItemList';
 import { Item } from '@/components/ui/lists/Item';
 import { ItemGroup } from '@/components/ui/lists/ItemGroup';
 import { RelayDriftActionCard } from '@/components/settings/server/RelayDriftActionCard';
+import { isDesktopLocalSetupAvailable } from '@/setup/desktopLocalSetupAvailability';
 import { isTauriDesktop } from '@/utils/platform/tauri';
 import { t } from '@/text';
 
@@ -45,7 +46,7 @@ export const MachinesSettingsView = React.memo(function MachinesSettingsView() {
                 }}
             />
             {isDesktop ? (
-                <MachineSetupActionsSection />
+                isDesktopLocalSetupAvailable() ? <MachineSetupActionsSection /> : null
             ) : isBrowserWeb ? (
                 <DesktopOnlySetupNotice
                     testID="settings.machines.desktopOnlySetupNotice"

@@ -197,7 +197,8 @@ describe('SettingsView friends entry', () => {
         shared.isTablet = false;
     });
 
-    it('leads to friends on a phone', async () => {
+    it.each([{ isTablet: false }, { isTablet: true }])('leads to friends on every layout (%o)', async (layout) => {
+        Object.assign(shared, layout);
         const { SettingsView } = await import('./SettingsView');
         const screen = await renderSettingsView(<SettingsView />);
 
@@ -207,11 +208,8 @@ describe('SettingsView friends entry', () => {
         expect(shared.routerPushSpy).toHaveBeenCalledWith('/friends');
     });
 
-    it.each([
-        { friendsEnabled: false, isTablet: false },
-        { friendsEnabled: true, isTablet: true },
-    ])('leaves friends out when unavailable or already in the sidebar (%o)', async (state) => {
-        Object.assign(shared, state);
+    it('leaves friends out when unavailable', async () => {
+        shared.friendsEnabled = false;
         const { SettingsView } = await import('./SettingsView');
         const screen = await renderSettingsView(<SettingsView />);
 

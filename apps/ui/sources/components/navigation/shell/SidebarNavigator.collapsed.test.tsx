@@ -17,8 +17,6 @@ const hoistedState = vi.hoisted(() => ({
     forceIsTablet: null as boolean | null,
     routerReplaceMock: vi.fn(),
     tauriDesktop: false,
-    inboxSummary: { hasContent: true },
-    inboxContentModelMounts: 0,
     // The window and route are external stores: a change re-renders their readers, exactly like
     // the real `useWindowDimensions` subscription (SidebarNavigator is memoized and takes no props).
     viewportVersion: 0,
@@ -277,21 +275,6 @@ vi.mock('@/components/appShell/panes/AppPaneProvider', () => ({
   },
 }));
 
-vi.mock('@/components/inbox/useInboxContentModel', () => ({
-  useInboxContentModel: () => {
-    hoistedState.inboxContentModelMounts += 1;
-    return { hasContent: true };
-  },
-}));
-
-vi.mock('@/hooks/inbox/useInboxSummary', () => ({
-  useInboxSummary: () => hoistedState.inboxSummary,
-}));
-
-vi.mock('@/hooks/inbox/useInboxAvailable', () => ({
-  useInboxAvailable: () => true,
-}));
-
 function getSidebar(tree: renderer.ReactTestRenderer) {
   return tree.findByProps({ testID: 'navigation-sidebar' });
 }
@@ -316,15 +299,6 @@ describe('SidebarNavigator (collapsed sidebar)', () => {
     hoistedState.forceIsTablet = null;
     hoistedState.routerReplaceMock.mockReset();
     hoistedState.tauriDesktop = false;
-    hoistedState.inboxContentModelMounts = 0;
-  });
-
-  it('gives the sidebar one minimal Inbox summary without mounting the full content model', async () => {
-    const { SidebarNavigator } = await import('./SidebarNavigator');
-    const screen = await renderScreen(<SidebarNavigator />);
-
-    expect(screen.tree.findByType('SidebarView' as never).props.inboxSummary).toBe(hoistedState.inboxSummary);
-    expect(hoistedState.inboxContentModelMounts).toBe(0);
   });
 
   it.each(['web', 'ios'] as const)('preserves the mounted route through compact and wide layouts on %s', async (platform) => {
@@ -390,7 +364,7 @@ describe('SidebarNavigator (collapsed sidebar)', () => {
 
     const drawer = getSidebar(tree);
     expect(drawer.props.style.width).toBe(72);
-    expect(drawer.findByType('CollapsedSidebarView' as never).props.inboxSummary).toBe(hoistedState.inboxSummary);
+    expect(drawer.findByType('CollapsedSidebarView' as never)).toBeTruthy();
   });
 
   it('forces the compact sidebar on narrow docked-sidebar viewports so routed content keeps width', async () => {

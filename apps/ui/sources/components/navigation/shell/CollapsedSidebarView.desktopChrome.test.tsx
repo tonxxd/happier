@@ -129,27 +129,12 @@ describe('CollapsedSidebarView desktop chrome', () => {
         expect(screen.findByTestId('sidebar-expand-button')?.props.accessibilityLabel).toBe('common.expand');
     });
 
-    it('renders both Inbox and Activity in the collapsed rail when Inbox is available', async () => {
+    it('keeps running activity on the rail and leaves the inbox out', async () => {
         const { CollapsedSidebarView } = await import('./CollapsedSidebarView');
-        const screen = await renderScreen(
-            <CollapsedSidebarView inboxEnabled inboxSummary={inboxState.model as never} />,
-        );
+        const props = { inboxEnabled: true, inboxSummary: inboxState.model } as Record<string, unknown>;
+        const screen = await renderScreen(<CollapsedSidebarView {...props} />);
 
-        const inboxButton = screen.findByType('InboxPopoverButton' as never);
-        expect(inboxButton.props).toMatchObject({
-            summary: inboxState.model,
-            testID: 'collapsed-sidebar-inbox-button',
-        });
-        expect(screen.findByTestId('collapsed-sidebar-action-operations')).toBeTruthy();
-    });
-
-    it('keeps action operations as the fallback when Inbox is unavailable', async () => {
-        const { CollapsedSidebarView } = await import('./CollapsedSidebarView');
-        const screen = await renderScreen(
-            <CollapsedSidebarView inboxEnabled={false} inboxSummary={inboxState.model as never} />,
-        );
-
-        expect(screen.findAllByType('InboxPopoverButton' as never)).toHaveLength(0);
+        expect(screen.findAll((node) => /inbox/i.test(String(node.props.testID ?? '')))).toHaveLength(0);
         expect(screen.findByTestId('collapsed-sidebar-action-operations')).toBeTruthy();
     });
 

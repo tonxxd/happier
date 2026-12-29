@@ -228,4 +228,18 @@ describe('removing a relay this computer is connected to (H3)', () => {
             expect(state.order).toEqual([`daemon.service.relay.disconnect.v1:${RELAY_B}`, 'removeCredentials', 'removeProfile']);
         }
     });
+
+    it('only forgets the relay in a build that cannot change this computer', async () => {
+        vi.stubEnv('EXPO_PUBLIC_HAPPIER_DESKTOP_LOCAL_SETUP_ENABLED', '0');
+        state.inspection = { status: 'pending' };
+        modalSpies.confirm.mockClear();
+        try {
+            await removeRelayB();
+        } finally {
+            vi.unstubAllEnvs();
+        }
+
+        expect(String(modalSpies.confirm.mock.calls[0]?.[1] ?? '')).not.toContain('server.removeServerMayDisconnectThisComputer');
+        expect(state.order).toEqual(['removeCredentials', 'removeProfile']);
+    });
 });

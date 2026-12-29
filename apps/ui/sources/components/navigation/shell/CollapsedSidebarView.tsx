@@ -18,17 +18,13 @@ import { useResolvedDesktopWindowControls } from './desktopChrome/useResolvedDes
 import { runGuardedNavigation } from '@/utils/navigation/runGuardedNavigation';
 import { fireAndForget } from '@/utils/system/fireAndForget';
 import { ActionOperationActivityButton } from '@/components/inbox/actionOperations/ActionOperationActivityButton';
-import { InboxPopoverButton } from '@/components/inbox/InboxPopoverButton';
 import { UpdatesEntry } from '@/components/updates/UpdatesPopoverButton';
-import type { InboxSummary } from '@/hooks/inbox/useInboxSummary';
 
 export type CollapsedSidebarViewProps = Readonly<{
     desktopWindowControls?: React.ReactNode;
     focusModeActive?: boolean;
     onExitFocusMode?: () => void;
     onRequestExpand?: () => void;
-    inboxSummary?: InboxSummary | null;
-    inboxEnabled?: boolean;
 }>;
 
 const styles = StyleSheet.create((theme) => ({
@@ -117,14 +113,6 @@ export const CollapsedSidebarView = React.memo((props: CollapsedSidebarViewProps
                     onPress={handleHome}
                     style={styles.logoButton}
                 />
-                {props.inboxEnabled && props.inboxSummary ? (
-                    <InboxPopoverButton
-                        summary={props.inboxSummary}
-                        buttonSize={32}
-                        iconSize={DESKTOP_SIDEBAR_CHROME_ICON_GLYPH_SIZE_PX}
-                        testID="collapsed-sidebar-inbox-button"
-                    />
-                ) : null}
                 <UpdatesEntry variant="icon" buttonSize={32} iconSize={DESKTOP_SIDEBAR_CHROME_ICON_GLYPH_SIZE_PX} testID="collapsed-sidebar-updates-button" />
                 <ActionOperationActivityButton
                     testID="collapsed-sidebar-action-operations"

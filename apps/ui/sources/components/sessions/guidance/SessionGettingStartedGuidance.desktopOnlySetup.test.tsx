@@ -238,6 +238,19 @@ describe('SessionGettingStartedGuidance (desktop-only setup CTA)', () => {
         expect(() => tree.root.findByProps({ testID: 'session-getting-started-open-setup' })).not.toThrow();
     });
 
+    it('hides the Open setup CTA in a desktop build that ships without the setup helper', async () => {
+        tauriState.desktop = true;
+        vi.stubEnv('EXPO_PUBLIC_HAPPIER_DESKTOP_LOCAL_SETUP_ENABLED', '0');
+        vi.resetModules();
+        try {
+            const { SessionGettingStartedGuidance } = await import('./SessionGettingStartedGuidance');
+            const tree: renderer.ReactTestRenderer = (await renderScreen(<SessionGettingStartedGuidance variant="sidebar" />)).tree;
+            expect(() => tree.root.findByProps({ testID: 'session-getting-started-open-setup' })).toThrow();
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it('routes the Open setup CTA to the canonical manual this-computer surface, not the first-run /setup route', async () => {
         tauriState.desktop = true;
         vi.resetModules();

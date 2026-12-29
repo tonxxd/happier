@@ -191,9 +191,6 @@ export const desktopSidebarChromeStyles = StyleSheet.create((theme) => ({
         justifyContent: 'center',
         opacity: DESKTOP_SIDEBAR_CHROME_TOP_SETTINGS_ICON_OPACITY,
     },
-    notificationButton: {
-        position: 'relative',
-    },
     topNotificationButton: {
         // The BUTTON box, not the glyph: sizing a container off the glyph constant clipped the icon
         // the moment the glyph grew.
@@ -202,23 +199,6 @@ export const desktopSidebarChromeStyles = StyleSheet.create((theme) => ({
         alignItems: 'center',
         justifyContent: 'center',
         position: 'relative',
-    },
-    badge: {
-        position: 'absolute',
-        top: -4,
-        right: -4,
-        backgroundColor: theme.colors.status.error,
-        borderRadius: 8,
-        minWidth: 16,
-        height: 16,
-        paddingHorizontal: 4,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    badgeText: {
-        color: theme.colors.button.primary.tint,
-        fontSize: 10,
-        ...Typography.default('semiBold'),
     },
     indicatorDot: {
         position: 'absolute',

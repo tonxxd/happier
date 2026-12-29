@@ -122,10 +122,6 @@ vi.mock('@/components/sessions/shell/SessionsList', () => ({
     SessionsList: 'SessionsList',
 }));
 
-vi.mock('@/components/ui/buttons/FABWide', () => ({
-    FABWide: 'FABWide',
-}));
-
 vi.mock('@/components/navigation/shell/InboxView', () => ({
     InboxView: 'InboxView',
 }));
