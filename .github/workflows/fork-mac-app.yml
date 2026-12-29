@@ -211,5 +211,6 @@ jobs:
             --title "Happier Lite for Mac" --notes "Unofficial build of this fork for Apple silicon. Installed copies update themselves from here."
           gh release upload mac-lite "dist/$archive" "dist/Happier-Lite-$VERSION.dmg" --clobber
           gh release upload mac-lite latest.json --clobber
-          gh release view mac-lite --json assets --jq '.assets[].name' | grep '^Happier-Lite-' | grep -vF "$VERSION" | sort -V | head -n -4 |
+          gh release view mac-lite --json assets --jq '.assets[].name' |
+            awk -v current="$VERSION" '/^Happier-Lite-/ && !index($0, current)' | sort -V | head -n -4 |
             while read -r old; do gh release delete-asset mac-lite "$old" --yes; done
