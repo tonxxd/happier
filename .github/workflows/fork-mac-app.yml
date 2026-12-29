@@ -1,0 +1,215 @@
+name: Fork — Mac app
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - simple-composer
+      - mac-app
+    paths:
+      - 'apps/ui/**'
+      - 'packages/**'
+      - 'patches/**'
+      - 'yarn.lock'
+      - '.github/workflows/fork-mac-app.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-mac-app
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Build signed app
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      CI: "true"
+      EXPO_NO_TELEMETRY: "1"
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+      EXPO_APP_LOCAL_CONFIG_PATH: ./app.fork.cjs
+      # The Mac's background service is the fork's own build and is installed separately. The app
+      # carries no setup helper, so it can never replace that service with the official one.
+      HAPPIER_SKIP_HSETUP_SIDECAR_BUILD: "1"
+      EXPO_PUBLIC_HAPPIER_DESKTOP_LOCAL_SETUP_ENABLED: "0"
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .node-version
+
+      - name: Load canonical app build environment
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          import { resolveEasBuildProfileEnv } from './scripts/pipeline/expo/resolve-eas-build-profile-env.mjs';
+          const env = resolveEasBuildProfileEnv({ easJsonPath: 'apps/ui/eas.json', profileId: 'production-apk' });
+          delete env.HAPPIER_UI_VENDOR_WEB_ASSETS;
+          for (const [key, value] of Object.entries(env)) appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\n`);
+          NODE
+
+      # Updates are offered only for a higher version, so the run number is part of it.
+      - name: Choose version
+        id: version
+        run: |
+          base="$(node -p "require('./apps/ui/src-tauri/tauri.conf.json').version.split('-')[0]")"
+          version="$base-lite.$GITHUB_RUN_NUMBER"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          printf '{"version":"%s"}\n' "$version" > "$RUNNER_TEMP/version.json"
+
+      - name: Enable Corepack
+        uses: ./.github/actions/enable-corepack-yarn
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-yarn-dependencies
+        with:
+          args: --frozen-lockfile --ignore-engines
+
+      - name: Prepare UI workspaces
+        working-directory: apps/ui
+        run: node scripts/ensureWorkspacePackagesBuilt.mjs
+
+      - name: Export web interface
+        working-directory: apps/ui
+        env:
+          NODE_OPTIONS: --max-old-space-size=5120
+        run: yarn -s expo export --platform web --output-dir dist
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
+
+      - name: Restore compiled Rust dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/ui/src-tauri/target/release/build
+            apps/ui/src-tauri/target/release/deps
+            apps/ui/src-tauri/target/release/.fingerprint
+          key: fork-mac-rust-${{ hashFiles('apps/ui/src-tauri/Cargo.lock') }}
+
+      - name: Import signing certificate
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.FORK_MAC_CERTIFICATE_BASE64 }}
+          PASSWORD: ${{ secrets.FORK_MAC_KEYS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$CERTIFICATE_BASE64"
+          keychain="$RUNNER_TEMP/fork.keychain-db"
+          p12="$RUNNER_TEMP/fork.p12"
+          trap 'rm -f "$p12"' EXIT
+          (umask 077 && printf '%s' "$CERTIFICATE_BASE64" | base64 -d > "$p12")
+          security create-keychain -p "$PASSWORD" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$PASSWORD" "$keychain"
+          security import "$p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$PASSWORD" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          # The certificate is self-made, so this throwaway runner has to be told to trust it.
+          security find-certificate -c "Happier Lite" -p "$keychain" > "$RUNNER_TEMP/fork.pem"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/fork.pem"
+          security find-identity -v -p codesigning "$keychain"
+
+      - name: Build app
+        working-directory: apps/ui
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.FORK_MAC_UPDATER_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.FORK_MAC_KEYS_PASSWORD }}
+        run: |
+          # The Dock shows this picture while the app runs.
+          cp src-tauri/icons/fork/dock.png src-tauri/icons/dock/dock-icon.png
+          node scripts/runTauriCli.mjs build --config src-tauri/tauri.fork.conf.json --config "$RUNNER_TEMP/version.json"
+
+      - name: Check app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          bundle=apps/ui/src-tauri/target/release/bundle
+          app="$bundle/macos/Happier Lite.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d -r- --entitlements - "$app" 2>&1 | tee "$RUNNER_TEMP/signature.txt"
+          # macOS remembers folder and microphone permission for this certificate, not for one build.
+          grep -q 'identifier "dev.happierlite.app" and certificate' "$RUNNER_TEMP/signature.txt"
+          grep -q 'com.apple.security.device.audio-input' "$RUNNER_TEMP/signature.txt"
+          plist="$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$VERSION"
+          test "$(ls "$app/Contents/MacOS")" = happier-lite-desktop
+          mkdir -p dist
+          cp "$bundle"/dmg/*.dmg "dist/Happier-Lite-$VERSION.dmg"
+          cp "$bundle/macos/Happier Lite.app.tar.gz" "dist/Happier-Lite-$VERSION.app.tar.gz"
+          cp "$bundle/macos/Happier Lite.app.tar.gz.sig" "dist/Happier-Lite-$VERSION.app.tar.gz.sig"
+
+      # Opens the packaged update the way a Mac would, and keeps a picture of the first screen.
+      - name: Open app
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/run"
+          tar -xzf dist/*.app.tar.gz -C "$RUNNER_TEMP/run"
+          open "$RUNNER_TEMP/run/Happier Lite.app"
+          sleep 45
+          pgrep -x happier-lite-desktop
+          mkdir -p shots
+          screencapture -x shots/first-screen.png || true
+          sleep 5
+          pgrep -x happier-lite-desktop
+
+      - name: Upload app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: happier-lite-mac
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload first screen
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: happier-lite-mac-first-screen
+          path: shots/*
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    name: Publish update
+    needs: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.app.outputs.version }}
+    steps:
+      - name: Download app
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: happier-lite-mac
+          path: dist
+
+      # Installed apps read latest.json, so it changes only after the files it names are there.
+      - name: Publish
+        run: |
+          set -euo pipefail
+          archive="Happier-Lite-$VERSION.app.tar.gz"
+          jq -n --arg version "$VERSION" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg url "https://github.com/$GH_REPO/releases/download/mac-lite/$archive" \
+            --rawfile signature "dist/$archive.sig" \
+            '{version: $version, pub_date: $date, platforms: {"darwin-aarch64": {url: $url, signature: $signature}}}' > latest.json
+          gh release view mac-lite >/dev/null 2>&1 || gh release create mac-lite --prerelease --target "$GITHUB_SHA" \
+            --title "Happier Lite for Mac" --notes "Unofficial build of this fork for Apple silicon. Installed copies update themselves from here."
+          gh release upload mac-lite "dist/$archive" "dist/Happier-Lite-$VERSION.dmg" --clobber
+          gh release upload mac-lite latest.json --clobber
+          gh release view mac-lite --json assets --jq '.assets[].name' | grep '^Happier-Lite-' | grep -vF "$VERSION" | sort -V | head -n -4 |
+            while read -r old; do gh release delete-asset mac-lite "$old" --yes; done
