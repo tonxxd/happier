@@ -10,6 +10,7 @@ export const ESCAPE_LAYER_PRIORITIES = {
     focusSessionSurface: 10,
     sessionListSelection: 15,
     draftClear: 20,
+    question: 30,
     pane: 100,
     overlay: 200,
     composerSuggestions: 300,

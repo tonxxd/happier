@@ -8,6 +8,8 @@ import { Icon } from '@/components/ui/icons/Icon';
 import { Text, TextInput } from '@/components/ui/text/Text';
 import { t } from '@/text';
 
+import { useQuestionKeyboard } from './useQuestionKeyboard';
+
 type ComposerQuestion = Readonly<{
     header: string;
     question: string;
@@ -56,12 +58,39 @@ export function AskUserQuestionComposerBody(props: Readonly<{
     const nextUnanswered = findNextUnanswered(props.answered, index);
     const isLast = index === props.questions.length - 1;
     const submitDisabled = !props.canSubmit || props.isSubmitting;
+    /** The option marked with the arrow keys, for the question it was marked in. */
+    const [marked, setMarked] = React.useState<Readonly<{ question: number; option: number }> | null>(null);
+    const markedOption = marked?.question === index ? marked.option : null;
 
     const onPressOption = (optionIndex: number) => {
         const firstAnswer = !props.answered[index];
         props.onToggleOption(index, optionIndex, question.multiSelect);
         if (!question.multiSelect && firstAnswer && !isLast) setIndex(index + 1);
     };
+    const onConfirm = (): boolean => {
+        if (nextUnanswered !== null) setIndex(nextUnanswered);
+        else if (!submitDisabled) props.onSubmit();
+        else return false;
+        return true;
+    };
+    const cardRef = useQuestionKeyboard(props.canInteract && !props.isSubmitting, {
+        onChoose: (optionIndex) => {
+            if (optionIndex < options.length) onPressOption(optionIndex);
+        },
+        onMove: (step) => {
+            if (options.length === 0) return;
+            const from = markedOption ?? (step === 1 ? -1 : options.length);
+            setMarked({ question: index, option: (from + step + options.length) % options.length });
+        },
+        onStepQuestion: (step) => setIndex(Math.max(0, Math.min(props.questions.length - 1, index + step))),
+        onConfirm: (focusedOption) => {
+            const option = focusedOption ?? markedOption;
+            if (option === null || selected?.has(option) === true) return onConfirm();
+            onPressOption(option);
+            return true;
+        },
+        onDismiss: props.onDismiss,
+    });
 
     const freeformInput = options.length === 0 || question.freeform ? (
         <View style={styles.freeform}>
@@ -79,13 +108,14 @@ export function AskUserQuestionComposerBody(props: Readonly<{
                 textAlignVertical={question.freeform?.multiline === true ? 'top' : 'center'}
                 autoCapitalize="none"
                 autoCorrect={false}
+                onSubmitEditing={question.freeform?.multiline === true ? undefined : onConfirm}
             />
             {question.freeform?.description ? <Text style={styles.secondaryText}>{question.freeform.description}</Text> : null}
         </View>
     ) : null;
 
     return (
-        <View testID="ask-user-question">
+        <View ref={cardRef} testID="ask-user-question">
             <PromptCardLayout
                 maxHeightPx={props.maxHeightPx}
                 bodyTestID="ask-user-question.scroll-body"
@@ -184,7 +214,7 @@ export function AskUserQuestionComposerBody(props: Readonly<{
                                 disabled={!props.canInteract}
                                 style={({ pressed }) => [
                                     styles.option,
-                                    (isSelected || pressed) && styles.optionSelected,
+                                    (isSelected || pressed || markedOption === optionIndex) && styles.optionSelected,
                                     !props.canInteract && styles.disabled,
                                 ]}
                             >

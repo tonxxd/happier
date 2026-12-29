@@ -106,7 +106,7 @@ describe('desktopSetupCoordinator', () => {
         try {
             mocks.runner.start.mockClear();
             const { createDesktopSetupCoordinator } = await importCoordinator();
-            const coordinator = createDesktopSetupCoordinator();
+            const coordinator = createDesktopSetupCoordinator({ runner: () => mocks.runner as never });
 
             await expect(coordinator.inspect()).resolves.toEqual({ status: 'pending' });
             await expect(coordinator.inspect({ fresh: true })).resolves.toEqual({ status: 'pending' });
