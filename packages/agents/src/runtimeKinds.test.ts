@@ -19,7 +19,7 @@ describe('runtimeKinds', () => {
     expect(resolveAgentRuntimeControlSurface('codex', 'appServer')).toMatchObject({
       resume: { vendorResume: 'experimental' },
       sessionCapabilities: {
-        sessionFork: { conversation: 'supported', fromMessage: 'unsupported' },
+        sessionFork: { conversation: 'supported', fromMessage: 'supported' },
         sessionRollback: { conversation: 'supported' },
         usageLimitRecovery: { checkNow: 'supported' },
       },

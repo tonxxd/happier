@@ -1,9 +1,11 @@
 import { readMessageDisplayText } from '@/sync/domains/messages/messageDisplayText';
+import { isForkedSession, type SessionForkSupportSource } from '@/sync/domains/sessionFork/forkUiSupport';
 import type { Message } from '@/sync/domains/messages/messageTypes';
 
 export function resolveForkFromMessageSemantics(params: Readonly<{
   message: Message;
   messageSeqInclusive: number;
+  session: SessionForkSupportSource | null;
 }>): Readonly<{ upToSeqInclusive: number; restoredDraftText: string | null }> {
   const seq = Math.max(0, Math.trunc(params.messageSeqInclusive));
   if (params.message.kind !== 'user-text') {
@@ -15,7 +17,7 @@ export function resolveForkFromMessageSemantics(params: Readonly<{
   //
   // Important: keep `upToSeqInclusive` equal to the clicked message seq so provider-native forks can resolve
   // vendor message ids precisely. The daemon will compute the effective replay cutoff (seq - 1) for user messages.
-  if (seq >= 2) {
+  if (seq >= 2 || (seq === 1 && isForkedSession(params.session))) {
     // The draft is what the reader SAW, not the expanded transport text: a turn
     // that carried review comments, attachments, a routed command or a template
     // sent scaffolding the composer must not put back in front of them.

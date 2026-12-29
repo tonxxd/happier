@@ -2,12 +2,15 @@ import { buildCodexAgentRuntimeDescriptor, resolvePersistedCodexRuntimeIdentity,
 import {
   ProviderNativeForkFailedBeforeDispatchError,
   ProviderNativeForkIndeterminateError,
+  ProviderNativeForkPointUnavailableError,
   type ProviderNativeForkHandler,
 } from '@/backends/forking/providerNativeForkHandler';
+import { fetchSessionTurnsProjection } from '@/session/transport/http/sessionsHttp';
 import { logger } from '@/utils/logger';
 
 import { forkCodexAppServerConversationNative } from './nativeFork';
 import { sanitizeCodexAppServerRpcDiagnosticString } from './client/codexAppServerRpcLogSanitizer';
+import { resolveCodexForkTurn } from './resolveCodexForkTurn';
 import { resolveCodexAppServerProcessEnv } from './resolveCodexAppServerProcessEnv';
 
 function readErrorDiagnostic(error: unknown, redactedValues: readonly string[]): Readonly<{
@@ -63,7 +66,6 @@ export const codexAppServerProviderNativeForkHandler: ProviderNativeForkHandler 
   const skipReason = (() => {
     if (backendMode !== 'appServer') return 'backend_mode_not_app_server';
     if (!vendorSessionIdRaw) return 'vendor_session_id_missing';
-    if (forkPointType !== 'latest') return 'fork_point_not_latest';
     return null;
   })();
   if (skipReason) {
@@ -74,6 +76,16 @@ export const codexAppServerProviderNativeForkHandler: ProviderNativeForkHandler 
     });
     return null;
   }
+
+  const forkTurn = forkPointType === 'seq'
+    ? resolveCodexForkTurn({
+        turns: (await fetchSessionTurnsProjection({
+          token: params.credentials.token, sessionId: params.parentSessionId, ...(params.signal ? { signal: params.signal } : {}),
+        }))?.turns ?? [],
+        targetSeqInclusive: params.targetSeqInclusive,
+        targetRole: params.targetRole,
+      })
+    : null;
 
   const processEnv = await resolveCodexAppServerProcessEnv({
     processEnv: process.env,
@@ -91,6 +103,7 @@ export const codexAppServerProviderNativeForkHandler: ProviderNativeForkHandler 
       directory: params.directory,
       parentCodexSessionId: vendorSessionIdRaw,
       ...(selectedModel && selectedModel.value !== 'default' ? { model: selectedModel.value } : {}),
+      ...(forkTurn ? { cut: forkTurn.cut } : {}),
       processEnv,
       ...(params.signal ? { signal: params.signal } : {}),
     });
@@ -112,6 +125,14 @@ export const codexAppServerProviderNativeForkHandler: ProviderNativeForkHandler 
       fallbackResult: 'fallback_to_replay',
     });
     return null;
+  }
+
+  if (outcome.type === 'point_unavailable') {
+    logCodexNativeForkDiagnostic('[CodexAppServerFork] native fork cannot start at this message', {
+      ...baseDiagnostic,
+      reason: outcome.reason,
+    });
+    throw new ProviderNativeForkPointUnavailableError(outcome.reason);
   }
 
   if (outcome.type === 'failed_before_dispatch') {
@@ -191,6 +212,9 @@ export const codexAppServerProviderNativeForkHandler: ProviderNativeForkHandler 
           }
         : {}),
     },
+    ...(forkTurn?.parentCutoffSeqInclusive !== undefined
+      ? { parentCutoffSeqInclusive: forkTurn.parentCutoffSeqInclusive }
+      : {}),
     providerHint,
   };
 };

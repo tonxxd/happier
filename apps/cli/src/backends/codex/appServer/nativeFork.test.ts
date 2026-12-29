@@ -15,6 +15,77 @@ function createClientDouble(requestImpl: DisposableCodexAppServerClient['request
     };
 }
 
+describe('forkCodexAppServerConversationNative from an earlier turn', () => {
+    /** A Codex that keeps turn ids in the fork, as 0.180 does. */
+    function createCodex(turnIds: readonly string[], options: Readonly<{ ignoresLastTurnId?: boolean; pageSize?: number }> = {}) {
+        const threads = new Map<string, readonly string[]>([['parent', turnIds]]);
+        const request = vi.fn<DisposableCodexAppServerClient['request']>(async (method, rawParams) => {
+            const params = rawParams as { threadId: string; lastTurnId?: string; limit?: number; cursor?: string };
+            const turns = threads.get(params.threadId) ?? [];
+            if (method === 'thread/turns/list') {
+                const newestFirst = [...turns].reverse();
+                const start = Number(params.cursor ?? 0);
+                const end = start + Math.min(params.limit ?? 25, options.pageSize ?? 100);
+                return { data: newestFirst.slice(start, end).map((id) => ({ id })), nextCursor: end < newestFirst.length ? String(end) : null };
+            }
+            if (method === 'thread/fork') {
+                const last = options.ignoresLastTurnId || !params.lastTurnId ? turns.length : turns.indexOf(params.lastTurnId) + 1;
+                if (last === 0) throw createCodexAppServerRpcError({ method, code: -32600, message: `turn not found: ${params.lastTurnId}` });
+                threads.set('child', turns.slice(0, last));
+                return { thread: { id: 'child' } };
+            }
+            if (method === 'thread/archive') { threads.delete(params.threadId); return {}; }
+            throw createCodexAppServerRpcError({ method, code: -32601, message: 'method not found' });
+        });
+        return { client: createClientDouble(request), threads, request };
+    }
+    const fork = (codex: ReturnType<typeof createCodex>, cut: Readonly<{ position: 'through' | 'before'; turnId: string }>) =>
+        forkCodexAppServerConversationNative({ directory: '/repo', parentCodexSessionId: 'parent', cut }, { createClient: async () => codex.client });
+
+    it('keeps the history through the chosen turn', async () => {
+        const codex = createCodex(['one', 'two', 'three']);
+        expect(await fork(codex, { position: 'through', turnId: 'two' })).toEqual({ type: 'success', vendorSessionId: 'child' });
+        expect(codex.threads.get('child')).toEqual(['one', 'two']);
+        expect(codex.threads.get('parent')).toEqual(['one', 'two', 'three']);
+    });
+
+    it('keeps the history before the chosen turn, however far back it is', async () => {
+        const codex = createCodex(['one', 'two', 'three', 'four', 'five'], { pageSize: 2 });
+        expect(await fork(codex, { position: 'before', turnId: 'two' })).toEqual({ type: 'success', vendorSessionId: 'child' });
+        expect(codex.threads.get('child')).toEqual(['one']);
+        // The turn before can sit on the next page.
+        expect(await fork(codex, { position: 'before', turnId: 'four' })).toMatchObject({ type: 'success' });
+        expect(codex.threads.get('child')).toEqual(['one', 'two', 'three']);
+    });
+
+    it('creates nothing when there is no such point', async () => {
+        const codex = createCodex(['one', 'two']);
+        expect(await fork(codex, { position: 'before', turnId: 'one' })).toEqual({ type: 'point_unavailable', reason: 'nothing_before' });
+        expect(await fork(codex, { position: 'before', turnId: 'gone' })).toEqual({ type: 'point_unavailable', reason: 'not_in_history' });
+        expect(await fork(codex, { position: 'through', turnId: 'gone' })).toEqual({ type: 'point_unavailable', reason: 'not_in_history' });
+        expect([...codex.threads.keys()]).toEqual(['parent']);
+    });
+
+    it('removes a copy that an older Codex made of the whole conversation', async () => {
+        const codex = createCodex(['one', 'two', 'three'], { ignoresLastTurnId: true });
+        expect(await fork(codex, { position: 'through', turnId: 'two' })).toEqual({ type: 'point_unavailable', reason: 'agent_outdated' });
+        expect([...codex.threads.keys()]).toEqual(['parent']);
+    });
+
+    it('never uses the older method, which cannot stop at a turn', async () => {
+        const request = vi.fn<DisposableCodexAppServerClient['request']>(async (method) => {
+            throw createCodexAppServerRpcError({ method, code: -32601, message: 'method not found' });
+        });
+        const client = createClientDouble(request);
+        const forkFrom = (position: 'through' | 'before') => forkCodexAppServerConversationNative({
+            directory: '/repo', parentCodexSessionId: 'parent', cut: { position, turnId: 'two' },
+        }, { createClient: async () => client });
+        expect(await forkFrom('through')).toEqual({ type: 'point_unavailable', reason: 'agent_outdated' });
+        expect(await forkFrom('before')).toEqual({ type: 'point_unavailable', reason: 'agent_outdated' });
+        expect(request.mock.calls.map(([method]) => method)).not.toContain('conversation/fork');
+    });
+});
+
 describe('forkCodexAppServerConversationNative', () => {
     it('reports native fork unsupported without creating a client when the parent session id is blank', async () => {
         const createClient = vi.fn(async () => createClientDouble(vi.fn()));

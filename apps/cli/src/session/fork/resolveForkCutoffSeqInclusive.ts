@@ -24,6 +24,8 @@ export async function resolveForkCutoffSeqInclusive(params: Readonly<{
   credentials: Credentials;
   parentSessionId: string;
   parentRawSession: Readonly<{ encryptionMode?: unknown; dataEncryptionKey?: unknown }>;
+  /** The parent continues an earlier session, which holds what came before its first message. */
+  parentIsFork?: boolean;
   targetSeqInclusive: number;
 }>): Promise<Readonly<{ cutoffSeqInclusive: number; targetRole: 'user' | 'agent' | null }>> {
   const targetSeqInclusive = Math.max(0, Math.trunc(params.targetSeqInclusive));
@@ -63,9 +65,10 @@ export async function resolveForkCutoffSeqInclusive(params: Readonly<{
 
   if (decrypted.role === 'user') {
     // Generic "branch and edit" semantics apply only when the clicked user message has at least one
-    // prior committed message. If the user message is the first message in the session, keep the
-    // inclusive cutoff so forks still retain the prompt context instead of producing an empty transcript.
-    const cutoff = targetSeqInclusive >= 2 ? Math.max(0, targetSeqInclusive - 1) : targetSeqInclusive;
+    // prior committed message, here or in the session this one was forked from. If the user message is
+    // the first message of the whole conversation, keep the inclusive cutoff so forks still retain the
+    // prompt context instead of producing an empty transcript.
+    const cutoff = targetSeqInclusive >= 2 || params.parentIsFork ? Math.max(0, targetSeqInclusive - 1) : targetSeqInclusive;
     return { cutoffSeqInclusive: cutoff, targetRole: 'user' };
   }
   return { cutoffSeqInclusive: targetSeqInclusive, targetRole: 'agent' };

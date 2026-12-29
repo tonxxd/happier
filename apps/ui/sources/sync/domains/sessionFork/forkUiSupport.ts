@@ -7,6 +7,12 @@ export type SessionForkSupportSource =
   | Pick<Session, 'metadata'>
   | Pick<SessionListRenderableSession, 'metadata'>;
 
+/** Whether an earlier Session holds what came before this one's first message. */
+export function isForkedSession(source: SessionForkSupportSource | null | undefined): boolean {
+  const metadata = source?.metadata;
+  return Boolean(metadata && 'forkV1' in metadata && metadata.forkV1);
+}
+
 /**
  * Why the Native route is closed for this exact Session + cutoff.
  *

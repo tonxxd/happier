@@ -1,4 +1,5 @@
 import {
+  isProviderNativeForkPointUnavailableError,
   ProviderNativeForkFailedBeforeDispatchError,
   type ProviderNativeForkHandler,
 } from '@/backends/forking/providerNativeForkHandler';
@@ -8,6 +9,7 @@ import { logger } from '@/utils/logger';
 
 import { forkClaudeTranscript, readClaudeTranscriptRows } from './forkClaudeTranscript';
 import { readClaudeForkPoint } from './readClaudeForkPoint';
+import { resolveClaudeForkMessageId } from './resolveClaudeForkMessageId';
 import { readClaudeForkSessionId, resolveClaudeForkProjectDir, resolveClaudeForkSource } from './resolveClaudeForkSource';
 
 export const claudeProviderNativeForkHandler: ProviderNativeForkHandler = async (params) => {
@@ -15,7 +17,6 @@ export const claudeProviderNativeForkHandler: ProviderNativeForkHandler = async 
     logger.debug('[ClaudeNativeFork] native fork is unavailable', { parentSessionId: params.parentSessionId, reason });
     return null;
   };
-  if (params.forkPoint.type !== 'latest') return skip('fork_point_not_latest');
   if (!readClaudeForkSessionId(params.parentMetadata)) return skip('claude_session_id_missing');
 
   const isDirect = Boolean(params.parentMetadata.directSessionV1);
@@ -29,14 +30,16 @@ export const claudeProviderNativeForkHandler: ProviderNativeForkHandler = async 
     if (!source) return skip('claude_transcript_missing');
 
     const rows = await readClaudeTranscriptRows(source.transcriptPath);
+    const messageId = params.forkPoint.type === 'seq' ? await resolveClaudeForkMessageId({ fork: params, rows }) : null;
     const point = readClaudeForkPoint(rows);
-    if (!point.lastSettledUuid) return skip('no_completed_turn');
+    if (!messageId && !point.lastSettledUuid) return skip('no_completed_turn');
 
     // Only a turn that is really running is left out. One that was cut short stays, as it
     // does when the parent itself is resumed. A direct child shows exactly what was copied,
     // so it needs no matching position in the parent's Happier history.
-    const openTurnStartSeq = point.endsInsideTurn ? await params.resolveOpenTurnStartSeq() : null;
-    const excludesOpenTurn = point.endsInsideTurn && (isDirect || openTurnStartSeq !== null);
+    const openTurnStartSeq = !messageId && point.endsInsideTurn ? await params.resolveOpenTurnStartSeq() : null;
+    const excludesOpenTurn = !messageId && point.endsInsideTurn && (isDirect || openTurnStartSeq !== null);
+    const upToMessageId = messageId ?? (excludesOpenTurn ? point.lastSettledUuid : null);
     params.signal?.throwIfAborted();
 
     const child = await forkClaudeTranscript({
@@ -44,12 +47,12 @@ export const claudeProviderNativeForkHandler: ProviderNativeForkHandler = async 
       rows,
       directory: params.directory,
       targetProjectDir: await resolveClaudeForkProjectDir(source),
-      ...(excludesOpenTurn ? { upToMessageId: point.lastSettledUuid } : {}),
+      ...(upToMessageId ? { upToMessageId } : {}),
       ...(params.childTitle ? { title: params.childTitle } : {}),
     });
     const machineId = typeof params.parentMetadata.machineId === 'string' ? params.parentMetadata.machineId.trim() : '';
     logger.debug('[ClaudeNativeFork] native fork succeeded', {
-      parentSessionId: params.parentSessionId, usesConnectedAccount, isDirect, excludesOpenTurn,
+      parentSessionId: params.parentSessionId, usesConnectedAccount, isDirect, excludesOpenTurn, fromMessage: Boolean(messageId),
     });
     return {
       vendorSessionId: child.claudeSessionId,
@@ -81,7 +84,7 @@ export const claudeProviderNativeForkHandler: ProviderNativeForkHandler = async 
       providerHint: { providerId: params.agentId, vendorSessionId: child.claudeSessionId },
     };
   } catch (error) {
-    if (params.signal?.aborted) throw error;
+    if (params.signal?.aborted || isProviderNativeForkPointUnavailableError(error)) throw error;
     // The new transcript appears in one step at the very end, so a failure leaves nothing behind.
     throw new ProviderNativeForkFailedBeforeDispatchError(error instanceof Error ? error : new Error(String(error)));
   }

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import axios from 'axios';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildCodexAgentRuntimeDescriptor } from '@happier-dev/agents';
 
@@ -31,6 +32,7 @@ describe('codexAppServerProviderNativeForkHandler', () => {
             credentials: {} as never, agentId: 'codex', parentSessionId: 'parent',
             parentRawSession: { metadata: parentMetadata }, parentMetadata,
             directory: '/repo', forkPoint: { type: 'latest' }, targetSeqInclusive: 10,
+            resolveParentProcessEnv: async () => process.env, resolveOpenTurnStartSeq: async () => null,
         });
         expect(vi.mocked(forkCodexAppServerConversationNative).mock.calls[0]?.[0].model).toBe('synthetic-model');
     });
@@ -114,45 +116,57 @@ describe('codexAppServerProviderNativeForkHandler', () => {
     });
   });
 
-  it('logs an explicit skip reason for non-latest fork points', async () => {
-    const parentMetadata = {
-      agentRuntimeDescriptorV1: buildCodexAgentRuntimeDescriptor({
-        backendMode: 'appServer',
-        vendorSessionId: 'parent-thread',
-        home: 'connectedService',
-        connectedServiceId: 'openai-codex',
-        connectedServiceGroupId: 'main',
-        homePath: '/tmp/connected-codex-home',
-      }),
+  describe('from a message', () => {
+    const turn = (n: number, user: number, end: number | null, extra: Record<string, unknown> = {}) => ({
+      turnId: `happier-${n}`, provider: 'codex', providerTurnId: `codex-${n}`, status: end === null ? 'in_progress' : 'completed',
+      startedAt: n, updatedAt: n,
+      transcriptAnchors: { startUserMessageSeq: user, userMessageSeqs: [user], startSeqInclusive: user - 1, ...(end === null ? {} : { endSeqInclusive: end }) },
+      ...extra,
+    });
+    const forkFrom = async (seq: number, targetRole: 'user' | 'agent', turns: readonly unknown[]) => {
+      vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data: { v: 1, sessionId: 'session-parent', updatedAt: 9, turns } });
+      const parentMetadata = {
+        agentRuntimeDescriptorV1: buildCodexAgentRuntimeDescriptor({ backendMode: 'appServer', vendorSessionId: 'parent-thread', home: 'user' }),
+      };
+      const result = await codexAppServerProviderNativeForkHandler({
+        credentials: { token: 'token', encryption: { type: 'legacy', secret: new Uint8Array([1]) } },
+        agentId: 'codex', parentSessionId: 'session-parent', parentRawSession: {}, parentMetadata, directory: '/repo',
+        forkPoint: { type: 'seq', upToSeqInclusive: seq }, targetSeqInclusive: seq, targetRole,
+        resolveParentProcessEnv: async () => process.env, resolveOpenTurnStartSeq: async () => null,
+      });
+      return { cut: vi.mocked(forkCodexAppServerConversationNative).mock.calls.at(-1)?.[0].cut, shownThrough: result?.parentCutoffSeqInclusive };
     };
+    const TURNS = [turn(2, 5, 14), turn(1, 1, 3)];
+    afterEach(() => { vi.restoreAllMocks(); });
 
-    const result = await codexAppServerProviderNativeForkHandler({
-      credentials: {} as never,
-      agentId: 'codex',
-      parentSessionId: 'session-parent',
-      parentRawSession: { metadata: parentMetadata },
-      parentMetadata,
-      directory: '/repo',
-      forkPoint: { type: 'seq', upToSeqInclusive: 10 },
-      targetSeqInclusive: 10,
-      resolveParentProcessEnv: async () => process.env,
-      resolveOpenTurnStartSeq: async () => null,
+    it('forks through the turn of the chosen reply and shows the parent as far as the child knows it', async () => {
+      expect(await forkFrom(2, 'agent', TURNS)).toEqual({ cut: { position: 'through', turnId: 'codex-1' }, shownThrough: 3 });
+      // Codex can only stop between turns, so a reply in the middle brings the rest of its turn along.
+      expect(await forkFrom(6, 'agent', TURNS)).toEqual({ cut: { position: 'through', turnId: 'codex-2' }, shownThrough: 14 });
     });
 
-    expect(result).toBeNull();
-    expect(forkCodexAppServerConversationNative).not.toHaveBeenCalled();
-        expect(logger.debug).toHaveBeenCalledWith(
-      '[CodexAppServerFork] skipping native fork',
-      expect.objectContaining({
-        agentId: 'codex',
-        parentSessionId: 'session-parent',
-        backendMode: 'appServer',
-        forkPointType: 'seq',
-        skipReason: 'fork_point_not_latest',
-        hasVendorSessionId: true,
-        fallbackResult: 'fallback_to_replay',
-      }),
-    );
+    it('forks before the turn that the chosen message of the user started', async () => {
+      expect(await forkFrom(5, 'user', TURNS)).toEqual({ cut: { position: 'before', turnId: 'codex-2' }, shownThrough: undefined });
+      // Also while Codex is still answering it.
+      expect(await forkFrom(16, 'user', [...TURNS, turn(3, 16, null)])).toMatchObject({ cut: { position: 'before', turnId: 'codex-3' } });
+    });
+
+    it.each([
+      ['in_progress', 17, 'agent', [...TURNS, turn(3, 16, null)]],
+      ['sent_during_turn', 8, 'user', [turn(2, 5, 14, { transcriptAnchors: { startUserMessageSeq: 5, userMessageSeqs: [5, 8], endSeqInclusive: 14 } })]],
+      ['not_in_history', 20, 'agent', TURNS],
+      ['not_in_history', 4, 'user', TURNS],
+      ['not_in_history', 6, 'agent', [turn(2, 5, 14, { providerTurnId: undefined })]],
+      ['not_in_history', 6, 'agent', [turn(2, 5, 14, { rollback: { state: 'rolled_back', updatedAt: 1 } })]],
+    ] as const)('reports %s for message %i and asks Codex for nothing', async (reason, seq, role, turns) => {
+      await expect(forkFrom(seq, role, turns)).rejects.toMatchObject({ name: 'ProviderNativeForkPointUnavailableError', reason });
+      expect(forkCodexAppServerConversationNative).not.toHaveBeenCalled();
+    });
+
+    it('passes on the reason Codex itself has', async () => {
+      vi.mocked(forkCodexAppServerConversationNative).mockResolvedValue({ type: 'point_unavailable', reason: 'agent_outdated' });
+      await expect(forkFrom(2, 'agent', TURNS)).rejects.toMatchObject({ reason: 'agent_outdated' });
+    });
   });
 
   it('surfaces a native failure before dispatch instead of flattening it to unsupported', async () => {

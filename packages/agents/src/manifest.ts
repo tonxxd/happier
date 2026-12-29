@@ -59,8 +59,8 @@ export const AGENTS_CORE = {
         sessionStorage: { direct: true, persisted: true },
         sessionCapabilities: {
             sessionListing: 'supported',
-            // Claude forks its own transcript at the latest completed turn, without a prompt.
-            sessionFork: { conversation: 'supported', fromMessage: 'unsupported' },
+            // Claude forks its own transcript, at the latest completed turn or at a chosen message, without a prompt.
+            sessionFork: { conversation: 'supported', fromMessage: 'supported' },
             sessionRollback: { conversation: 'unsupported' },
             usageLimitRecovery: { checkNow: 'supported' },
         },
@@ -124,7 +124,8 @@ export const AGENTS_CORE = {
         sessionStorage: { direct: true, persisted: true },
         sessionCapabilities: {
             sessionListing: 'supported',
-            sessionFork: { conversation: 'supported', fromMessage: 'unsupported' },
+            // The app server forks through a chosen turn. MCP and ACP cannot fork at all.
+            sessionFork: { conversation: 'supported', fromMessage: 'supported' },
             sessionRollback: { conversation: 'supported' },
             usageLimitRecovery: { checkNow: 'supported' },
         },
@@ -136,7 +137,7 @@ export const AGENTS_CORE = {
                     overrides: {
                         resume: { vendorResume: 'unsupported' },
                         sessionCapabilities: {
-                            sessionFork: { conversation: 'unsupported' },
+                            sessionFork: { conversation: 'unsupported', fromMessage: 'unsupported' },
                             sessionRollback: { conversation: 'unsupported' },
                             usageLimitRecovery: { checkNow: 'unsupported' },
                         },
@@ -149,7 +150,7 @@ export const AGENTS_CORE = {
                     kind: 'acp',
                     overrides: {
                         sessionCapabilities: {
-                            sessionFork: { conversation: 'unsupported' },
+                            sessionFork: { conversation: 'unsupported', fromMessage: 'unsupported' },
                             sessionRollback: { conversation: 'unsupported' },
                             usageLimitRecovery: { checkNow: 'unsupported' },
                         },

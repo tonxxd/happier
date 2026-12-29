@@ -25,6 +25,30 @@ export function isProviderNativeForkFailedBeforeDispatchError(
   return error instanceof ProviderNativeForkFailedBeforeDispatchError;
 }
 
+const FORK_POINT_UNAVAILABLE_MESSAGES = {
+  nothing_before: 'There is nothing before this message to fork. Start a new session instead.',
+  not_in_history: 'This message was not found in the agent\'s own history on this computer, so a native fork cannot start here. Use a replay fork instead.',
+  in_progress: 'This reply is not finished yet. Fork it when the agent is done.',
+  sent_during_turn: 'This message was sent while the agent was working, and the agent cannot fork in the middle of its work. Fork from another message, or use a replay fork.',
+  agent_outdated: 'The installed version of this agent cannot fork from an earlier message. Update the agent, or use a replay fork.',
+} as const;
+
+export type ProviderNativeForkPointUnavailableReason = keyof typeof FORK_POINT_UNAVAILABLE_MESSAGES;
+
+/** The agent forks natively, but not from this message. Nothing was created. */
+export class ProviderNativeForkPointUnavailableError extends Error {
+  constructor(readonly reason: ProviderNativeForkPointUnavailableReason) {
+    super(FORK_POINT_UNAVAILABLE_MESSAGES[reason]);
+    this.name = 'ProviderNativeForkPointUnavailableError';
+  }
+}
+
+export function isProviderNativeForkPointUnavailableError(
+  error: unknown,
+): error is ProviderNativeForkPointUnavailableError {
+  return error instanceof ProviderNativeForkPointUnavailableError;
+}
+
 export type ProviderNativeForkPoint = { type: 'latest' } | { type: 'seq'; upToSeqInclusive: number };
 
 export type ProviderNativeForkDispatchResult = Readonly<{
@@ -32,8 +56,9 @@ export type ProviderNativeForkDispatchResult = Readonly<{
   spawn: Partial<SpawnSessionOptions>;
   metadata: Record<string, unknown>;
   /**
-   * The last parent row the child knows about, when that is earlier than the admitted
-   * fork point because a turn still in progress was left out of the child.
+   * The last parent row the child knows about, when that is not the admitted fork point:
+   * earlier when a turn still in progress was left out of the child, later when the agent
+   * can only stop at the end of the turn that holds the chosen message.
    */
   parentCutoffSeqInclusive?: number;
   providerHint: {
@@ -52,6 +77,8 @@ export type ProviderNativeForkParams = Readonly<{
   directory: string;
   forkPoint: ProviderNativeForkPoint;
   targetSeqInclusive: number;
+  /** Who wrote the message a `seq` fork point names. A user's own message is left out of the child. */
+  targetRole?: 'user' | 'agent' | null;
   /** The child's Happier title, for providers that keep a title of their own. */
   childTitle?: string;
   /**

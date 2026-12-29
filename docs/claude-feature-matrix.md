@@ -84,18 +84,21 @@ including when a replacement daemon handles the request. This corrects
 workspace targeting for file transfers and replay/config forks. These
 corrections have not been released.
 
-Claude conversation fork is native at the latest completed turn
-(`packages/agents/src/manifest.ts` `sessionFork.conversation`; fork from an
-earlier message is replay-only). The owner is
+Claude conversation fork is native at the latest completed turn and from a chosen
+message (`packages/agents/src/manifest.ts` `sessionFork`). The owner is
 `apps/cli/src/backends/claude/sessionFork/claudeProviderNativeForkHandler.ts`,
 reached through `session/fork/providerNativeForkDispatch.ts` like every other
 provider. It resolves the parent's transcript from the recorded transcript path,
 the Direct link, or the parent's effective config home, copies it with the Agent
 SDK's `forkSession`, and starts the child on the new Claude session id. The
 parent transcript is only read and no prompt is sent. An unfinished turn is left
-out and the lineage cutoff is lowered to match. No Claude session id, transcript
-or completed turn means the handler declines and `auto` uses replay; any other
-failure is reported.
+out and the lineage cutoff is lowered to match. For a message,
+`resolveClaudeForkMessageId.ts` finds Claude's own row through the uuid that Happier
+rows copied from the transcript carry; streamed reply text has none and is matched to
+the copied row next to it by its exact text. No Claude session id, transcript
+or completed turn means the handler declines, and a message without a place in the
+transcript raises `ProviderNativeForkPointUnavailableError`: `auto` then uses replay
+and an explicit native request reports the reason. Any other failure is reported.
 
 In development source, the remote launcher records unexpected launch failures
 in the normal session file log, including failures before the SDK subprocess or

@@ -62,9 +62,13 @@ describe('forkUiSupport', () => {
     expect(canForkConversation({ session, replayEnabled: false, agentSwitchingEnabled: false })).toBe(true);
   });
 
-  it('does not allow fork-from-message for Codex app-server when replay and switching are both off', () => {
-    const session = makeSession({ machineId: 'm1', flavor: 'codex', codexBackendMode: 'appServer' });
-    expect(canForkFromMessage({ session, messageSeq: 5, replayEnabled: false, agentSwitchingEnabled: false })).toBe(false);
+  it('allows fork-from-message only for a Codex that runs its app server when replay and switching are both off', () => {
+    const forkable = (codexBackendMode: 'appServer' | 'mcp') => canForkFromMessage({
+      session: makeSession({ machineId: 'm1', flavor: 'codex', codexBackendMode }),
+      messageSeq: 5, replayEnabled: false, agentSwitchingEnabled: false,
+    });
+    expect(forkable('appServer')).toBe(true);
+    expect(forkable('mcp')).toBe(false);
   });
 
   it('allows fork conversation for OpenCode ACP when replay is disabled (ACP fork-latest)', () => {
@@ -111,12 +115,18 @@ describe('resolveSessionForkStrategyAvailability', () => {
       replayEnabled: false,
       agentSwitchingEnabled: false,
     })).toEqual({ native: true, replay: false, configure: false, nativeUnavailableReason: null });
-    // Codex app-server can fork the conversation but not from a message, so the
+    expect(resolveSessionForkStrategyAvailability({
+      session,
+      forkPoint: { type: 'seq', upToSeqInclusive: 5 },
+      replayEnabled: false,
+      agentSwitchingEnabled: false,
+    })).toEqual({ native: true, replay: false, configure: false, nativeUnavailableReason: null });
+    // OpenCode over ACP can fork the conversation but not from a message, so the
     // Native card is shown disabled at a message cutoff, saying exactly that,
     // rather than being offered and then rejected by the daemon — or omitted,
     // which taught the reader nothing.
     expect(resolveSessionForkStrategyAvailability({
-      session,
+      session: makeSession({ machineId: 'm1', flavor: 'opencode', opencodeBackendMode: 'acp' }),
       forkPoint: { type: 'seq', upToSeqInclusive: 5 },
       replayEnabled: false,
       agentSwitchingEnabled: false,
@@ -128,12 +138,12 @@ describe('resolveSessionForkStrategyAvailability', () => {
     });
   });
 
-  it('forks a Claude Session natively at its latest point, and says why a message is not one', () => {
+  it('forks a Claude Session natively at its latest point and from a message', () => {
     const session = makeSession({ machineId: 'm1', flavor: 'claude' });
     const at = (forkPoint: Parameters<typeof resolveSessionForkStrategyAvailability>[0]['forkPoint']) =>
       resolveSessionForkStrategyAvailability({ session, forkPoint, replayEnabled: false, agentSwitchingEnabled: false });
     expect(at({ type: 'latest' })).toMatchObject({ native: true, nativeUnavailableReason: null });
-    expect(at({ type: 'seq', upToSeqInclusive: 5 })).toMatchObject({ native: false, nativeUnavailableReason: 'agent_conversation_only' });
+    expect(at({ type: 'seq', upToSeqInclusive: 5 })).toMatchObject({ native: true, nativeUnavailableReason: null });
   });
 
   it('offers both routes when the Agent forks natively and Replay is enabled', () => {

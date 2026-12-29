@@ -5155,6 +5155,44 @@ describe('registerMachineRpcHandlers', () => {
     expect(String(createdMeta.replaySeedV1.seedText ?? '')).toContain('User: child-one');
   });
 
+  it('explains why a message cannot be forked natively, and lets only an automatic fork use replay instead', async () => {
+    const registered = new Map<string, (params: any) => Promise<any>>();
+    const spawnSession = vi.fn(async (_opts: any) => ({ type: 'error', errorCode: 'SPAWN_FAILED', errorMessage: 'replay child' } as any));
+    registerMachineRpcHandlers({
+      rpcHandlerManager: { registerHandler: (method: string, handler: any) => { registered.set(method, handler); } } as any,
+      handlers: { spawnSession, stopSession: async () => true, requestShutdown: () => {} },
+    });
+    readCredentialsMock.mockResolvedValue({ token: 'token-1', encryption: { type: 'legacy', secret: new Uint8Array(32).fill(1) } });
+    vi.spyOn(axios, 'get').mockImplementation(async (url: string) => {
+      if (url.includes('/turns')) {
+        return { status: 200, data: { v: 1, sessionId: 'sess_parent', updatedAt: 1, turns: [{
+          turnId: 't1', provider: 'codex', providerTurnId: 'codex-1', status: 'in_progress', startedAt: 1, updatedAt: 1,
+          transcriptAnchors: { startUserMessageSeq: 1, startSeqInclusive: 0 },
+        }] } };
+      }
+      if (url.includes('/messages')) {
+        return { status: 200, data: { hasMore: false, messages: [
+          { seq: 2, createdAt: 2, content: { t: 'plain', v: { role: 'agent', content: { type: 'text', text: 'Working on it' } } } },
+          { seq: 1, createdAt: 1, content: { t: 'plain', v: { role: 'user', content: { type: 'text', text: 'Please fix it' } } } },
+        ] } };
+      }
+      return { status: 200, data: { session: {
+        id: 'sess_parent', seq: 2, createdAt: 1, updatedAt: 2, active: true, activeAt: 2, encryptionMode: 'plain',
+        metadata: JSON.stringify({ path: '/repo', flavor: 'codex', codexSessionId: 'thread-1', codexBackendMode: 'appServer' }),
+        metadataVersion: 1, agentState: null, agentStateVersion: 0, dataEncryptionKey: null,
+      } } } as any;
+    });
+    const fork = (strategy: string) => registered.get((RPC_METHODS as any).SESSION_FORK)!({
+      v: 1, parentSessionId: 'sess_parent', forkPoint: { type: 'seq', upToSeqInclusive: 2 }, strategy,
+    });
+
+    expect(await fork('native')).toMatchObject({ ok: false, errorMessage: expect.stringMatching(/not finished yet/) });
+    expect(spawnSession).not.toHaveBeenCalled();
+    const automatic = await fork('auto');
+    expect(automatic.errorMessage).not.toMatch(/not finished yet/);
+    readCredentialsMock.mockReset();
+  });
+
   it('forks an OpenCode session via provider-native server fork when backendMode is server', async () => {
     const registered = new Map<string, (params: any) => Promise<any>>();
     const rpcHandlerManager = {

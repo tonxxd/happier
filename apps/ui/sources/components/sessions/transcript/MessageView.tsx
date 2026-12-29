@@ -672,8 +672,10 @@ function UserTextBlock(props: {
   const showForkButton = props.canFork && canForkFromMessage({ session: sessionForkSupportSource, messageSeq: seq, replayEnabled: sessionReplayEnabled, agentSwitchingEnabled });
   const forkSemantics = React.useMemo(() => {
     if (seq == null) return null;
-    return resolveForkFromMessageSemantics({ message: props.message, messageSeqInclusive: seq });
-  }, [props.message, seq]);
+    return resolveForkFromMessageSemantics({
+      message: props.message, messageSeqInclusive: seq, session: sessionForkSupportSource,
+    });
+  }, [props.message, seq, sessionForkSupportSource]);
   const messagePinAvailability = React.useMemo(() => resolveMessagePinAvailability({
     sessionId: props.sessionId,
     seq,
@@ -1133,8 +1135,10 @@ function AgentTextBlock(props: {
   const showForkButton = props.canFork && canForkFromMessage({ session: sessionForkSupportSource, messageSeq: seq, replayEnabled: sessionReplayEnabled, agentSwitchingEnabled });
   const forkSemantics = React.useMemo(() => {
     if (seq == null) return null;
-    return resolveForkFromMessageSemantics({ message: props.message, messageSeqInclusive: seq });
-  }, [props.message, seq]);
+    return resolveForkFromMessageSemantics({
+      message: props.message, messageSeqInclusive: seq, session: sessionForkSupportSource,
+    });
+  }, [props.message, seq, sessionForkSupportSource]);
   const messagePinAvailability = React.useMemo(() => resolveMessagePinAvailability({
     sessionId: props.sessionId,
     seq,

@@ -14,7 +14,7 @@ describe('sessionCapabilities', () => {
       sessionListing: 'supported',
       sessionFork: {
         conversation: 'supported',
-        fromMessage: 'unsupported',
+        fromMessage: 'supported',
       },
       sessionRollback: {
         conversation: 'unsupported',
@@ -28,7 +28,7 @@ describe('sessionCapabilities', () => {
       sessionListing: 'supported',
       sessionFork: {
         conversation: 'supported',
-        fromMessage: 'unsupported',
+        fromMessage: 'supported',
       },
       sessionRollback: {
         conversation: 'supported',
@@ -84,7 +84,7 @@ describe('sessionCapabilities', () => {
   it('resolves dot-path session capabilities through a shared helper', () => {
     expect(getAgentSessionCapability('codex', 'sessionListing')).toBe('supported');
     expect(getAgentSessionCapability('codex', 'sessionFork.conversation')).toBe('supported');
-    expect(getAgentSessionCapability('codex', 'sessionFork.fromMessage')).toBe('unsupported');
+    expect(getAgentSessionCapability('codex', 'sessionFork.fromMessage')).toBe('supported');
     expect(getAgentSessionCapability('codex', 'sessionRollback.conversation')).toBe('supported');
     expect(getAgentSessionCapability('codex', 'usageLimitRecovery.checkNow')).toBe('supported');
     expect(getAgentSessionCapability('claude', 'usageLimitRecovery.checkNow')).toBe('supported');
@@ -142,6 +142,14 @@ describe('sessionCapabilities', () => {
         },
       }),
     ).toBe('supported');
+  });
+
+  it.each(['mcp', 'acp'])('forks from a message only through the Codex app server, not through %s', (codexBackendMode) => {
+    const support = (mode: string) => evaluateAgentSessionCapabilitySupport({
+      agentId: 'codex', capability: 'sessionFork.fromMessage', metadata: { codexBackendMode: mode },
+    });
+    expect(support('appServer')).toBe('supported');
+    expect(support(codexBackendMode)).toBe('unsupported');
   });
 
   it('keeps ACP limited to conversation forks while server-native forks stay available', () => {

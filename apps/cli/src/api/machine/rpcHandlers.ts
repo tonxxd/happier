@@ -145,6 +145,7 @@ import { getAcpForkContinuationHandler } from '@/backends/catalog';
 import {
   isProviderNativeForkFailedBeforeDispatchError,
   isProviderNativeForkIndeterminateError,
+  isProviderNativeForkPointUnavailableError,
 } from '@/backends/forking/providerNativeForkHandler';
 import { resolveOpenTurnStartSeq } from '@/session/fork/resolveOpenTurnStartSeq';
 import { dispatchProviderNativeFork } from '@/session/fork/providerNativeForkDispatch';
@@ -1622,6 +1623,7 @@ export function registerMachineRpcHandlers(params: Readonly<{
         credentials,
         parentSessionId,
         parentRawSession: parentSession,
+        parentIsFork: Boolean(parentMetadata.forkV1),
         targetSeqInclusive,
       }).catch((error) => {
         if (isAuthenticationError(error)) throw error;
@@ -1711,6 +1713,7 @@ export function registerMachineRpcHandlers(params: Readonly<{
             ? { type: 'seq', upToSeqInclusive: targetSeqInclusive }
             : { type: 'latest' },
           targetSeqInclusive,
+          ...(forkPoint.type === 'seq' ? { targetRole: resolvedCutoff?.targetRole ?? null } : {}),
           ...(inheritedForkMetadataOverrides.summary?.text
             ? { childTitle: inheritedForkMetadataOverrides.summary.text }
             : {}),
@@ -1834,14 +1837,19 @@ export function registerMachineRpcHandlers(params: Readonly<{
             errorMessage: error.message,
           };
         }
-        // `null` is the provider-native handler's only unsupported outcome.
-        // A thrown error is a failed attempt and must never silently fall
-        // through to another effectful fork strategy.
-        return {
-          ok: false,
-          errorCode: SPAWN_SESSION_ERROR_CODES.UNEXPECTED,
-          errorMessage: error instanceof Error ? error.message : 'Provider-native fork failed',
-        };
+        // `null` and an unavailable fork point are the provider-native handler's only
+        // unsupported outcomes. Any other error is a failed attempt and must never
+        // silently fall through to another effectful fork strategy.
+        const pointUnavailable = isProviderNativeForkPointUnavailableError(error);
+        if (!pointUnavailable || requestedStrategy !== 'auto') {
+          return {
+            ok: false,
+            errorCode: pointUnavailable
+              ? SPAWN_SESSION_ERROR_CODES.INVALID_REQUEST
+              : SPAWN_SESSION_ERROR_CODES.UNEXPECTED,
+            errorMessage: error instanceof Error ? error.message : 'Provider-native fork failed',
+          };
+        }
       }
     }
 

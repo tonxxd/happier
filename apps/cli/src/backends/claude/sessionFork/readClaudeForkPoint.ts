@@ -9,6 +9,17 @@ const SETTLED_STOP_REASONS: ReadonlySet<string> = new Set([
   'model_context_window_exceeded',
 ]);
 
+/** The row types Claude's own fork copies. Others, such as a title, can hold a uuid but are no place to stop at. */
+const CONVERSATION_ROW_TYPES: ReadonlySet<unknown> = new Set(['user', 'assistant', 'attachment', 'system', 'progress']);
+
+/** The identity by which Claude can end a fork at this row, or null when it cannot. */
+export function readClaudeForkableRowUuid(value: unknown): string | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { type, uuid } = value as Record<string, unknown>;
+  if (typeof uuid !== 'string' || !uuid || !CONVERSATION_ROW_TYPES.has(type)) return null;
+  return isClaudeSidechainTranscriptMessage(value as RawJSONLines) ? null : uuid;
+}
+
 export type ClaudeForkPoint = Readonly<{
   /** The transcript ends inside a turn that has not finished. */
   endsInsideTurn: boolean;
@@ -24,10 +35,9 @@ export function readClaudeForkPoint(rows: readonly unknown[]): ClaudeForkPoint {
   let insideTurn = false;
   let lastSettledUuid: string | null = null;
   for (const value of rows) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const uuid = readClaudeForkableRowUuid(value);
+    if (!uuid) continue;
     const row = value as RawJSONLines;
-    const uuid = (value as Record<string, unknown>).uuid;
-    if (typeof uuid !== 'string' || !uuid || isClaudeSidechainTranscriptMessage(row)) continue;
 
     const signal = readClaudeTranscriptTurnSignal(row);
     if (signal?.type === 'turn_started' || signal?.type === 'continuation_detected') insideTurn = true;

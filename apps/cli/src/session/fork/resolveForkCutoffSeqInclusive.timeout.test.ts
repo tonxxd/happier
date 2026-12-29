@@ -120,4 +120,18 @@ describe('resolveForkCutoffSeqInclusive timeouts', () => {
       response: { status: 403 },
     } satisfies Partial<HttpStatusError>);
   });
+
+  it.each([[false, 1], [true, 0]])('leaves the first message of the user out only when the session is itself a fork (%s)', async (parentIsFork, cutoffSeqInclusive) => {
+    process.env.HAPPIER_SERVER_URL = 'http://server.example.test';
+    vi.resetModules();
+    const { resolveForkCutoffSeqInclusive } = await import('./resolveForkCutoffSeqInclusive');
+    vi.spyOn(axios, 'get').mockResolvedValueOnce({ status: 200, data: { messages: [
+      { seq: 1, createdAt: 1, content: { t: 'plain', v: { role: 'user', content: { type: 'text', text: 'hi' } } } },
+    ] } } as any);
+    expect(await resolveForkCutoffSeqInclusive({
+      credentials: { token: 't', encryption: { type: 'legacy', secret: new Uint8Array(32).fill(1) } },
+      parentSessionId: 'sess_parent_1', parentRawSession: { encryptionMode: 'plain', dataEncryptionKey: null },
+      parentIsFork, targetSeqInclusive: 1,
+    })).toEqual({ cutoffSeqInclusive, targetRole: 'user' });
+  });
 });

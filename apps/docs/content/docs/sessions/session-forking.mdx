@@ -13,7 +13,7 @@ Session forking lets you branch a session without losing the original conversati
 - **Ancestor context without duplication**: the child renders read-only ancestor messages inline; scrolling pages parent segments automatically.
 - **Branch-and-edit**: when you fork on a user message, the child composer is prefilled with that message so you can revise and resend.
 - **Recognizable child titles**: when the parent has a session title, the child keeps it with `(fork 1)` appended. Forking that child increments the number instead of stacking another suffix.
-- **Provider-native when available**: Claude Code supports native fork-at-latest, Codex app-server supports native fork-at-latest plus rollback-to-point, and ACP can support fork-at-latest. OpenCode's legacy V1 server has a native fork route, but pure V2 does not; current server-mode admission therefore uses replay instead of making a dialect-ambiguous native claim.
+- **Provider-native when available**: Claude Code and Codex app-server support native forks of the latest conversation and from a message, Codex app-server also supports rollback-to-point, and ACP can support fork-at-latest. OpenCode's legacy V1 server has a native fork route, but pure V2 does not; current server-mode admission therefore uses replay instead of making a dialect-ambiguous native claim.
 
 ## How fork selection works
 
@@ -45,7 +45,25 @@ The child keeps the parent's folder, model, permission mode, profile, MCP server
 or group, and storage mode (a fork of a Direct session is a Direct session). The parent session is not
 changed, and both can continue separately.
 
-If the parent is in the middle of a turn, a Claude fork starts from the last finished turn.
+If the parent is in the middle of a turn, a Claude fork of the latest conversation starts from the last
+finished turn.
+
+A native fork **from a message** keeps the agent's own history up to that message and leaves out
+everything after it:
+
+| You fork on | Claude Code | Codex app-server |
+| --- | --- | --- |
+| A reply | Ends exactly at that reply | Ends at the end of the turn that holds the reply, because Codex can only stop between turns. The child shows the parent up to that same point. |
+| Your own message | Ends just before it, and your text returns to the composer | Ends before the turn it started, and your text returns to the composer |
+
+Some messages cannot be a native fork point: the first message of a conversation, a Codex reply that is
+not finished, a message you sent to Codex while it was working, and anything the agent no longer has in
+its own history on that computer (for example from before `/clear`). Happier then says why and creates
+nothing; a replay fork still works.
+
+A native fork always runs on the computer that ran the parent, because the agent keeps its history
+there. It behaves the same on every computer with the same Happier CLI version. An older CLI refuses a
+native fork from a message instead of forking the wrong part.
 
 ## What replay does
 
@@ -76,15 +94,15 @@ You can adjust the replay seed budget in Settings (`max seed characters`) to tra
 
 - **Native session-level fork**: available once the parent has finished a turn, for normal, imported
   and Direct sessions. It needs a Happier CLI with this feature on the computer that runs the session.
-- **No native fork-from-message**: forking from an earlier message uses replay.
-- When a caller uses `auto` and the Claude conversation cannot be found on that computer, or has no
-  finished turn, the fork uses replay and its metadata says so. If the copy itself fails, you see the
+- **Native fork from a message**: ends the child at the chosen reply, or before your own chosen message.
+- When a caller uses `auto` and the Claude conversation or the chosen message cannot be found on that
+  computer, or there is no finished turn, the fork uses replay and its metadata says so. If the copy itself fails, you see the
   error instead.
 
 ## Codex app-server behavior
 
 - **Native session-level fork**: Codex app-server supports the session action that forks from the latest committed conversation state.
-- **No native fork-from-message**: hovering an older message still requires Happier replay; if replay is disabled, that control is unavailable.
+- **Native fork from a message**: uses Codex's own fork up to a turn (tested with Codex 0.180.0). Happier checks where the new conversation ends; if an older Codex ignored the chosen turn, Happier archives that copy and asks you to update Codex. The MCP and ACP modes of Codex have no native fork.
 - **Rollback to point**: Codex app-server supports rolling back the active conversation suffix before any committed user message. Happier restores that user message into the composer draft so you can edit and resend it, and marks rolled-back messages as historical in the transcript instead of deleting them from view.
 - **Legacy Codex flavors**: older session metadata may still say `openai` or `gpt`; Happier now treats those as Codex for fork/rollback UI support.
 

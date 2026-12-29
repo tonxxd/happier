@@ -1,4 +1,5 @@
 import { logger as defaultLogger } from '@/utils/logger';
+import type { ProviderNativeForkPointUnavailableReason } from '@/backends/forking/providerNativeForkHandler';
 import { reconcileCodexResumeRolloutPath } from '../connectedServices/reconcileCodexResumeRolloutPath';
 
 import { isCodexAppServerDefinitiveMethodNotFoundError } from './appServerCompatibility';
@@ -92,8 +93,56 @@ export type CodexAppServerNativeForkDeps = Readonly<{
 export type CodexAppServerNativeForkOutcome =
   | Readonly<{ type: 'success'; vendorSessionId: string }>
   | Readonly<{ type: 'unsupported' }>
+  /** Codex cannot fork at the requested turn. No new thread remains. */
+  | Readonly<{ type: 'point_unavailable'; reason: ProviderNativeForkPointUnavailableReason }>
   | Readonly<{ type: 'failed_before_dispatch'; error: Error }>
   | Readonly<{ type: 'indeterminate_after_dispatch'; error: Error }>;
+
+/** Where the child's history ends, by one of the parent's own turns. */
+export type CodexForkCut = Readonly<{ position: 'through' | 'before'; turnId: string }>;
+
+const TURN_PAGE_SIZE = 100;
+
+/** Newest first, ids only: a long conversation is never loaded to find a turn in it. */
+async function listTurnIds(
+  client: DisposableCodexAppServerClient,
+  params: Readonly<{ threadId: string; limit: number; cursor?: string; signal?: AbortSignal }>,
+): Promise<Readonly<{ ids: readonly string[]; nextCursor: string | null }>> {
+  const { signal, ...page } = params;
+  const response = await client.request('thread/turns/list', { ...page, sortDirection: 'desc', itemsView: 'notLoaded' }, {
+    timeoutMs: null,
+    ...(signal ? { signal } : {}),
+  }) as Readonly<{ data?: unknown; nextCursor?: unknown }> | null;
+  const turns = Array.isArray(response?.data) ? response.data as ReadonlyArray<Readonly<{ id?: unknown }> | null> : [];
+  return {
+    ids: turns.map((turn) => String(turn?.id ?? '')),
+    nextCursor: typeof response?.nextCursor === 'string' && response.nextCursor ? response.nextCursor : null,
+  };
+}
+
+async function resolveLastTurnId(
+  client: DisposableCodexAppServerClient,
+  params: Readonly<{ threadId: string; cut: CodexForkCut; signal?: AbortSignal }>,
+): Promise<Readonly<{ turnId: string } | { reason: ProviderNativeForkPointUnavailableReason }>> {
+  const { cut, ...thread } = params;
+  if (cut.position === 'through') return { turnId: cut.turnId };
+  let found = false;
+  let cursor: string | null = null;
+  do {
+    const page = await listTurnIds(client, { ...thread, limit: TURN_PAGE_SIZE, ...(cursor ? { cursor } : {}) });
+    for (const turnId of page.ids) {
+      if (found) return { turnId };
+      found = turnId === cut.turnId;
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  return { reason: found ? 'nothing_before' : 'not_in_history' };
+}
+
+const isInvalidRequestError = (error: unknown): boolean => {
+  const code = (error as Readonly<{ code?: unknown }> | null)?.code;
+  return code === -32600 || code === -32602;
+};
 
 function toOutcomeError(error: unknown, fallbackMessage: string): Error {
   return error instanceof Error ? error : new Error(fallbackMessage);
@@ -104,6 +153,8 @@ export async function forkCodexAppServerConversationNative(
     directory: string;
     parentCodexSessionId: string;
     model?: string;
+    /** Leave out to fork the whole conversation. */
+    cut?: CodexForkCut;
     processEnv?: NodeJS.ProcessEnv;
     signal?: AbortSignal;
   }>,
@@ -157,7 +208,25 @@ export async function forkCodexAppServerConversationNative(
       sqliteHome: await client.readRuntimeSqliteHome?.(params.signal ? { signal: params.signal } : undefined) ?? null,
     });
     params.signal?.throwIfAborted();
-    for (const method of ['thread/fork', 'conversation/fork'] as const) {
+    const signalOption = params.signal ? { signal: params.signal } : {};
+    let lastTurnId: string | null = null;
+    if (params.cut) {
+      try {
+        const last = await resolveLastTurnId(client, { threadId: parentCodexSessionId, cut: params.cut, ...signalOption });
+        if ('reason' in last) return { type: 'point_unavailable', reason: last.reason };
+        lastTurnId = last.turnId;
+      } catch (error) {
+        if (params.signal?.aborted) throw error;
+        if (isCodexAppServerDefinitiveMethodNotFoundError(error, 'thread/turns/list')) {
+          return { type: 'point_unavailable', reason: 'agent_outdated' };
+        }
+        // Only a list was read, so nothing can have been created.
+        return { type: 'failed_before_dispatch', error: toOutcomeError(error, 'Codex could not list its turns') };
+      }
+    }
+    // The older method has no way to stop at a turn.
+    const methods = lastTurnId ? ['thread/fork'] as const : ['thread/fork', 'conversation/fork'] as const;
+    for (const method of methods) {
       logNativeForkDiagnostic(diagnosticsLogger, '[CodexAppServerNativeFork] attempting method', {
         ...baseDiagnostic,
         method,
@@ -169,6 +238,7 @@ export async function forkCodexAppServerConversationNative(
           persistExtendedHistory: true,
           ...(params.model ? { model: params.model } : {}),
           ...(method === 'thread/fork' ? { excludeTurns: true } : {}),
+          ...(lastTurnId ? { lastTurnId } : {}),
         }, {
           timeoutMs: null,
           ...(params.signal ? { signal: params.signal } : {}),
@@ -178,6 +248,9 @@ export async function forkCodexAppServerConversationNative(
           throw error;
         }
         const methodUnavailable = isCodexAppServerDefinitiveMethodNotFoundError(error, method);
+        if (lastTurnId && (methodUnavailable || isInvalidRequestError(error))) {
+          return { type: 'point_unavailable', reason: methodUnavailable ? 'agent_outdated' : 'not_in_history' };
+        }
         const canTryAlias = method === 'thread/fork' && methodUnavailable;
         logNativeForkDiagnostic(diagnosticsLogger, '[CodexAppServerNativeFork] method failed', {
           ...baseDiagnostic,
@@ -203,6 +276,20 @@ export async function forkCodexAppServerConversationNative(
 
       const vendorSessionId = readThreadId(response);
       if (vendorSessionId) {
+        if (lastTurnId) {
+          // A Codex that predates `lastTurnId` ignores it and copies everything, so the result is
+          // checked. A child that cannot be shown to end where it was asked to is not handed out.
+          const newest = await listTurnIds(client, { threadId: vendorSessionId, limit: 1, ...signalOption }).catch(() => null);
+          if (newest?.ids[0] !== lastTurnId) {
+            await client.request('thread/archive', { threadId: vendorSessionId }, { timeoutMs: null }).catch((error) => {
+              logNativeForkDiagnostic(diagnosticsLogger, '[CodexAppServerNativeFork] failed to archive an unusable fork', {
+                ...baseDiagnostic, ...readErrorDiagnostic(error, [parentCodexSessionId, vendorSessionId]),
+              });
+            });
+            params.signal?.throwIfAborted();
+            return { type: 'point_unavailable', reason: 'agent_outdated' };
+          }
+        }
         logNativeForkDiagnostic(diagnosticsLogger, '[CodexAppServerNativeFork] method succeeded', {
           ...baseDiagnostic,
           method,

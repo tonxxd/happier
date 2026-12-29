@@ -88,7 +88,7 @@ describe('dispatchProviderNativeFork', () => {
     expect((result?.metadata.agentRuntimeDescriptorV1 as any)?.provider?.providerExtra?.runtimeAffinity?.homePath).toBeUndefined();
   });
 
-  it('does not expose a Codex native fork for non-app-server or message-point requests', async () => {
+  it('does not expose a Codex native fork outside the app server, for the conversation or for a message', async () => {
     expect(
       await dispatchProviderNativeFork({
         credentials: { token: 'token', encryption: { type: 'legacy', secret: new Uint8Array([1]) } },
@@ -120,7 +120,7 @@ describe('dispatchProviderNativeFork', () => {
         parentRawSession: {},
         parentMetadata: {
           codexSessionId: 'codex_parent_1',
-          codexBackendMode: 'appServer',
+          codexBackendMode: 'mcp',
         },
         directory: '/tmp/project',
         forkPoint: { type: 'seq', upToSeqInclusive: 17 },
