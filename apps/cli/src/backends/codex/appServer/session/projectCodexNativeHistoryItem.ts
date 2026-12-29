@@ -4,6 +4,26 @@ import { codexNativeProjectionError } from '../../utils/codexNativeProjectionErr
 
 /** The native history API returns the same completed items as live app-server notifications. */
 export function projectCodexNativeHistoryItem(item: Readonly<Record<string, unknown>>): CodexRolloutAction[] {
+    // Native history exposes the result, not the original call arguments.
+    if (item.type === 'functionCallOutput') {
+        if (typeof item.id !== 'string' || !item.id || typeof item.name !== 'string' || !item.name ||
+            !(typeof item.output === 'string' || Array.isArray(item.output)) ||
+            (item.namespace != null && typeof item.namespace !== 'string') ||
+            (item.kind != null && typeof item.kind !== 'string') ||
+            (item.isSteer !== undefined && typeof item.isSteer !== 'boolean')) {
+            throw codexNativeProjectionError('transcript item', item.type);
+        }
+        const input = {
+            name: item.name,
+            ...(item.namespace !== undefined ? { namespace: item.namespace } : {}),
+            ...(item.kind !== undefined ? { kind: item.kind } : {}),
+            ...(item.isSteer !== undefined ? { isSteer: item.isSteer } : {}),
+        };
+        return [
+            { type: 'tool-call', callId: item.id, name: 'CodexFunctionOutput', input },
+            { type: 'tool-result', callId: item.id, output: item.output },
+        ];
+    }
   const bridge = createCodexAppServerStreamEventBridge();
   const updates = bridge.onNotification({
     method: item.type === 'userMessage' ? 'item/started' : 'item/completed', params: { item },

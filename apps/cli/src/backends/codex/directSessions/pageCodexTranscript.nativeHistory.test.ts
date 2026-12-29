@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -70,6 +71,19 @@ async function writeRollout(codexHome: string, lines: readonly string[]): Promis
   return path;
 }
 
+it('preserves synthetic native function output through direct transcript paging', async () => {
+    const output = [{ type: 'input_text', text: 'SYNTHETIC OUTPUT' }];
+    const f = await fixture([{ turnId: 'turn-output', startedAtMs: 1000, completedAtMs: 2000, item: {
+        type: 'functionCallOutput', id: 'output-1', name: 'notify', namespace: 'agent', kind: 'delegation', isSteer: false, output,
+    } }]);
+    const items = await loadDirectSessionTranscriptItems({ readPage: (cursor) => pageCodexTranscript({
+        ...f.params, direction: 'older', cursor,
+    }) });
+    expect(items.map(item => item.raw)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ role: 'agent', content: expect.objectContaining({ type: 'codex', data:
+            expect.objectContaining({ type: 'tool-call-result', callId: 'output-1', output }) }) }),
+    ]));
+});
 describe('Codex native paginated direct history (0.162.1 contract)', () => {
   it('preserves native user client ids across pages without conflating repeated prompt text', async () => {
     const first = message('u1', 'repeat this prompt', 'user');
@@ -420,6 +434,28 @@ describe('Codex native paginated direct history (0.162.1 contract)', () => {
     await writeFile(f.nativeItemsPath, '[]');
     await expect(pageCodexTranscript({ ...f.params, direction: 'older' })).rejects.toBeInstanceOf(DirectSessionsProviderUnavailableError);
   });
+
+    it('uses a marked detached snapshot instead of a partial native index', async () => {
+        const f = await fixture([message('recent', 'newer synthetic question', 'user')]);
+        const metadata = { id: 'thread-native', history_mode: 'paginated' };
+        const path = await writeRollout(f.codexHome, [
+            paginatedLine(0, 'session_meta', metadata),
+            paginatedMessage(1, 'user', [{ type: 'input_text', text: 'older synthetic question' }]),
+            paginatedMessage(2, 'user', [{ type: 'input_text', text: 'newer synthetic question' }]),
+        ]);
+        await writeFile(`${path}.happier-detached.json`, JSON.stringify({ version: 1, sessionId: 'thread-native', headerSha256: createHash('sha256').update(JSON.stringify(metadata)).digest('hex') }));
+        const first = await pageCodexTranscript({ ...f.params, maxItems: 1, direction: 'older' });
+        expect(first.historyCoverage).toBe('detached_snapshot');
+        expect(first.nextCursor).toBeTruthy();
+        const older = await pageCodexTranscript({ ...f.params, maxItems: 1, direction: 'older', cursor: first.nextCursor! });
+        expect(older.historyCoverage).toBe('detached_snapshot');
+        const items = await loadDirectSessionTranscriptItems({ readPage: cursor => pageCodexTranscript({
+            ...f.params, maxItems: 1, direction: 'older', cursor,
+        }) });
+        const serialized = JSON.stringify(items.map(item => item.raw));
+        expect(serialized).toContain('older synthetic question');
+        expect(serialized).toContain('newer synthetic question');
+    });
 
   it.each(['plain', 'compressed'] as const)('imports a copied, self-contained %s paginated rollout with mixed and image-only messages', async (format) => {
     // Shape of a Codex Desktop 0.159.2 rollout copied from Windows: Codex's state row still names the

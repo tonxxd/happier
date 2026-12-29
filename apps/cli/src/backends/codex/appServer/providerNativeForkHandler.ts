@@ -1,4 +1,4 @@
-import { buildCodexAgentRuntimeDescriptor, resolvePersistedCodexRuntimeIdentity, resolveVendorResumeIdFromSessionMetadata, readSessionMetadataRuntimeDescriptor } from '@happier-dev/agents';
+import { buildCodexAgentRuntimeDescriptor, resolvePersistedCodexRuntimeIdentity, resolveVendorResumeIdFromSessionMetadata, readSessionMetadataRuntimeDescriptor, resolveMetadataStringOverrideV1 } from '@happier-dev/agents';
 import {
   ProviderNativeForkFailedBeforeDispatchError,
   ProviderNativeForkIndeterminateError,
@@ -84,11 +84,13 @@ export const codexAppServerProviderNativeForkHandler: ProviderNativeForkHandler 
     ...baseDiagnostic,
   });
 
+  const selectedModel = resolveMetadataStringOverrideV1(params.parentMetadata, 'modelOverrideV1', 'modelId');
   let outcome: Awaited<ReturnType<typeof forkCodexAppServerConversationNative>>;
   try {
     outcome = await forkCodexAppServerConversationNative({
       directory: params.directory,
       parentCodexSessionId: vendorSessionIdRaw,
+      ...(selectedModel && selectedModel.value !== 'default' ? { model: selectedModel.value } : {}),
       processEnv,
       ...(params.signal ? { signal: params.signal } : {}),
     });

@@ -7,7 +7,7 @@ import type { Settings } from '@/sync/domains/settings/settings';
 export function resolveDirectBrowseSourceOptions(params: Readonly<{
     providerId: DirectSessionsProviderId;
     profile: Pick<AccountProfile, 'connectedServicesV2'> | null | undefined;
-    settings: Pick<Settings, 'connectedServicesProfileLabelByKey'>;
+    settings: Pick<Settings, 'connectedServicesProfileLabelByKey'> & Partial<Pick<Settings, 'profiles'>>;
     directory?: string | null;
 }>): DirectBrowseSourceOption[] {
     const getSourceOptions = getAgentBehavior(params.providerId as AgentId).directSessions?.browse?.getSourceOptions;

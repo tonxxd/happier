@@ -103,6 +103,7 @@ export async function forkCodexAppServerConversationNative(
   params: Readonly<{
     directory: string;
     parentCodexSessionId: string;
+    model?: string;
     processEnv?: NodeJS.ProcessEnv;
     signal?: AbortSignal;
   }>,
@@ -166,6 +167,7 @@ export async function forkCodexAppServerConversationNative(
         response = await client.request(method, {
           threadId: parentCodexSessionId,
           persistExtendedHistory: true,
+          ...(params.model ? { model: params.model } : {}),
           ...(method === 'thread/fork' ? { excludeTurns: true } : {}),
         }, {
           timeoutMs: null,

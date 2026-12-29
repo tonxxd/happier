@@ -21,6 +21,8 @@ import type { SessionMessagesTailBoundary } from '@/sync/runtime/sessionMessages
  * session never shows a spinner.
  */
 export type TranscriptLoadingDomain = {
+    sessionDetachedHistorySourceKeys: Record<string, string>;
+    observeSessionDetachedHistory: (sessionId: string, sourceKey: string, detached: boolean) => void;
     /** Per-session ref-count of in-flight newer catch-up flows. */
     sessionCatchUpNewerInFlight: Record<string, number>;
     /**
@@ -52,6 +54,21 @@ export function createTranscriptLoadingDomain<S extends TranscriptLoadingDomain>
     get: StoreGet<S>;
 }): TranscriptLoadingDomain {
     return {
+        sessionDetachedHistorySourceKeys: {},
+        observeSessionDetachedHistory: (sessionId, sourceKey, detached) => {
+            if (!sessionId || !sourceKey) return;
+            set((state) => {
+                const previous = state.sessionDetachedHistorySourceKeys[sessionId];
+                if (detached) {
+                    if (previous === sourceKey) return state;
+                    return { ...state, sessionDetachedHistorySourceKeys: { ...state.sessionDetachedHistorySourceKeys, [sessionId]: sourceKey } };
+                }
+                if (!previous || previous === sourceKey) return state;
+                const next = { ...state.sessionDetachedHistorySourceKeys };
+                delete next[sessionId];
+                return { ...state, sessionDetachedHistorySourceKeys: next };
+            });
+        },
         sessionCatchUpNewerInFlight: {},
         sessionTailContiguousBoundary: {},
         isSessionCatchingUpNewer: (sessionId) => {

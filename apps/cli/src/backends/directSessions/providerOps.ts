@@ -37,6 +37,7 @@ export type DirectSessionTranscriptPage = Readonly<{
   hasMore: boolean;
   truncated: boolean;
   truncationReason?: DirectTranscriptTruncationReason;
+  historyCoverage?: 'detached_snapshot';
 }>;
 
 export type DirectSessionTranscriptReadAfter = Readonly<{

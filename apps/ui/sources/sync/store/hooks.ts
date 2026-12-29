@@ -691,6 +691,10 @@ export function useForkedTranscriptSnapshot(sessionId: string): ForkedTranscript
  * {@link '@/components/sessions/transcript/CatchUpProgressOverlay'.CatchUpProgressOverlay}.
  * Fail-closed: unknown session reads false.
  */
+export function useSessionDetachedHistory(sessionId: string, sourceKey: string | null): boolean {
+    return getStorage()((state) => sourceKey !== null && state.sessionDetachedHistorySourceKeys[sessionId] === sourceKey);
+}
+
 export function useSessionCatchingUpNewer(sessionId: string, enabled: boolean = true): boolean {
   return getStorage()((state) => {
     if (!enabled) return false;

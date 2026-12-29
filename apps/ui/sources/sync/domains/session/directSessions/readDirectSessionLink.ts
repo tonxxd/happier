@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { stableJsonStringify } from '@/utils/json/stableJsonStringify';
 import {
     DirectSessionsProviderIdSchema,
     DirectSessionsSourceSchema,
@@ -30,4 +31,11 @@ export function readDirectSessionLink(metadata: unknown): DirectSessionLink | nu
     const parsed = DirectSessionLinkSchema.safeParse(metadata ?? {});
     if (!parsed.success) return null;
     return parsed.data.directSessionV1;
+}
+
+/** Identifies transcript RPC routing, not mutable activity metadata. */
+export function getDirectSessionTranscriptSourceKey(link: DirectSessionLink | null): string | null {
+    if (!link) return null;
+    return stableJsonStringify({ machineId: link.machineId, providerId: link.providerId,
+        remoteSessionId: link.remoteSessionId, source: link.source });
 }

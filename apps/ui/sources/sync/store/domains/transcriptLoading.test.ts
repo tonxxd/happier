@@ -80,4 +80,15 @@ describe('transcriptLoading domain', () => {
         get().endSessionCatchUpNewer('s1');
         expect(Object.keys(get().sessionCatchUpNewerInFlight)).not.toContain('s1');
     });
+    it('latches detached coverage for the accepted source', () => {
+        const { get } = createHarness();
+        get().observeSessionDetachedHistory('s1', 'sourceA', true);
+        get().observeSessionDetachedHistory('s2', 'sourceB', true);
+        get().observeSessionDetachedHistory('s1', 'sourceA', false);
+        expect(get().sessionDetachedHistorySourceKeys).toEqual({ s1: 'sourceA', s2: 'sourceB' });
+        get().observeSessionDetachedHistory('s1', 'sourceC', false);
+        expect(get().sessionDetachedHistorySourceKeys).toEqual({ s2: 'sourceB' });
+        get().observeSessionDetachedHistory('s1', 'sourceC', true);
+        expect(get().sessionDetachedHistorySourceKeys.s1).toBe('sourceC');
+    });
 });

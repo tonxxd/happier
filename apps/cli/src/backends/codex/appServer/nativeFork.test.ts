@@ -80,6 +80,18 @@ describe('forkCodexAppServerConversationNative', () => {
         });
     });
 
+    it('forwards an explicit model to thread/fork', async () => {
+        const request = vi.fn(async () => ({ thread: { id: 'child' } }));
+        const client = createClientDouble(request);
+        await forkCodexAppServerConversationNative({
+            directory: '/repo', parentCodexSessionId: 'parent-thread', model: 'synthetic-model',
+        }, { createClient: async () => client });
+        expect(request).toHaveBeenCalledWith(
+            'thread/fork',
+            expect.objectContaining({ model: 'synthetic-model' }),
+            expect.anything(),
+        );
+    });
     it('prefers thread/fork and reads nested thread ids from the response payload', async () => {
         const request = vi.fn(async () => ({ thread: { id: ' forked-thread ' } }));
         const client = createClientDouble(request);

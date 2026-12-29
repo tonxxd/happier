@@ -401,6 +401,7 @@ export const DirectTranscriptPageResponseSchema = lazySchema(() => z.union([
       hasMore: z.boolean(),
       truncated: z.boolean().optional(),
       truncationReason: DirectTranscriptTruncationReasonSchema.optional(),
+    historyCoverage: z.literal('detached_snapshot').optional(),
     })
     .passthrough()
     .superRefine((value, ctx) => {

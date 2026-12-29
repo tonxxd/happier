@@ -366,7 +366,7 @@ import {
 import { applyMessageCatchUpDecision } from '@/sync/runtime/orchestration/applyMessageCatchUpDecision';
 import { resolveRuntimeFeatureDecisionFromSnapshot } from '@/sync/domains/features/featureDecisionRuntime';
 import { getSessionStorageKind } from '@/sync/domains/session/sessionStorageKind';
-import { readDirectSessionLink, type DirectSessionLink } from '@/sync/domains/session/directSessions/readDirectSessionLink';
+import { getDirectSessionTranscriptSourceKey, readDirectSessionLink, type DirectSessionLink } from '@/sync/domains/session/directSessions/readDirectSessionLink';
 import { stableJsonStringify } from '@/utils/json/stableJsonStringify';
 import { normalizeDirectTranscriptMessages } from '@/sync/runtime/directSessions/normalizeDirectTranscriptMessages';
 import { readStoredSessionRawRecord } from '@/sync/runtime/readStoredSessionContent';
@@ -6386,14 +6386,10 @@ class Sync {
       }
 
       private getDirectSessionTranscriptSourceKey(link: DirectSessionLink | null): string | null {
-          if (!link) return null;
-          // Only transcript RPC routing identifies the source. Activity/backend-mode
-          // metadata may change without retiring its accepted transcript window.
-          return stableJsonStringify({ machineId: link.machineId, providerId: link.providerId,
-              remoteSessionId: link.remoteSessionId, source: link.source });
-      }
+        return getDirectSessionTranscriptSourceKey(link);
+    }
 
-      private createSessionTranscriptSourceGuard(
+    private createSessionTranscriptSourceGuard(
           sessionId: string,
           link: DirectSessionLink | null = readDirectSessionLink(storage.getState().sessions[sessionId]?.metadata),
       ): () => boolean {
@@ -6499,7 +6495,9 @@ class Sync {
               this.deferredForwardLoadingSessions.add(sessionId);
               return;
           }
-          const normalizedMessages = normalizeDirectTranscriptMessages(page.items);
+          const sourceKey = this.getDirectSessionTranscriptSourceKey(directSessionLink);
+        if (sourceKey) storage.getState().observeSessionDetachedHistory(sessionId, sourceKey, page.historyCoverage === 'detached_snapshot');
+        const normalizedMessages = normalizeDirectTranscriptMessages(page.items);
           if (options?.mode === 'replace') this.resetSessionTranscriptState(sessionId);
           let changedMessageIds: readonly string[] = [];
           if (normalizedMessages.length > 0) {
@@ -6914,6 +6912,8 @@ class Sync {
                           console.error('Failed to load older direct session messages: page cursor did not advance');
                           return { loaded: 0, hasMore: true, status: 'not_ready' };
                       }
+                      const sourceKey = this.getDirectSessionTranscriptSourceKey(directSessionLink);
+                      if (sourceKey) storage.getState().observeSessionDetachedHistory(params.sessionId, sourceKey, page.historyCoverage === 'detached_snapshot');
                       const normalizedMessages = normalizeDirectTranscriptMessages(page.items);
                       let changedMessageIds: readonly string[] = [];
                       if (normalizedMessages.length > 0) {

@@ -17,6 +17,7 @@ import { collectCodexSessionRolloutFiles, type CodexRolloutFile } from './collec
 import { pageCodexRolloutStreams, readAfterCodexRolloutStreams } from './codexDirectTranscriptStreamPaging';
 import { decodeCodexNativeTranscriptCursor, pageCodexNativeTranscript } from './pageCodexNativeTranscript';
 import { resolveCodexHomesForDirectSessionsSource } from './resolveCodexHomesForDirectSessionsSource';
+import { isMarkedDetachedSnapshot } from './isMarkedDetachedSnapshot';
 
 /** One source decision for browse, import and follow. Native cursors retain their selected home. */
 export async function readCodexDirectTranscript(params: Readonly<{
@@ -49,7 +50,8 @@ export async function readCodexDirectTranscript(params: Readonly<{
       selectedNativeHome = best.home;
       const forward = params.follow && params.cursor ? decodeCodexDirectForwardCursor(params.cursor) : null;
       const backward = params.follow ? null : decodeCodexDirectBackwardCursor(params.cursor);
-      const readRollouts = async (resolve: CodexRolloutReadPathResolver) => {
+      const markedDetached = (await Promise.all(best.files.map(file => isMarkedDetachedSnapshot(file.filePath, params.remoteSessionId)))).every(Boolean);
+    const readRollouts = async (resolve: CodexRolloutReadPathResolver) => {
         const prepare = async (files: readonly CodexRolloutFile[]) => {
           const readable: CodexRolloutFile[] = [];
           for (const file of files) {
@@ -69,12 +71,12 @@ export async function readCodexDirectTranscript(params: Readonly<{
         const input = { ...params, collectFiles, initialRolloutFiles: await prepare(best.files) };
         if (params.follow) {
           const page = await readAfterCodexRolloutStreams({ ...input, cursor: params.cursor === 'tail' ? 'tail' : forward });
-          return { ...page, tailCursor: null, hasMore: page.truncationReason === 'page_limit' };
+          return { ...page, tailCursor: null, hasMore: page.truncationReason === 'page_limit', ...(markedDetached ? { historyCoverage: 'detached_snapshot' as const } : {}) };
         }
         const page = await pageCodexRolloutStreams({
           ...input, cursor: backward ?? (params.cursor?.trim() ? 'unrecognized' : undefined),
         });
-        return { ...page, truncated: page.truncated === true };
+        return { ...page, truncated: page.truncated === true, ...(markedDetached ? { historyCoverage: 'detached_snapshot' as const } : {}) };
       };
       readLocalRollout = async () => params.resolveRolloutReadPath
         ? await readRollouts(params.resolveRolloutReadPath)
@@ -95,7 +97,8 @@ export async function readCodexDirectTranscript(params: Readonly<{
           ? readCodexRolloutHistoryLineage(metadata).kind
           : 'unverified';
       }));
-      if (lineage.every(kind => kind === 'legacy' || kind === 'legacy-prefix')) return await readLocalRollout();
+        if (lineage.every(kind => kind === 'legacy' || kind === 'legacy-prefix')) return await readLocalRollout();
+        if (lineage.every(kind => kind === 'self-contained') && markedDetached) return await readLocalRollout();
       localRolloutIsComplete = lineage.every(kind => kind === 'legacy' || kind === 'self-contained');
     }
   }

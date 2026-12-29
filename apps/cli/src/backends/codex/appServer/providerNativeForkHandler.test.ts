@@ -22,6 +22,18 @@ describe('codexAppServerProviderNativeForkHandler', () => {
     vi.clearAllMocks();
     vi.mocked(forkCodexAppServerConversationNative).mockResolvedValue({ type: 'success', vendorSessionId: 'forked-thread' });
   });
+    it('passes the selected parent model to the native fork', async () => {
+        const parentMetadata = {
+            agentRuntimeDescriptorV1: buildCodexAgentRuntimeDescriptor({ backendMode: 'appServer', vendorSessionId: 'parent-thread', home: 'user' }),
+            modelOverrideV1: { v: 1, updatedAt: 3, modelId: 'synthetic-model' },
+        };
+        await codexAppServerProviderNativeForkHandler({
+            credentials: {} as never, agentId: 'codex', parentSessionId: 'parent',
+            parentRawSession: { metadata: parentMetadata }, parentMetadata,
+            directory: '/repo', forkPoint: { type: 'latest' }, targetSeqInclusive: 10,
+        });
+        expect(vi.mocked(forkCodexAppServerConversationNative).mock.calls[0]?.[0].model).toBe('synthetic-model');
+    });
   it('preserves connected-service group affinity in fork metadata', async () => {
     const parentMetadata = {
       agentRuntimeDescriptorV1: buildCodexAgentRuntimeDescriptor({

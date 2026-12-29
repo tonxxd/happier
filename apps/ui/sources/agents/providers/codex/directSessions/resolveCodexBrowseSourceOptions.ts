@@ -6,7 +6,7 @@ import { resolveConnectedServiceProfileLabel } from '@/sync/domains/connectedSer
 import type { Settings } from '@/sync/domains/settings/settings';
 import { t } from '@/text';
 
-type DirectBrowseSettings = Pick<Settings, 'connectedServicesProfileLabelByKey'>;
+type DirectBrowseSettings = Pick<Settings, 'connectedServicesProfileLabelByKey'> & Partial<Pick<Settings, 'profiles'>>;
 
 function resolveCodexConnectedServiceOptions(params: Readonly<{
     profile: Pick<AccountProfile, 'connectedServicesV2'> | null | undefined;
@@ -34,6 +34,23 @@ function resolveCodexConnectedServiceOptions(params: Readonly<{
     }));
 }
 
+// Only literal, non-secret absolute homes can be sent to the selected machine.
+// Relative paths and shell expansions would resolve differently in the daemon.
+function resolveProfileHomeOptions(settings: DirectBrowseSettings): DirectBrowseSourceOption[] {
+    return (settings.profiles ?? []).flatMap((profile) => {
+        const entries = profile.environmentVariables.filter((entry) => entry.name === 'CODEX_HOME');
+        if (entries.length !== 1 || entries[0].isSecret === true) return [];
+        const homePath = entries[0].value;
+        if (homePath !== homePath.trim() || !/^(?:\/|[A-Za-z]:[\\/])/.test(homePath) || /[$\0]/.test(homePath)) return [];
+        return [{
+            key: `codex:profile-home:${profile.id}`,
+            label: profile.name,
+            detail: homePath,
+            source: { kind: 'codexHome' as const, home: 'user' as const, homePath },
+        }];
+    });
+}
+
 export function resolveCodexBrowseSourceOptions(params: Readonly<{
     profile: Pick<AccountProfile, 'connectedServicesV2'> | null | undefined;
     settings: DirectBrowseSettings;
@@ -45,6 +62,7 @@ export function resolveCodexBrowseSourceOptions(params: Readonly<{
     }];
 
     out.push(...resolveCodexConnectedServiceOptions(params));
+    out.push(...resolveProfileHomeOptions(params.settings));
 
     return out;
 }

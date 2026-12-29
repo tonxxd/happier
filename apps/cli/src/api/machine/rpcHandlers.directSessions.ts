@@ -621,6 +621,7 @@ export function registerMachineDirectSessionsRpcHandlers(params: Readonly<{
         hasMore: res.hasMore,
         truncated: res.truncated,
         ...(res.truncationReason ? { truncationReason: res.truncationReason } : {}),
+        ...(res.historyCoverage ? { historyCoverage: res.historyCoverage } : {}),
       } satisfies DirectTranscriptPageResponse;
     } catch (error) {
       return errFromProviderFailure(error) satisfies DirectTranscriptPageResponse;

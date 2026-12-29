@@ -115,6 +115,13 @@ describe('resolveDirectTranscriptContinuation', () => {
   });
 });
 
+it('preserves detached snapshot coverage without conflating truncation', () => {
+    const page = { ok: true, items: [], nextCursor: null, tailCursor: null, hasMore: false, truncated: false };
+    expect(DirectTranscriptPageResponseSchema.parse({ ...page, historyCoverage: 'detached_snapshot' })).toMatchObject({ historyCoverage: 'detached_snapshot', truncated: false });
+    expect(DirectTranscriptPageResponseSchema.safeParse(page).success).toBe(true);
+    expect(DirectTranscriptPageResponseSchema.safeParse({ ...page, historyCoverage: 'complete' }).success).toBe(false);
+});
+
 describe('direct session follow lifecycle schemas', () => {
   it('parses attach, detach, and follow-policy requests', () => {
     const attachSchema = (directSessionsRpc as Record<string, any>).DirectSessionAttachRequestSchema;
