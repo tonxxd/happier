@@ -145,11 +145,6 @@ vi.mock('@/components/sessions/shell/SessionInvalidLinkFallback', () => ({
     SessionInvalidLinkFallback: () => React.createElement('SessionInvalidLinkFallback'),
 }));
 
-vi.mock('@/components/ui/feedback/ActivitySpinner', async (importOriginal) => ({
-    ...await importOriginal<typeof import('@/components/ui/feedback/ActivitySpinner')>(),
-    ActivitySpinner: (props: Record<string, unknown>) => React.createElement('ActivitySpinner', props),
-}));
-
 vi.mock('@/hooks/session/useHydrateSessionForRoute', () => ({
     useHydrateSessionForRoute: (sessionId: string, tag: string, options?: { serverId?: string }) =>
         hydrateSessionForRouteSpy(sessionId, tag, options),
@@ -179,9 +174,15 @@ vi.mock('@/components/sessions/panes/url/sessionPaneUrlState', () => ({
     parseSessionPaneUrlState: () => null,
 }));
 
-vi.mock('@/utils/platform/responsive', () => ({
+vi.mock('@/utils/platform/responsive', async (importOriginal) => ({
+    ...await importOriginal<typeof import('@/utils/platform/responsive')>(),
     useDeviceType: () => deviceType,
 }));
+
+function countSkeletons(screen: Awaited<ReturnType<typeof renderScreen>>): number {
+    return screen.findAllByType('View' as never)
+        .filter((view) => view.props.testID === 'transcript-first-paint-placeholder').length;
+}
 
 describe('session route index', () => {
     afterEach(() => {
@@ -232,13 +233,13 @@ describe('session route index', () => {
         expect(sessionView.props.routeAnchorOverride).toBeUndefined();
     });
 
-    it('shows a loading spinner while hydration is pending and the session is not cached', async () => {
+    it('shows the chat skeleton while hydration is pending and the session is not cached', async () => {
         hydrateSessionForRouteSpy.mockReturnValue({ kind: 'loading', sessionId: 'session-1', reason: 'cold' });
         const Route = await import('@/app/(app)/session/[id]');
 
         const screen = await renderScreen(React.createElement(Route.default));
 
-        expect(screen.findAllByType('ActivitySpinner')).toHaveLength(1);
+        expect(countSkeletons(screen)).toBe(1);
         expect(screen.findAllByType('SessionView')).toHaveLength(0);
         expect(screen.findAllByType('SessionCockpitShell')).toHaveLength(0);
     });
@@ -249,7 +250,7 @@ describe('session route index', () => {
 
         const screen = await renderScreen(React.createElement(Route.default));
 
-        expect(screen.findAllByType('ActivitySpinner')).toHaveLength(0);
+        expect(countSkeletons(screen)).toBe(0);
         const sessionView = screen.findByType('SessionView' as never);
         expect(sessionView.props.routeHydrationState).toEqual({
             kind: 'retrying',
@@ -269,7 +270,7 @@ describe('session route index', () => {
         const Route = await import('@/app/(app)/session/[id]');
 
         const screen = await renderScreen(React.createElement(Route.default));
-        expect(screen.findAllByType('ActivitySpinner')).toHaveLength(1);
+        expect(countSkeletons(screen)).toBe(1);
 
         await act(async () => {
             sessionsById = {
@@ -283,7 +284,7 @@ describe('session route index', () => {
             for (const listener of storageListeners) listener();
         });
 
-        expect(screen.findAllByType('ActivitySpinner')).toHaveLength(0);
+        expect(countSkeletons(screen)).toBe(0);
         expect(screen.findAllByType('SessionView')).toHaveLength(1);
     });
 
@@ -305,12 +306,12 @@ describe('session route index', () => {
 
         const screen = await renderScreen(React.createElement(Route.default));
 
-        expect(screen.findAllByType('ActivitySpinner')).toHaveLength(1);
+        expect(countSkeletons(screen)).toBe(1);
         expect(screen.findAllByType('SessionView')).toHaveLength(0);
         expect(screen.findAllByType('SessionCockpitShell')).toHaveLength(0);
     });
 
-    it('shows a loading spinner before mounting the cockpit shell while hydration is pending', async () => {
+    it('shows the chat skeleton before mounting the cockpit shell while hydration is pending', async () => {
         hydrateSessionForRouteSpy.mockReturnValue({ kind: 'loading', sessionId: 'session-1', reason: 'cold' });
         deviceType = 'phone';
         mobileWorkspaceExperience = 'cockpit';
@@ -318,7 +319,7 @@ describe('session route index', () => {
 
         const screen = await renderScreen(React.createElement(Route.default));
 
-        expect(screen.findAllByType('ActivitySpinner')).toHaveLength(1);
+        expect(countSkeletons(screen)).toBe(1);
         expect(screen.findAllByType('SessionView')).toHaveLength(0);
         expect(screen.findAllByType('SessionCockpitShell')).toHaveLength(0);
     });
