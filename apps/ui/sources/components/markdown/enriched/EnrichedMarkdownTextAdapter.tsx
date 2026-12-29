@@ -22,6 +22,9 @@ const ENRICHED_REVEAL_EASING_VAR = '--happier-streaming-enriched-markdown-easing
 const ENRICHED_REVEAL_TRANSLATE_Y_VAR = '--happier-streaming-enriched-markdown-y';
 const ENRICHED_LEADING_MARGIN_STYLE_ID = 'happier-enriched-markdown-leading-margin-style';
 
+/** Without this, a long URL paints past the edge of its message bubble. Inherited by every text block. */
+const WEB_LONG_WORD_WRAP_STYLE = { overflowWrap: 'break-word' } as unknown as Readonly<Record<never, never>>;
+
 let enrichedRevealStyleInjected = false;
 let enrichedLeadingMarginStyleInjected = false;
 
@@ -158,9 +161,11 @@ export const EnrichedMarkdownTextAdapter = React.memo((props: EnrichedMarkdownTe
     }, [flavor, props.selectionActions, props.streamingAnimated, props.suppressLeadingTopMargin, props.testID, runtimeStatus]);
 
     const containerStyle = React.useMemo(() => {
-        const baseContainerStyle = props.fillContainer === false
-            ? { ...styleBundle.containerStyle, width: undefined }
-            : styleBundle.containerStyle;
+        const baseContainerStyle: EnrichedMarkdownTextProps['containerStyle'] = {
+            ...styleBundle.containerStyle,
+            ...(props.fillContainer === false ? { width: undefined } : {}),
+            ...(Platform.OS === 'web' ? WEB_LONG_WORD_WRAP_STYLE : {}),
+        };
         if (Platform.OS !== 'web' || revealConfig == null) {
             return baseContainerStyle;
         }

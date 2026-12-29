@@ -199,6 +199,28 @@ describe('enriched Markdown runtime readiness join', () => {
         });
     });
 
+    it.each([undefined, false])('wraps long unbroken text inside its container on web (fillContainer: %s)', async (fillContainer) => {
+        const { EnrichedMarkdownTextAdapter } = await import('./EnrichedMarkdownTextAdapter');
+        let tree!: TestRenderer.ReactTestRenderer;
+        await act(async () => {
+            tree = TestRenderer.create(
+                <EnrichedMarkdownTextAdapter
+                    markdown={`https://example.test/?token=${'a'.repeat(400)}`}
+                    profile="transcript"
+                    selectable
+                    streamingAnimated={false}
+                    fillContainer={fillContainer}
+                    agentTexMath={false}
+                />,
+            );
+        });
+
+        const json = tree.toJSON();
+        const node = Array.isArray(json) ? json[0] : json;
+        expect(node?.props.containerStyle).toMatchObject({ overflowWrap: 'break-word' });
+        act(() => tree.unmount());
+    });
+
     it('stops hiding the raw Markdown fallback once the runtime has settled', async () => {
         // Hiding the raw fallback is only defensible while the runtime is still loading:
         // the transcript cover is held over exactly that window, and the AST lands in the
