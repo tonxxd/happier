@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react-test-renderer';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installNewSessionComponentsCommonModuleMocks } from './newSessionComponentsTestHelpers';
 import type { ResolvedBackendCatalogEntry } from '@/agents/backendCatalog/getResolvedBackendCatalogEntries';
@@ -96,6 +97,8 @@ describe('NewSessionAllModelsDetail', () => {
         };
     });
 
+    afterEach(() => { vi.useRealTimers(); });
+
     it('lists the models of every route together and reports which route a choice belongs to', async () => {
         const onSelectModel = vi.fn();
         const { screen, has } = await renderDetail(onSelectModel);
@@ -124,5 +127,19 @@ describe('NewSessionAllModelsDetail', () => {
         const { has } = await renderDetail(vi.fn(), ['offline-setup', 'server']);
         expect([has(2, 'generic'), has(2, 'default'), has(2, 'qwen')]).toEqual([false, false, true]);
         expect([has(1, 'gpt-last-good'), has(1, 'gpt')]).toEqual([true, false]);
+    });
+
+    it('also asks another computer when the selected one is slow, and leaves a quick answer alone', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        probes.byProfileId['null@machine'] = { models: null, phase: 'loading' };
+        probes.byProfileId['null@server'] = { models: [{ value: 'opus-next', label: 'Opus next', description: '' }], refreshedAt: 1 };
+        probes.byProfileId['work@machine'] = { models: [{ value: 'gpt', label: 'GPT', description: '' }], refreshedAt: 1 };
+        probes.byProfileId['work@server'] = { models: [{ value: 'gpt-elsewhere', label: 'GPT', description: '' }], refreshedAt: 1 };
+        const { has } = await renderDetail(vi.fn(), ['server']);
+        expect([has(0, 'generic'), has(0, 'opus-next')]).toEqual([true, false]);
+
+        await act(async () => { await vi.advanceTimersByTimeAsync(2_100); });
+        expect([has(0, 'generic'), has(0, 'opus-next')]).toEqual([false, true]);
+        expect([has(1, 'gpt'), has(1, 'gpt-elsewhere')]).toEqual([true, false]);
     });
 });

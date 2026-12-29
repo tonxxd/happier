@@ -60,11 +60,13 @@ function resolveProviderId(route: NewSessionModelRoute): string {
 }
 
 const NO_MACHINE_IDS: readonly string[] = [];
+const SLOW_MODELS_READ_MS = 2_000;
 
 /**
  * Each route probes its own models, because the same engine lists different ones per profile.
  * Those models belong to the account, not the computer, so when the selected computer cannot read
- * them (the engine or the profile's files are missing there) the next online one is asked.
+ * them (the engine or the profile's files are missing there) or takes long, the next online one is
+ * asked. The selected computer's own answer replaces that one when it arrives.
  */
 function RouteModelsCollector(props: Readonly<{
     route: NewSessionModelRoute;
@@ -93,7 +95,14 @@ function RouteModelsCollector(props: Readonly<{
 
     // A failed read still carries the engine's generic list, but no time of a successful read.
     const neverRead = probe.error && probe.refreshedAt === null;
-    const asksNextMachine = neverRead && otherMachineIds.length > 0;
+    const answered = preflightModels !== null && !neverRead;
+    const [slow, setSlow] = React.useState(false);
+    React.useEffect(() => {
+        if (answered) return;
+        const timer = setTimeout(() => setSlow(true), SLOW_MODELS_READ_MS);
+        return () => { clearTimeout(timer); setSlow(false); };
+    }, [answered, props.selectedMachineId]);
+    const asksNextMachine = !answered && (neverRead || slow) && otherMachineIds.length > 0;
 
     // Without a probed list, `modelOptions` is the engine's generic catalog. Under a profile that
     // would advertise another account's models, so nothing is listed until the probe answers and
