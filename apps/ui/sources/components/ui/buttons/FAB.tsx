@@ -51,7 +51,8 @@ export const FAB = React.memo((props: { onPress: () => void; accessibilityLabel?
                         borderRadius={20}
                         style={styles.surface}
                     >
-                        <Icon name="plus" size={24} color={theme.colors.fab.icon} />
+                        {/* A bare SVG is not positioned on web, so the gradient would paint over it. */}
+                        <View><Icon name="plus" size={24} color={theme.colors.fab.icon} /></View>
                     </GradientSurface>
                 )}
             </Pressable>

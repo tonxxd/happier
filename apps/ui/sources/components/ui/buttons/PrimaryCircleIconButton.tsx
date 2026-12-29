@@ -57,9 +57,10 @@ export const PrimaryCircleIconButton = React.memo(
       : (primary?.disabled ?? theme.colors.border.default);
     const tintColor = primary?.tint ?? theme.colors.text.primary;
     const child = props.children;
-    // App icons render SVGs or views. A text wrapper adds a baseline offset to SVGs on web.
+    // A bare SVG is not positioned on web, so the absolutely filled gradient would paint over it. The
+    // box fixes that. It is a View, because a text wrapper adds a baseline offset to SVGs on web.
     const content = React.isValidElement(child) && child.type === Icon
-      ? child
+      ? <View>{child}</View>
       : normalizeNodeForView(child);
 
     return (

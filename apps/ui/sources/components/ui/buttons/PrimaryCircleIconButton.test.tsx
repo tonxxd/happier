@@ -2,6 +2,7 @@ import React from 'react';
 import renderer from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { renderScreen } from '@/dev/testkit';
+import { Icon } from '@/components/ui/icons/Icon';
 
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,6 +54,17 @@ describe('PrimaryCircleIconButton', () => {
         }
         expect(pressable.props.testID).toBe('circle-button');
         expect(pressable.findByType('LinearGradient' as never).props.colors).toEqual(['#000', '#111']);
+    });
+
+    it('keeps a bare SVG icon in a positioned box, so the web gradient cannot paint over it', async () => {
+        const { PrimaryCircleIconButton } = await import('./PrimaryCircleIconButton');
+        const screen = await renderScreen(<PrimaryCircleIconButton testID="circle-button" active accessibilityLabel="Stop" onPress={() => {}}>
+            <Icon name="stop" size={16} weight="fill" color="#fff" />
+        </PrimaryCircleIconButton>);
+        const pressable = screen.findByTestId('circle-button')!;
+        const hostParent = pressable.findByType(Icon).parent!;
+        expect(hostParent.type).toBe('View');
+        expect(hostParent).not.toBe(pressable);
     });
 
     it('does not emit raw text nodes under Pressable when icon children render as text on web', async () => {
