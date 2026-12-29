@@ -20,9 +20,10 @@ const ACT = `PATCH /v2/sessions/${sessionId}/pending/${localId}/action`;
 
 type Request = (path: string, init?: RequestInit) => Promise<Response>;
 
-/** A server that only knows a message once its send arrives. */
-function createServer(options: { sendGate?: Promise<void>; dropSends?: number } = {}) {
+/** A server that only knows a message once its send arrives, and forgets it once the agent takes it. */
+function createServer(options: { sendGate?: Promise<void>; dropSends?: number; agentTakesAtOnce?: boolean } = {}) {
     const calls: string[] = [];
+    const sentActions: string[] = [];
     let dropsLeft = options.dropSends ?? 0;
     let stored = false;
     const request: Request = withExactPendingEnqueueAckIdentityForTest(async (path, init) => {
@@ -33,14 +34,16 @@ function createServer(options: { sendGate?: Promise<void>; dropSends?: number } 
                 dropsLeft -= 1;
                 throw new Error('network down');
             }
-            stored = true;
-            return Response.json({ requestedAction: { v: 1, kind: 'enqueue' } });
+            stored = options.agentTakesAtOnce !== true;
+            const { requestedAction } = JSON.parse(String(init.body)) as { requestedAction: { kind: string } };
+            sentActions.push(requestedAction.kind);
+            return Response.json({ requestedAction });
         }
         return stored
             ? Response.json({ didUpdate: true })
             : Response.json({ error: 'not-found' }, { status: 404 });
     });
-    return { calls, request };
+    return { calls, sentActions, request };
 }
 
 describe('choosing Send Now while the message is still being sent', () => {
@@ -79,13 +82,32 @@ describe('choosing Send Now while the message is still being sent', () => {
         expect(storage.getState().sessionPending[sessionId]?.messages).toMatchObject([{ localId, deliveryStatus: 'accepted' }]);
     });
 
-    it('sends a message whose first attempt was lost, then applies the action', async () => {
-        const server = createServer({ dropSends: 1 });
+    it('accepts that the agent already took the message when the send lands', async () => {
+        const gate = createDeferred<void>();
+        const server = createServer({ sendGate: gate.promise, agentTakesAtOnce: true });
+        const sending = send(server.request);
+        await expect.poll(() => server.calls).toEqual([SEND]);
+        const acting = sendNow(server.request);
+        gate.resolve();
+
+        await expect(Promise.all([sending, acting])).resolves.toBeDefined();
+        expect(server.calls).toEqual([SEND, ACT]);
+    });
+
+    it('still reports an unknown message that this device is not sending', async () => {
+        await expect(sendNow(createServer().request)).rejects.toMatchObject({ code: 'not-found' });
+    });
+
+    it.each([false, true])('resends a lost message as Send Now, so the agent cannot take it as an ordinary one first (taken at once: %s)', async (agentTakesAtOnce) => {
+        const server = createServer({ dropSends: 1, agentTakesAtOnce });
         await send(server.request);
         await sendNow(server.request);
 
-        expect(server.calls).toEqual([SEND, ACT, SEND, ACT]);
-        expect(storage.getState().sessionPending[sessionId]?.messages).toMatchObject([{ localId, deliveryStatus: 'accepted' }]);
+        expect(server.calls).toEqual([SEND, ACT, SEND]);
+        expect(server.sentActions).toEqual(['send_now']);
+        expect(storage.getState().sessionPending[sessionId]?.messages).toMatchObject([{
+            localId, deliveryStatus: 'accepted', requestedAction: { kind: 'send_now' },
+        }]);
     });
 
     it('reports the failure and keeps the message queued while the server stays unreachable', async () => {

@@ -6,6 +6,7 @@ import {
     loadPendingOutboxForSession,
     markPendingOutboxMessageCancelRequested,
     removePendingOutboxMessage,
+    replacePendingOutboxEnqueueBody,
     savePendingOutboxMessage,
     type PersistedPendingOutboxMessage,
 } from '@/sync/domains/state/pendingOutboxPersistence';
@@ -2515,19 +2516,31 @@ async function waitForInFlightPendingEnqueue(
 }
 
 /**
- * The server does not know this message. When its send is still held locally, send it now instead of
- * leaving the chosen action to the background retry. Returns whether the server now holds it.
+ * The server does not know this message, but its send is still held locally: send it now with the
+ * chosen action already on it. Sending first and changing the action afterwards would let the agent
+ * take the message as an ordinary one in between. Returns whether a local send was held.
  */
-async function retryUnsentPendingEnqueue(params: {
+async function sendUnsentPendingWithAction(params: {
     sessionId: string;
     localId: string;
+    requestedAction: PendingRequestedActionV1;
+    resumeWhenAvailable?: boolean;
     request: (path: string, init?: RequestInit) => Promise<Response>;
     outboxScope: ServerAccountScope;
     wireMode: PendingInputServerWireMode;
 }): Promise<boolean> {
-    const unsent = await findPendingOutboxMessage(params.sessionId, params.localId, params.outboxScope);
+    const { sessionId, localId, requestedAction, resumeWhenAvailable, outboxScope } = params;
+    const unsent = await findPendingOutboxMessage(sessionId, localId, outboxScope);
     if (unsent?.operation !== 'enqueue'
         || readPendingEnqueueDeliveryMode(unsent.request.body) === 'external_handoff') return false;
+    const replaced = await replacePendingOutboxEnqueueBody(sessionId, localId, JSON.stringify({
+        ...JSON.parse(unsent.request.body) as Record<string, unknown>,
+        requestedAction,
+        ...(resumeWhenAvailable !== undefined ? { resumeWhenAvailable } : {}),
+    }), outboxScope);
+    if (!replaced) return false;
+    const projection = findPendingOutboxProjection(sessionId, localId, outboxScope);
+    if (projection) storage.getState().upsertPendingMessage(sessionId, { ...projection, requestedAction });
     const result = await retryPendingOutboxOperationV2(params);
     if (!result.accepted) throw new Error('This message has not reached the server yet. It is still queued.');
     return true;
@@ -2547,7 +2560,6 @@ export async function updatePendingRequestedActionV2(params: {
     }
     const localId = params.localId;
     (await assertPendingOutboxTransportAllowed(params.sessionId, localId, params.outboxScope));
-    await waitForInFlightPendingEnqueue(params.sessionId, localId, params.outboxScope);
     const patchRequestedAction = () => params.request(`${pendingMessagePath(params.sessionId, localId)}/action`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -2566,9 +2578,13 @@ export async function updatePendingRequestedActionV2(params: {
                         : params.requestedAction,
             }),
     });
-    let response = await patchRequestedAction();
-    if (response.status === 404 && await retryUnsentPendingEnqueue(params)) {
-        response = await patchRequestedAction();
+    const wasSending = findPendingOutboxProjection(params.sessionId, localId, params.outboxScope)?.pendingOutboxOperation === 'enqueue';
+    await waitForInFlightPendingEnqueue(params.sessionId, localId, params.outboxScope);
+    const response = await patchRequestedAction();
+    if (response.status === 404) {
+        if (await sendUnsentPendingWithAction(params)) return;
+        // The send landed and the agent took the message before this action arrived: it is delivered.
+        if (wasSending) return;
     }
     // Acknowledge at the response boundary. A refresh started while the body loads may already
     // prove this row was materialized; it must not inherit the earlier acceptance fence.

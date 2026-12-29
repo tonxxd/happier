@@ -261,6 +261,28 @@ export async function markPendingOutboxMessageCancelRequested(
     });
 }
 
+/** Replace the frozen send of a message the server has confirmed it does not hold. */
+export async function replacePendingOutboxEnqueueBody(
+    sessionId: string,
+    localId: string,
+    body: string,
+    scope: ServerAccountScope,
+): Promise<PersistedPendingOutboxMessage | null> {
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId || readPendingLocalId(localId) === null) return null;
+    if (!isValidPendingEnqueueBody(body, localId)) {
+        throw new Error('Pending outbox request envelope is invalid');
+    }
+    return updatePendingOutbox(scope, (outbox) => {
+        const rows = outbox[normalizedSessionId];
+        const existing = rows?.find((row) => row.localId === localId);
+        if (!rows || existing?.operation !== 'enqueue') return null;
+        const next = { ...existing, request: { ...existing.request, body } };
+        outbox[normalizedSessionId] = rows.map((row) => row === existing ? next : row);
+        return next;
+    });
+}
+
 export async function removePendingOutboxMessage(
     sessionId: string,
     localId: string,
