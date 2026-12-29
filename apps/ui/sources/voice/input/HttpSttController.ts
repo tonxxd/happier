@@ -51,7 +51,7 @@ export async function transcribeRecordedAudioWithHttpStt(params: {
 	        baseUrl: sttBaseUrl,
 	        apiKey: sttApiKey,
 	        model: sttModel,
-	        file: { kind: 'web', blob, name: fileName.replace(/\.m4a$/i, '.webm') },
+	        file: { kind: 'web', blob, name: blob.type.startsWith('audio/mp4') ? 'recording.m4a' : 'recording.webm' },
 	      });
 	    }
     return buildOpenAiTranscriptionRequest({

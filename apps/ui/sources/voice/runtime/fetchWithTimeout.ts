@@ -1,7 +1,18 @@
+import { isTauriDesktop } from '@/utils/platform/tauri';
 import { runtimeFetch } from '@/utils/system/runtimeFetch';
 
 function isAbortError(error: unknown): boolean {
   return Boolean(error && typeof error === 'object' && (error as any).name === 'AbortError');
+}
+
+/**
+ * Voice servers are often the user's own and need not accept requests from web pages (CORS). The
+ * desktop app's page is one, so there the request leaves from the app itself, as it does on phones.
+ */
+async function sendVoiceRequest(input: RequestInfo | URL, init: RequestInit): Promise<Response> {
+  if (!isTauriDesktop()) return runtimeFetch(input, init);
+  const { fetch: desktopFetch } = await import('@tauri-apps/plugin-http');
+  return desktopFetch(input, init);
 }
 
 export function resolveVoiceNetworkTimeoutMs(raw: unknown, fallbackMs: number): number {
@@ -38,17 +49,18 @@ export async function fetchWithTimeout<T>(
   if (callerSignal?.aborted) controller.abort();
   callerSignal?.addEventListener('abort', onCallerAbort);
   try {
-    const response = await runtimeFetch(input, {
+    const response = await sendVoiceRequest(input, {
       ...(init ?? {}),
       signal: controller.signal,
     });
     // A body reader keeps timeout and caller cancellation attached until consumption ends.
     return readResponse ? await readResponse(response) : response;
   } catch (error) {
+    // The desktop client reports a cancelled request as a plain error.
     if (callerSignal?.aborted) {
-      throw error;
+      throw isAbortError(error) ? error : Object.assign(new Error('The request was cancelled'), { name: 'AbortError' });
     }
-    if (isAbortError(error)) {
+    if (isAbortError(error) || controller.signal.aborted) {
       throw new Error(timeoutErrorCode);
     }
     throw error;
