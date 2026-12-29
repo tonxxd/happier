@@ -12,7 +12,7 @@ let uiFontScale = 1;
 vi.mock('react-native-reanimated', () => ({}));
 
 vi.mock('react-native-gesture-handler', () => ({
-    Swipeable: (props: any) => React.createElement('Swipeable', props),
+    default: (props: any) => React.createElement('Swipeable', props),
     GestureDetector: (props: any) => React.createElement('GestureDetector', props, props.children),
 }));
 

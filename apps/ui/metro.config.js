@@ -4,6 +4,11 @@ const {
   getSentryExpoConfig
 } = require("@sentry/react-native/metro");
 
+// Expo replaces the global fetch on native unless this is set while its runtime is
+// transformed. React Native's Response cannot hold the streamed bodies Expo's fetch returns, and
+// Expo's fetch cannot send the `{ uri, name, type }` form parts that voice uploads use.
+process.env.EXPO_PUBLIC_USE_RN_FETCH ??= "1";
+
 const generatedWorkletModulePrefixes = [
   "react-native-worklets/__generatedWorklets/",
   "react-native-worklets/.worklets/",
@@ -25,25 +30,6 @@ try {
 } catch {
   workletsPackageRoot = null;
 }
-
-function getWorkletsBundleModeEntryPoints() {
-  const entryPoints = [];
-  for (const candidate of [
-    "react-native-worklets/src/initializers/workletRuntimeEntry.native.ts",
-    "react-native-worklets/lib/module/initializers/workletRuntimeEntry.native.js",
-  ]) {
-    try {
-      entryPoints.push(require.resolve(candidate));
-    } catch {
-      // ignore unavailable package layouts
-    }
-  }
-  return entryPoints;
-}
-
-const workletsBundleModeEntryPoints = workletsBundleModeEnabled
-  ? getWorkletsBundleModeEntryPoints()
-  : [];
 
 function isGeneratedWorkletImport(moduleName) {
   return typeof moduleName === "string"
@@ -84,20 +70,12 @@ function resolveGeneratedWorkletsWatchFolders() {
   });
 }
 
-function resolveWorkletsRuntimeWatchFolders() {
-  if (!workletsBundleModeEnabled || !workletsPackageRoot || workletsBundleModeEntryPoints.length === 0) {
-    return null;
-  }
-  return [workletsPackageRoot];
-}
-
 const config = getSentryExpoConfig(__dirname, {
   // Enable CSS support for web
   isCSSEnabled: true,
 });
 
 const existingSerializer = config.serializer || {};
-const existingGetModulesRunBeforeMainModule = existingSerializer.getModulesRunBeforeMainModule;
 const existingCreateModuleIdFactory = existingSerializer.createModuleIdFactory;
 const ORDINARY_MODULE_ID_OFFSET = 1_000_000_000;
 
@@ -114,15 +92,6 @@ function toOrdinaryModuleId(preferredModuleId, fallbackModuleId) {
 
 config.serializer = {
   ...existingSerializer,
-  getModulesRunBeforeMainModule(dirname) {
-    const existingModules = typeof existingGetModulesRunBeforeMainModule === "function"
-      ? existingGetModulesRunBeforeMainModule(dirname)
-      : [];
-    return [
-      ...workletsBundleModeEntryPoints,
-      ...existingModules,
-    ];
-  },
   createModuleIdFactory() {
     const existingFactory = typeof existingCreateModuleIdFactory === "function"
       ? existingCreateModuleIdFactory()
@@ -385,12 +354,6 @@ const generatedWorkletsWatchFolders = resolveGeneratedWorkletsWatchFolders() || 
 for (const generatedWorkletsWatchFolder of generatedWorkletsWatchFolders) {
   if (!config.watchFolders.includes(generatedWorkletsWatchFolder)) {
     config.watchFolders.push(generatedWorkletsWatchFolder);
-  }
-}
-const workletsRuntimeWatchFolders = resolveWorkletsRuntimeWatchFolders() || [];
-for (const workletsRuntimeWatchFolder of workletsRuntimeWatchFolders) {
-  if (!config.watchFolders.includes(workletsRuntimeWatchFolder)) {
-    config.watchFolders.push(workletsRuntimeWatchFolder);
   }
 }
 

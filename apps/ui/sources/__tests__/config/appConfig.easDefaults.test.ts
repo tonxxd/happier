@@ -1,8 +1,9 @@
-import { getConfig } from '@expo/config';
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { readExpoConfig } from '@/dev/testkit/readExpoConfig';
 
 const DEFAULT_EAS_PROJECT_ID = '2a550bd7-e4d2-4f59-ab47-dcb778775cee';
 const DEFAULT_UPDATES_URL = `https://u.expo.dev/${DEFAULT_EAS_PROJECT_ID}`;
@@ -28,7 +29,7 @@ function listFirstPartyExpoNativeWorkspaceDeps(): string[] {
 }
 
 function getPublicConfig() {
-    return getConfig(getUiDir(), { skipSDKVersionRequirement: true, isPublicConfig: true }).exp;
+    return readExpoConfig(getUiDir(), { skipSDKVersionRequirement: true, isPublicConfig: true }).exp;
 }
 
 type ExpoConfigWithAutolinking = ReturnType<typeof getPublicConfig> & {

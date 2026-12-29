@@ -337,9 +337,6 @@ const targetServerState = vi.hoisted(() => ({
     targetServerId: null as string | null,
     targetServerName: null as string | null,
 }));
-const interactionQueueState = vi.hoisted(() => ({
-    callbacks: [] as Array<() => void>,
-}));
 const storageSubscriptionState = vi.hoisted(() => ({
     listeners: new Set<() => void>(),
 }));
@@ -434,16 +431,6 @@ installNewSessionScreenModelCommonModuleMocks({
             Dimensions: {
                 get: () => ({ width: 900, height: 800 }),
             },
-            InteractionManager: {
-                runAfterInteractions: (fn: () => void) => {
-                    interactionQueueState.callbacks.push(fn);
-                    return {
-                        cancel: () => {
-                            interactionQueueState.callbacks = interactionQueueState.callbacks.filter((callback) => callback !== fn);
-                        },
-                    };
-                },
-            },
             useWindowDimensions: () => ({ width: 900, height: 800 }),
         });
     },
@@ -521,7 +508,7 @@ vi.mock('@/components/automations/editor/AutomationSettingsForm', () => ({
     AutomationSettingsForm: (props: Record<string, unknown>) => React.createElement('AutomationSettingsForm', props),
 }));
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     useIsFocused: () => true,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     useFocusEffect: (fn: any) => {
@@ -990,7 +977,6 @@ export async function resetDraftPersistenceState(): Promise<void> {
     fireAndForgetState.promises = [];
     tryShowDaemonUnavailableAlertForRpcErrorMock.mockReset();
     tryShowDaemonUnavailableAlertForRpcErrorMock.mockReturnValue(false);
-    interactionQueueState.callbacks = [];
     focusEffectRef.current = [];
     activeServerAccountScopeState.value = { serverId: 'server-a', accountId: 'account-a' };
     accountProfileState.value = null;
@@ -1184,11 +1170,9 @@ export function enableLiveSessionDraftSubscriptions(): void {
 }
 
 export async function flushInteractionQueue(): Promise<void> {
-    while (interactionQueueState.callbacks.length > 0) {
-        const callback = interactionQueueState.callbacks.shift();
-        callback?.();
-        await settleNewSessionScreenModel();
-    }
+    // Deferred work runs on a microtask (native) or a zero-delay timer (web).
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settleNewSessionScreenModel();
 }
 
 export async function settleNewSessionScreenModel(options: FlushHookEffectsOptions = {}): Promise<void> {
@@ -1406,7 +1390,6 @@ export {
     fetchSnapshotForMachinePathMock,
     fireAndForgetState,
     focusEffectRef,
-    interactionQueueState,
     loadNewSessionDraftMock,
     machineMcpServersPreviewMock,
     modalAlertMock,

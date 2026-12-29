@@ -81,7 +81,7 @@ installServerPickerRouteCommonModuleMocks({
     },
 });
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     CommonActions: { setParams: (params: any) => ({ type: 'SET_PARAMS', payload: params }) },
 }));
 

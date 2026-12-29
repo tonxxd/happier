@@ -21,7 +21,7 @@ vi.mock('expo-file-system', () => {
             nativeCloseSpy();
         }
 
-        readBytes(length: number): Uint8Array {
+        async readBytes(length: number): Promise<Uint8Array> {
             const start = this.offset ?? 0;
             const chunk = this.bytes.slice(start, start + length);
             this.offset = start + chunk.byteLength;

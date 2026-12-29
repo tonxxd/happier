@@ -1,0 +1,344 @@
+/** @vitest-environment jsdom */
+import * as React from 'react';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => { vi.stubEnv('EXPO_OS', 'web'); });
+
+// React Native is the platform boundary: the real web adapter renders below it.
+vi.mock('react-native', async () => {
+    const { createReactNativeWebMock } = await import('@/dev/testkit/mocks/reactNative');
+    return createReactNativeWebMock();
+});
+// The app's test stub replaces `expo-router`; this file exercises the real router.
+vi.mock('expo-router', async () => {
+    const { loadVitestPackageForNodeRequire } = await import('@/dev/vitestRnShim');
+    await loadVitestPackageForNodeRequire('expo-linking');
+    return await vi.importActual('expo-router/build/index');
+});
+vi.mock(
+  'expo-router/build/react-navigation/native/index',
+  async () => await vi.importActual('expo-router/build/react-navigation/native/index'),
+);
+// The SDK's page view (react-native-screens on the web) is the boundary: it shows the focused page.
+// The real stack router, descriptors, Vaul and Radix stay below and around it.
+vi.mock('expo-router/build/react-navigation/native-stack/index', () => ({
+  NativeStackView: (
+    props: Readonly<{
+      state: Readonly<{
+        index: number;
+        routes: readonly Readonly<{ key: string }>[];
+      }>;
+      descriptors: Readonly<
+        Record<string, Readonly<{ render: () => React.ReactNode }>>
+      >;
+    }>,
+  ) => (
+    <div data-testid="page-stack">
+      {props.descriptors[props.state.routes[props.state.index]!.key]!.render()}
+    </div>
+  ),
+}));
+
+const {
+  usePreventRemove,
+  useNavigation,
+} = await import('expo-router/build/react-navigation/native/index');
+const { ExpoRoot, Stack, router } = await import('expo-router');
+const { getMockContext } = await import('expo-router/build/testing-library/mock-config');
+const { getStackRoutes } = await import('expo-router/build/react-navigation/routers/StackRouter');
+const { WebRouteModalStack } = await import('./WebRouteModalStack');
+import type { WebRouteModalOptions } from './WebRouteModalPresenter';
+import type { Href } from 'expo-router';
+import type { NativeStackNavigationProp } from 'expo-router/build/react-navigation/native-stack/index';
+function expectNamedDialogWithValidReferences(expectedName: string) {
+  const dialog = document.querySelector('[role="dialog"]');
+  expect(dialog).not.toBeNull();
+  const titleId = dialog!.getAttribute('aria-labelledby');
+  expect(titleId ? document.getElementById(titleId)?.textContent?.trim() : null).toBe(expectedName);
+  expect(expectedName.trim()).not.toBe('');
+  for (const element of [dialog!, ...dialog!.querySelectorAll('[aria-labelledby], [aria-describedby]')]) {
+    for (const attribute of ['aria-labelledby', 'aria-describedby']) {
+      for (const id of element.getAttribute(attribute)?.split(/\s+/).filter(Boolean) ?? []) {
+        expect(document.getElementById(id), `${attribute}=${id}`).not.toBeNull();
+      }
+    }
+  }
+}
+
+type Routes = { home: undefined; picker: undefined; browse: undefined };
+let navigation: NativeStackNavigationProp<Routes>;
+function HomeRoute() {
+  const mountedNavigation = useNavigation<NativeStackNavigationProp<Routes>>();
+  React.useLayoutEffect(() => { navigation = mountedNavigation; }, [mountedNavigation]);
+  return <Home open={(route) => router.push(`/${route}` as Href)} />;
+}
+function currentRoute() {
+  const state = navigation.getState();
+  return state.routes[state.index];
+}
+
+function installViewport(width: number) {
+  vi.stubGlobal('matchMedia', (query: string): MediaQueryList => {
+    const minimum = /min-width:\s*(\d+)px/.exec(query);
+    const target = new EventTarget();
+    return Object.assign(target, {
+      media: query,
+      matches: !minimum || width >= Number(minimum[1]),
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+    }) satisfies MediaQueryList;
+  });
+}
+
+function Home(props: Readonly<{ open: (route: 'picker' | 'browse') => void }>) {
+  return (
+    <>
+      <button data-testid="open-picker" onClick={() => props.open('picker')}>
+        Select machine
+      </button>
+      <button data-testid="open-browse" onClick={() => props.open('browse')}>
+        Browse
+      </button>
+    </>
+  );
+}
+
+let continuePendingRemoval: (() => void) | undefined;
+function Picker(props: Readonly<{ guard?: boolean }>) {
+  const [guard, setGuard] = React.useState(props.guard === true);
+  usePreventRemove(guard, ({ repeat }) => { continuePendingRemoval = () => { setGuard(false); repeat(); }; });
+  return <input data-testid="picker-search" aria-label="Search machines" />;
+}
+
+describe('web route-modal stack', () => {
+  let root: ReturnType<typeof createRoot>;
+  let container: HTMLDivElement;
+
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    container = document.createElement('div');
+    document.body.append(container);
+    continuePendingRemoval = undefined;
+    window.history.replaceState(null, '', '/home');
+    root = createRoot(container);
+  });
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const mount = async (guard = false, screenLayout?: React.ComponentProps<typeof WebRouteModalStack>['screenLayout']) => {
+    const pickerOptions = {
+      presentation: 'modal' as const, title: 'Select machine',
+      webModalStyle: { height: 'var(--happier-route-modal-max-height)' },
+    } satisfies WebRouteModalOptions;
+    const context = getMockContext({
+      _layout: () => (
+        <WebRouteModalStack initialRouteName="home" screenLayout={screenLayout}>
+          <Stack.Screen name="home" />
+          <Stack.Screen name="picker" options={pickerOptions} />
+          <Stack.Screen name="browse" options={{
+            presentation: 'transparentModal', gestureEnabled: true,
+            headerTitle: 'Browse sessions',
+          }} />
+        </WebRouteModalStack>
+      ),
+      home: HomeRoute,
+      picker: () => <Picker guard={guard} />,
+      browse: () => <div data-testid="browse-scene" />,
+    });
+    await act(async () => { root.render(<ExpoRoot context={context} location={new URL(window.location.href)} />); });
+    await vi.waitFor(() => { expect(currentRoute()?.name).toBe('home'); });
+  };
+  const open = async (testId: string) => {
+    const trigger = document.querySelector<HTMLButtonElement>(
+      `[data-testid="${testId}"]`,
+    )!;
+    trigger.focus();
+    await act(async () => {
+      trigger.click();
+    });
+    return trigger;
+  };
+  const pressEscape = async () => {
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+    });
+    // The presentation plays its exit before the route is popped.
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    // Focus returns once the closed layer has unmounted.
+    await act(async () => {
+      vi.advanceTimersByTime(50);
+    });
+  };
+
+  it('wraps an Expo-owned page in the screen layout once', async () => {
+    installViewport(1440);
+    await mount(false, ({ children }: React.PropsWithChildren) => (
+      <div data-testid="screen-frame" style={{ paddingLeft: 44, paddingRight: 21 }}>{children}</div>
+    ));
+    const stack = document.querySelector('[data-testid="page-stack"]');
+    const frames = stack?.querySelectorAll('[data-testid="screen-frame"]');
+    expect(frames).toHaveLength(1);
+    expect(frames?.[0]?.querySelector('[data-testid="open-picker"]')).not.toBeNull();
+  });
+
+  it('keeps preloaded modal routes out of the presenter and preserves their URL and browser history on activation and Back', async () => {
+    installViewport(1440);
+    await mount();
+    const historyLength = window.history.length;
+    await act(async () => { router.prefetch('/picker' as Href); });
+    await vi.waitFor(() => { expect(getStackRoutes(navigation.getState()).preloadedRoutes.map((route) => route.name)).toContain('picker'); });
+    const preloaded = getStackRoutes(navigation.getState()).preloadedRoutes.find((route) => route.name === 'picker')!;
+    expect(preloaded.isPreloaded).toBe(true);
+    expect(currentRoute()?.name).toBe('home');
+    expect(window.location.pathname).toBe('/home');
+    expect(window.history.length).toBe(historyLength);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    await act(async () => { router.push('/picker' as Href); });
+    await vi.waitFor(() => { expect(window.location.pathname).toBe('/picker'); });
+    expect(currentRoute()?.key).toBe(preloaded.key);
+    expect(currentRoute()?.isPreloaded).not.toBe(true);
+    expectNamedDialogWithValidReferences('Select machine');
+    expect(window.history.length).toBe(historyLength + 1);
+
+    const traverse = async (direction: 'back' | 'forward', pathname: string) => {
+      await act(async () => {
+        const changed = new Promise<void>((resolve) => window.addEventListener('popstate', () => resolve(), { once: true }));
+        window.history[direction]();
+        await changed;
+      });
+      await vi.waitFor(() => { expect(window.location.pathname).toBe(pathname); });
+    };
+    await traverse('back', '/home');
+    expect(currentRoute()?.name).toBe('home');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await traverse('forward', '/picker');
+    expect(currentRoute()?.name).toBe('picker');
+    expectNamedDialogWithValidReferences('Select machine');
+    await act(async () => { router.back(); });
+    await vi.waitFor(() => { expect(window.location.pathname).toBe('/home'); });
+    expect(currentRoute()?.name).toBe('home');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('restores a guarded modal URL after browser Back and continues the admitted Back when confirmed', async () => {
+    installViewport(1440);
+    await mount(true);
+    await open('open-picker');
+    await vi.waitFor(() => { expect(window.location.pathname).toBe('/picker'); });
+    const modalKey = currentRoute()?.key;
+    await act(async () => {
+      const changed = new Promise<void>((resolve) => window.addEventListener('popstate', () => resolve(), { once: true }));
+      window.history.back();
+      await changed;
+    });
+    await vi.waitFor(() => { expect(continuePendingRemoval).toBeTypeOf('function'); });
+    await vi.waitFor(() => { expect(window.location.pathname).toBe('/picker'); });
+    expect(currentRoute()?.key).toBe(modalKey);
+    expectNamedDialogWithValidReferences('Select machine');
+    await act(async () => { continuePendingRemoval!(); });
+    await vi.waitFor(() => { expect(window.location.pathname).toBe('/home'); });
+    expect(currentRoute()?.name).toBe('home');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('presents a modal route as a titled card over the page, and Escape pops it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    installViewport(1440);
+    await mount();
+    await open('open-picker');
+
+    const dialog = document.querySelector('[role="dialog"]');
+    const card = dialog?.querySelector<HTMLElement>('[data-presentation]');
+    expect(card?.getAttribute('data-presentation')).toBe('modal');
+    expect(card?.querySelector('[data-testid="picker-search"]')).not.toBeNull();
+    expect(card?.style.getPropertyValue('--expo-router-modal-height')).toBe(
+      'var(--happier-route-modal-max-height)',
+    );
+    const titleId = dialog?.getAttribute('aria-labelledby');
+    expect(titleId ? document.getElementById(titleId)?.textContent : null).toBe(
+      'Select machine',
+    );
+    // Focus moves into the presented route (Radix's focus scope holds it there).
+    expect(dialog?.contains(document.activeElement)).toBe(true);
+    // The page stays mounted under the card; the modal route is not a page.
+    expect(
+      document.querySelector(
+        '[data-testid="page-stack"] [data-testid="open-picker"]',
+      ),
+    ).not.toBeNull();
+    expect(
+      document.querySelector(
+        '[data-testid="page-stack"] [data-testid="picker-search"]',
+      ),
+    ).toBeNull();
+    expect(currentRoute()?.name).toBe('picker');
+
+    await pressEscape();
+    expect(currentRoute()?.name).toBe('home');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it.each(['modal', 'transparentModal'])('uses the declared header name when title is empty (%s)', async (presentation) => {
+    installViewport(1440);
+    const { WebRouteModalPresenter } = await import('./WebRouteModalPresenter');
+    await act(async () => {
+      root.render(<WebRouteModalPresenter routeKey="named" options={{ headerTitle: 'New task', title: '', presentation }}
+        background="white" onDismiss={() => {}} renderScreen={() => <button>Content</button>} />);
+    });
+    expectNamedDialogWithValidReferences('New task');
+  });
+
+  it('presents the same route as a bottom sheet on a phone-width window', async () => {
+    installViewport(390);
+    await mount();
+    await open('open-picker');
+    const card = document.querySelector<HTMLElement>(
+      '[role="dialog"] [data-presentation]',
+    );
+    expect(card?.getAttribute('data-presentation')).toBe('formSheet');
+    // A sheet takes its corners from the route (Expo's default 24) and never its desktop size.
+    expect(card?.style.borderTopLeftRadius).toBe('24px');
+    expect(card?.style.getPropertyValue('--expo-router-modal-height')).toBe('');
+  });
+
+  it('keeps a route that prevents its removal open on Escape', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    installViewport(1440);
+    await mount(true);
+    await open('open-picker');
+    await pressEscape();
+    expect(currentRoute()?.name).toBe('picker');
+    expect(
+      document.querySelector('[role="dialog"] [data-testid="picker-search"]'),
+    ).not.toBeNull();
+  });
+
+  it('presents a transparent route as a bare layer with no card, closing on Escape when its gesture allows', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    installViewport(1440);
+    await mount();
+    await open('open-browse');
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(
+      dialog?.querySelector('[data-testid="browse-scene"]'),
+    ).not.toBeNull();
+    expect(dialog?.querySelector('[data-presentation]')).toBeNull();
+    expectNamedDialogWithValidReferences('Browse sessions');
+    await pressEscape();
+    expect(currentRoute()?.name).toBe('home');
+  });
+});

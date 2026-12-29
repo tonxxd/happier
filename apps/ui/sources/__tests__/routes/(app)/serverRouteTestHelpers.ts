@@ -35,7 +35,6 @@ export function installServerRouteCommonModuleMocks(
         settingsWriters: options.settingsWriters,
     };
 
-    vi.mock('react-native-reanimated', () => ({}));
 
     vi.mock('react-native-typography', () => ({
         human: {},

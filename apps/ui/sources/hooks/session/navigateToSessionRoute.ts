@@ -1,4 +1,4 @@
-import type { Router } from 'expo-router';
+import type { ImperativeRouter } from 'expo-router';
 import { Platform } from 'react-native';
 
 import { setActiveServerAndSwitch } from '@/sync/domains/server/activeServerSwitch';
@@ -30,7 +30,7 @@ export type NavigateToSessionOptions = Readonly<{
     query?: SessionRouteQuery;
 }>;
 
-export type SessionRouteNavigator = Pick<Router, 'navigate' | 'push'>;
+export type SessionRouteNavigator = Pick<ImperativeRouter, 'navigate' | 'push'>;
 
 export function navigateToSessionRoute(params: Readonly<{
     router: SessionRouteNavigator;

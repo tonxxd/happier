@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { View, Platform, StatusBar, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
+import type { NativeStackHeaderProps } from 'expo-router/build/react-navigation/native-stack/index';
 import { useLayoutMaxWidth } from '../ui/layout/layout';
 import { useHeaderHeight } from '@/utils/platform/responsive';
 import { Typography } from '@/constants/Typography';
@@ -122,6 +122,9 @@ const NavigationHeaderComponent: React.FC<NativeStackHeaderProps> = React.memo((
     const { options, route, back, navigation } = props;
     const extendedOptions = options as ExtendedNavigationOptions;
     const { theme } = useUnistyles();
+    const headerTransparent = typeof options.headerTransparent === 'object'
+        ? Platform.select(options.headerTransparent)
+        : options.headerTransparent;
     const headerTintColor = options.headerTintColor ?? theme.colors.chrome.header.foreground;
 
     // Extract title - handle both string and function types
@@ -181,7 +184,7 @@ const NavigationHeaderComponent: React.FC<NativeStackHeaderProps> = React.memo((
             headerTitleStyle={options.headerTitleStyle}
             headerSubtitleStyle={extendedOptions.headerSubtitleStyle}
             headerShadowVisible={options.headerShadowVisible}
-            headerTransparent={options.headerTransparent}
+            headerTransparent={headerTransparent}
         />
     );
 });

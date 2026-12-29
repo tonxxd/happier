@@ -156,13 +156,13 @@ vi.mock('expo-file-system', () => {
             this.size = size;
         }
         close() { }
-        readBytes(length: number): Uint8Array {
+        async readBytes(length: number): Promise<Uint8Array> {
             const offset = this.offset ?? 0;
             const slice = this.bytes.slice(offset, offset + length);
             this.offset = offset + slice.byteLength;
             return slice;
         }
-        writeBytes(): void {
+        async writeBytes(): Promise<void> {
             throw new Error('not implemented');
         }
     }

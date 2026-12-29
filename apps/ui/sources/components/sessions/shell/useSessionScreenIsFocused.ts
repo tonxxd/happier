@@ -1,4 +1,4 @@
-import * as ReactNavigation from '@react-navigation/native';
+import * as ReactNavigation from 'expo-router/build/react-navigation/native/index';
 
 export function useSessionScreenIsFocused(): boolean {
     const useIsFocused = (ReactNavigation as { useIsFocused?: () => boolean }).useIsFocused;

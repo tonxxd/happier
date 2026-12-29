@@ -27,14 +27,14 @@ const styles = StyleSheet.create((theme) => ({
         backgroundColor: 'transparent',
     },
     loadingContainer: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
         backgroundColor: theme.colors.surface.base,
     },
     loadingOverlay: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         backgroundColor: theme.colors.surface.base,
         justifyContent: 'center',
         alignItems: 'center',

@@ -181,9 +181,6 @@ vi.mock('react-native', async () => {
                                     Dimensions: {
                                         get: () => ({ width: 800, height: 600, scale: 2, fontScale: 1 }),
                                     },
-                                    InteractionManager: {
-                                        runAfterInteractions: (fn: () => void) => fn(),
-                                    },
                                     StyleSheet: {
                                         create: <T,>(styles: T) => styles,
                                     },
@@ -241,6 +238,10 @@ vi.mock('react-native-unistyles', async () => {
                 },
     });
 });
+
+vi.mock('react-native-safe-area-context', () => ({
+    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 
 vi.mock('@/utils/platform/platform', () => {
     return { isRunningOnMac: () => false };
@@ -399,8 +400,8 @@ describe('RootLayout unauth navigation chrome', () => {
     }, 30_000);
 });
 
-describe('RootLayout main tabs', () => {
-    it('disables stack screen animations for main tab routes', async () => {
+describe('RootLayout home and pages', () => {
+    it('opens the home without an animation and other pages with one', async () => {
         stubFeatureFetch();
 
         const { default: RootLayout } = await import('@/app/(app)/_layout');
@@ -412,11 +413,12 @@ describe('RootLayout main tabs', () => {
             if (!tree) throw new Error('Expected renderer');
 
             const screens = screen.findAllByType('StackScreen' as any);
-            for (const name of ['index', 'inbox/index', 'friends/index', 'settings']) {
-                const routeScreen = screens.find((s) => s.props?.name === name);
-                expect(routeScreen?.props?.options).toEqual(expect.objectContaining({
-                    animation: 'none',
-                }));
+            const optionsOf = (name: string) => screens.find((s) => s.props?.name === name)?.props?.options;
+            expect(optionsOf('index')).toEqual(expect.objectContaining({ animation: 'none' }));
+            // Everything else opens as a page over the chats, with the stack's own transition.
+            for (const name of ['inbox/index', 'friends/index', 'settings']) {
+                expect(optionsOf(name)).toBeDefined();
+                expect(optionsOf(name)).not.toHaveProperty('animation');
             }
         } finally {
             if (tree) {

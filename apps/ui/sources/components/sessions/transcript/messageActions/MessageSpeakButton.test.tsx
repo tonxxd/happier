@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+
 import * as React from 'react';
 import { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +11,6 @@ import { createRootLayoutFeaturesResponse } from '@/dev/testkit/fixtures/feature
 import { getServerFeaturesSnapshot } from '@/sync/api/capabilities/serverFeaturesClient';
 import { stopReadAloud } from '@/voice/local/readAloudState';
 import { setVoiceSessionSnapshot, useVoiceSessionStore } from '@/voice/session/voiceSessionStore';
-import { NavigationContext } from '@react-navigation/native';
 import { useVoiceTargetStore } from '@/voice/runtime/voiceTargetStore';
 import { voiceActivityController } from '@/voice/activity/voiceActivityController';
 import { useVoiceActivityStore } from '@/voice/activity/voiceActivityStore';
@@ -19,6 +20,11 @@ import { VOICE_AGENT_GLOBAL_SESSION_ID } from '@/voice/agent/voiceAgentGlobalSes
 import type { VoiceActivityEvent } from '@/voice/activity/voiceActivityEvents';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Expo Router's CommonJS files share one module instance through Node, so read the context the real hook reads.
+const { IsFocusedContext } = createRequire(import.meta.url)(
+    'expo-router/build/react-navigation/core/useIsFocused',
+) as typeof import('expo-router/build/react-navigation/core/useIsFocused');
 
 // Boundaries only: device speech, HTTP, the web audio unlock, the modal and the
 // platform/theme/text shells. The button, readAloud and speakAssistantText are real.
@@ -204,11 +210,10 @@ describe('MessageSpeakButton', () => {
             <VoiceSurface variant="session" sessionId="s1" />
         </>;
         const shell = (children: React.ReactElement, focused = true, key = 'current') => {
-            // Host boundary supplies only the SDK methods useIsFocused consumes; its hook stays real.
-            const navigation = { isFocused: () => focused, addListener: () => () => {} } as unknown as React.ContextType<typeof NavigationContext>;
-            return <NavigationContext.Provider key={key} value={navigation}>
+            // Host boundary supplies only the focus useIsFocused consumes; its hook stays real.
+            return <IsFocusedContext.Provider key={key} value={focused}>
                 {renderAppStackScreenWithVoiceSurface({ options: {}, children })}
-            </NavigationContext.Provider>;
+            </IsFocusedContext.Provider>;
         };
         const screen = await renderScreen(<>{shell(<></>, false, 'previous')}{shell(<><MessageSpeakButton messageKey="m1" text="hello" testID="speak" />{surfaces}</>)}</>);
         await act(async () => { screen.pressByTestId('speak'); });

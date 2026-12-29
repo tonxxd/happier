@@ -1,4 +1,4 @@
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router/build/react-navigation/native/index';
 import * as React from 'react';
 
 import {

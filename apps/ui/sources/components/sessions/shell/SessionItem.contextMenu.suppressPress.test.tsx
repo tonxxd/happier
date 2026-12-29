@@ -15,7 +15,7 @@ import { SESSION_ACTION_PIN_ID, SESSION_ACTION_RENAME_ID, SESSION_ACTION_UNPIN_I
 vi.mock('react-native-reanimated', () => ({}));
 
 vi.mock('react-native-gesture-handler', () => ({
-    Swipeable: (props: any) => React.createElement('Swipeable', props),
+    default: (props: any) => React.createElement('Swipeable', props),
 }));
 
 vi.mock('@/components/ui/forms/dropdown/DropdownMenu', () => ({

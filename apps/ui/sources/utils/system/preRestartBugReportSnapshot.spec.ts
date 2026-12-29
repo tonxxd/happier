@@ -42,7 +42,7 @@ async function loadModule(options?: { platformOs?: 'ios' | 'android' | 'web' }) 
                 return value;
             }
 
-            write(payload: string) {
+            writeSync(payload: string) {
                 fileSystem.fileWrite(this.uri, payload);
                 fileSystem.files.set(this.uri, payload);
             }

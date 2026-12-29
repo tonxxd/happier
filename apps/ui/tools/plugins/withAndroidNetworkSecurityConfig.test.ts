@@ -1,10 +1,11 @@
-import { getConfig } from '@expo/config';
 import { AndroidConfig, compileModsAsync, withPlugins, XML } from '@expo/config-plugins';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { readExpoConfig } from '@/dev/testkit/readExpoConfig';
 
 const uiRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const pluginPath = './plugins/withAndroidNetworkSecurityConfig.js';
@@ -30,7 +31,7 @@ describe('Android network security prebuild', () => {
             // Exercise the registered app plugin through Expo's real file mods. Other
             // plugins own unrelated native files and are outside this trust contract.
             for (let pass = 0; pass < 2; pass++) {
-                const exp = getConfig(uiRoot, { skipSDKVersionRequirement: true }).exp;
+                const exp = readExpoConfig(uiRoot, { skipSDKVersionRequirement: true }).exp;
                 const plugins = (exp.plugins ?? []).flatMap((entry): Parameters<typeof withPlugins>[1] => {
                     const name = Array.isArray(entry) ? entry[0] : entry;
                     return name === pluginPath ? [[name, Array.isArray(entry) ? entry[1] : undefined]] : [];

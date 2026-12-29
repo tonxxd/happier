@@ -4,7 +4,7 @@ import { act } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderScreen as renderTestScreen } from '@/dev/testkit';
-import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DefaultTheme, ThemeProvider } from 'expo-router/build/react-navigation/native/index';
 
 function renderScreen(element: React.ReactElement) {
     return renderTestScreen(element, { wrapper: DefaultNavigationTheme });
@@ -115,10 +115,16 @@ vi.mock('@react-navigation/bottom-tabs', () => {
 });
 
 vi.mock('./SessionCockpitSurfaceScreen', async () => {
-    const { useTheme } = await import('@react-navigation/native');
+    const { useTheme } = await import('expo-router/build/react-navigation/native/index');
+    // The index re-exports this hook; Node gives the index its own copy of the file, a bundler does not.
+    const { useIsFocused } = await import('expo-router/build/react-navigation/core/useIsFocused');
     return {
         SessionCockpitSurfaceScreen: (props: Record<string, unknown>) =>
-            React.createElement('SessionCockpitSurfaceScreen', { ...props, navigationTheme: useTheme() }),
+            React.createElement('SessionCockpitSurfaceScreen', {
+                ...props,
+                navigationTheme: useTheme(),
+                routerFocus: useIsFocused(),
+            }),
     };
 });
 
@@ -265,6 +271,21 @@ describe('SessionCockpitTabNavigator keyboard behavior', () => {
         }
     });
 
+    it('reports the tab focus to session components that read it through Expo Router', async () => {
+        navigationFocusState.setFocused(false);
+        const { SessionCockpitTabNavigator } = await import('./SessionCockpitTabNavigator');
+        const screen = await renderScreen(
+            <SessionCockpitTabNavigator initialSurface="chat" scopeId="session:s1" sessionId="s1" terminalTabAvailable />,
+        );
+        const readRouterFocus = () => new Set(
+            screen.findAllByType('SessionCockpitSurfaceScreen').map((scene) => scene.props.routerFocus),
+        );
+
+        expect(readRouterFocus()).toEqual(new Set([false]));
+        await act(async () => navigationFocusState.setFocused(true));
+        expect(readRouterFocus()).toEqual(new Set([true]));
+    });
+
     it('hides inactive native scene descendants from accessibility and pointer interaction', async () => {
         const { Platform } = await import('react-native');
         const originalPlatform = Platform.OS;
@@ -314,7 +335,7 @@ describe('SessionCockpitTabNavigator session switching', () => {
     });
 
     it('inherits the app navigation theme and updates it without resetting the active surface', async () => {
-        const { DarkTheme, DefaultTheme, ThemeProvider } = await import('@react-navigation/native');
+        const { DarkTheme, DefaultTheme, ThemeProvider } = await import('expo-router/build/react-navigation/native/index');
         const { SessionCockpitTabNavigator } = await import('./SessionCockpitTabNavigator');
         const darkTheme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: '#191717' } };
         const renderNavigator = (theme: typeof DarkTheme) => (

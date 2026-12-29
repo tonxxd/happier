@@ -756,7 +756,7 @@ const DetailsTabSurface = React.memo((props: Readonly<{ isActive: boolean; child
             ref={rootRef}
             pointerEvents={props.isActive ? 'auto' : 'none'}
             style={[
-                StyleSheet.absoluteFillObject,
+                StyleSheet.absoluteFill,
                 // `minHeight: 0` is critical for nested flex+scroll layouts on web; without it,
                 // some browsers can treat the absolute-fill container as having an "auto" min-size
                 // and prevent inner scroll views (FlashList/ScrollView) from scrolling.

@@ -275,7 +275,7 @@ const RightTabSurface = React.memo((props: Readonly<{
             testID={props.testID}
             pointerEvents={active ? 'auto' : 'none'}
             style={[
-                StyleSheet.absoluteFillObject,
+                StyleSheet.absoluteFill,
                 {
                     opacity: active ? 1 : 0,
                     display: Platform.OS === 'web' ? (active ? 'flex' : 'none') : 'flex',

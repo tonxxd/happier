@@ -221,7 +221,7 @@ vi.mock('@/sync/ops', async (importOriginal) => {
 
 vi.mock('expo-image', () => ({ Image: 'Image' }));
 vi.mock('react-native-gesture-handler', () => ({
-    Swipeable: React.forwardRef(({ children, ...props }: any, _ref) => (
+    default: React.forwardRef(({ children, ...props }: any, _ref) => (
         React.createElement('Swipeable', props, children)
     )),
 }));

@@ -131,7 +131,7 @@ export default function InvertedListTest() {
                     const ListHeaderComponent = paddingType === 'header-footer' ? 
                         <View style={{ height: paddingValue }} /> : undefined;
                     
-                    const ListContainer = paddingType === 'animated' ? Animated.View : View;
+                    const ListContainer: React.ElementType = paddingType === 'animated' ? Animated.View : View;
                     const containerStyle = { 
                         flex: 1, 
                         paddingTop: paddingType === 'non-animated' ? paddingValue : 

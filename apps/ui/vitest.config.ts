@@ -25,11 +25,11 @@ function resolveExpoNodeModuleStub(id: string, importer?: string): string | null
         return resolve('./sources/dev/reactNativeKeyboardControllerStub.ts');
     }
 
-    if (id === 'expo-modules-core' || /(?:^|[\\/])node_modules[\\/](?:@[^\\/]+[\\/])?expo-modules-core[\\/]src[\\/]index\.ts$/.test(id) || /expo-modules-core[\\/]src[\\/]index\.ts$/.test(id)) {
+    if (id === 'expo-modules-core' || /(?:^|[\\/])node_modules[\\/](?:@[^\\/]+[\\/])?expo-modules-core[\\/](?:src[\\/]index\.ts|build[\\/]index\.js)$/.test(id) || /expo-modules-core[\\/](?:src[\\/]index\.ts|build[\\/]index\.js)$/.test(id)) {
         return resolve('./sources/dev/expoModulesCoreStub.ts');
     }
 
-    if (id === 'expo-constants' || /(?:^|[\\/])node_modules[\\/](?:@[^\\/]+[\\/])?expo-constants[\\/]src[\\/]Constants\.ts$/.test(id) || /expo-constants[\\/]src[\\/]Constants\.ts$/.test(id)) {
+    if (id === 'expo-constants' || /(?:^|[\\/])node_modules[\\/](?:@[^\\/]+[\\/])?expo-constants[\\/](?:src[\\/]Constants\.ts|build[\\/]Constants\.js)$/.test(id) || /expo-constants[\\/](?:src[\\/]Constants\.ts|build[\\/]Constants\.js)$/.test(id)) {
         return resolve('./sources/dev/expoConstantsStub.ts');
     }
 
@@ -132,7 +132,7 @@ export default defineConfig({
             deps: {
                 // Keep the real voice SDK in the test graph so tests can replace its LiveKit transport boundary.
                 // Keep navigation inside Vite so its React Native imports use the platform stub.
-                inline: [/react-native-reanimated/, /react-native-keyboard-controller/, /@elevenlabs\/client/, /@react-navigation\/native/],
+                inline: [/react-native-reanimated/, /react-native-keyboard-controller/, /@elevenlabs\/client/, /expo-router/, /@react-navigation\/native/, /expo-crypto/, /expo-linking/, /expo-status-bar/, /@radix-ui/, /vaul/],
             },
         },
         setupFiles: [resolve('./sources/dev/vitestSetup.ts')],
@@ -160,12 +160,15 @@ export default defineConfig({
         },
     },
     resolve: {
+        // Packages can carry nested copies of React; the bundler resolves every one of them to the app's.
+        dedupe: ['react', 'react-dom'],
         // IMPORTANT: keep `@` after more specific `@/...` aliases (Vite resolves aliases in-order).
         alias: [
             // Reanimated's package exports can resolve to ESM internals with extensionless relative imports.
             // Route all Vitest imports to the node-safe stub before Vite/Node load those internals.
             { find: /^react-native-reanimated(?:\/.*)?$/, replacement: resolve('./sources/dev/reactNativeReanimatedStub.ts') },
             { find: /(?:^|[\\/])node_modules[\\/]react-native-reanimated[\\/].*$/, replacement: resolve('./sources/dev/reactNativeReanimatedStub.ts') },
+            { find: /^react-native-worklets$/, replacement: resolve('./sources/dev/reactNativeWorkletsStub.ts') },
             // Keyboard controller imports Reanimated internals from its implementation package.
             { find: /^react-native-keyboard-controller(?:\/.*)?$/, replacement: resolve('./sources/dev/reactNativeKeyboardControllerStub.ts') },
             { find: /(?:^|[\\/])node_modules[\\/]react-native-keyboard-controller[\\/].*$/, replacement: resolve('./sources/dev/reactNativeKeyboardControllerStub.ts') },
@@ -179,18 +182,19 @@ export default defineConfig({
             { find: /^react-native$/, replacement: resolve('./sources/dev/reactNativeStub.ts') },
             // Expo packages commonly depend on `expo-modules-core`, whose exports point to TS sources that import `react-native`.
             // In node/Vitest we stub the minimal surface needed by our tests.
-            { find: /expo-modules-core\/src\/index\.ts$/, replacement: resolve('./sources/dev/expoModulesCoreStub.ts') },
+            { find: /expo-modules-core[\\/](?:src[\\/]index\.ts|build[\\/]index\.js)$/, replacement: resolve('./sources/dev/expoModulesCoreStub.ts') },
             { find: /^expo-modules-core(?:\/.*)?$/, replacement: resolve('./sources/dev/expoModulesCoreStub.ts') },
             // `expo-constants` uses conditional exports that Vite/Vitest can't always resolve cleanly under node.
+            { find: /expo-constants[\\/](?:src[\\/]Constants\.ts|build[\\/]Constants\.js)$/, replacement: resolve('./sources/dev/expoConstantsStub.ts') },
             { find: 'expo-constants', replacement: resolve('./sources/dev/expoConstantsStub.ts') },
             // `expo-localization` depends on Expo modules that don't exist in Vitest's node env.
             { find: 'expo-localization', replacement: resolve('./sources/dev/expoLocalizationStub.ts') },
             // `expo-video` uses native/web view modules that Vitest cannot parse under Node.
             { find: 'expo-video', replacement: resolve('./sources/dev/expoVideoStub.ts') },
             // `expo-router` pulls in RN internals via its native dev-server helpers.
-            { find: 'expo-router', replacement: resolve('./sources/dev/expoRouterStub.ts') },
+            { find: /^expo-router$/, replacement: resolve('./sources/dev/expoRouterStub.ts') },
             // `react-native-gesture-handler` imports React Native internals (Flow syntax) in node.
-            { find: 'react-native-gesture-handler', replacement: resolve('./sources/dev/reactNativeGestureHandlerStub.ts') },
+            { find: /^react-native-gesture-handler(?:\/ReanimatedSwipeable)?$/, replacement: resolve('./sources/dev/reactNativeGestureHandlerStub.ts') },
             // `react-native-webview` depends on RN native modules and internals.
             { find: /^react-native-webview$/, replacement: resolve('./sources/dev/reactNativeWebviewStub.ts') },
             // Some dependencies accidentally pull in `expo` (which expects bundler-only runtime modules).

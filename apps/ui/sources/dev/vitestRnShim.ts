@@ -1,7 +1,8 @@
 import expoConstantsStub from './expoConstantsStub';
+import * as expoStub from './expoStub';
 import expoModulesCoreStub from './expoModulesCoreStub';
 import * as reactNativeRootStub from './reactNativeStub';
-import reactNativeInternalProxy from './reactNativeInternalStub';
+import reactNativeInternalProxy, { codegenNativeCommands, codegenNativeComponent } from './reactNativeInternalStub';
 import reactNativeVirtualizedListsStub from './reactNativeVirtualizedListsStub';
 import { getVitestNodeBuiltin } from './vitestNodeBuiltins';
 
@@ -11,7 +12,7 @@ type NodeModuleWithLoader = {
 };
 
 type NodeBuiltinModule = Readonly<{
-    createRequire: (filename: string | URL) => (id: string) => unknown;
+    createRequire: (filename: string | URL) => ((id: string) => unknown) & { resolve(id: string): string };
 }>;
 
 type NodeBuiltinPath = Readonly<{
@@ -23,6 +24,7 @@ type NodeBuiltinUrl = Readonly<{
 }>;
 
 type NodeBuiltinFs = Readonly<{
+    existsSync: (path: string) => boolean;
     writeFileSync: (path: string, data: string) => void;
 }>;
 
@@ -54,6 +56,28 @@ function isExpoConstantsSourcePath(request: string): boolean {
     return /(?:^|[\\/])node_modules[\\/](?:@[^\\/]+[\\/])?expo-constants[\\/]src[\\/]Constants\.ts$/.test(request);
 }
 
+const EXPO_STATUS_BAR_STUB = { useVerticalBarEdgeIOS: () => null } as const;
+const EXPO_GLASS_EFFECT_STUB = { GlassView: 'GlassView', isLiquidGlassAvailable: () => false } as const;
+
+const CODEGEN_EXPORTS: Readonly<Record<PropertyKey, unknown>> = { codegenNativeCommands, codegenNativeComponent };
+
+// What installed packages get from `require('react-native')`. A suite's own `react-native` mock describes
+// what the app uses: it carries neither the codegen helpers native libraries call at import time nor every
+// export a package merely reads. Vitest throws for an export a mock lacks, where React Native has none.
+const reactNativeForDependencies = new Proxy(reactNativeRootStub, {
+    get: (target, key) => CODEGEN_EXPORTS[key] ?? (key in target ? Reflect.get(target, key) : undefined),
+});
+
+const packagesForNodeRequire = new Map<string, unknown>();
+
+/**
+ * Answers an installed package's `require(<specifier>)` with the module Vitest imports for the same name,
+ * for packages whose own build only a bundler can load.
+ */
+export async function loadVitestPackageForNodeRequire(specifier: string): Promise<void> {
+    packagesForNodeRequire.set(specifier, await import(/* @vite-ignore */ specifier));
+}
+
 export function installVitestRnShim(options: VitestRnShimOptions = {}): void {
     const globalState = globalThis as Record<string, unknown>;
     if (globalState[SHIM_INSTALLED_KEY] === true) return;
@@ -66,7 +90,7 @@ export function installVitestRnShim(options: VitestRnShimOptions = {}): void {
     const { createRequire } = getVitestNodeBuiltin<NodeBuiltinModule>('node:module');
     const { resolve } = getVitestNodeBuiltin<NodeBuiltinPath>('node:path');
     const { fileURLToPath } = getVitestNodeBuiltin<NodeBuiltinUrl>('node:url');
-    const { writeFileSync } = getVitestNodeBuiltin<NodeBuiltinFs>('node:fs');
+    const { existsSync, writeFileSync } = getVitestNodeBuiltin<NodeBuiltinFs>('node:fs');
     const sourcesDir = (() => {
         try {
             const url = new URL('..', import.meta.url);
@@ -113,7 +137,23 @@ export function installVitestRnShim(options: VitestRnShimOptions = {}): void {
                     if (recentLoads.length > 250) recentLoads.shift();
                 }
 
-                if (request === 'react-native') return reactNativeRootStub;
+                if (packagesForNodeRequire.has(request)) return packagesForNodeRequire.get(request);
+                // The bundler resolves every nested copy of React to the app's (`metro.config.js`).
+                if (/^react(?:-dom)?(?:\/|$)/.test(request)) {
+                    return originalLoad.call(this, nodeRequire.resolve(request), ...args.slice(1));
+                }
+                const importer = (args[1] as { filename?: string } | undefined)?.filename ?? '';
+                if (request === 'react-native') return reactNativeForDependencies;
+                // PostHog probes for optional native packages. Node cannot finish loading their bundler-only
+                // builds, and a half-linked ES module breaks every later import of what it shares.
+                if (/[\\/]posthog-react-native[\\/]dist[\\/]optional[\\/]/.test(importer) && !request.startsWith('.')) {
+                    throw new Error(`[vitestRnShim] ${request} is not available to posthog-react-native in tests`);
+                }
+                if (request === 'expo') return expoStub;
+                // Platform files or extensionless imports only a bundler resolves.
+                if (/^react-native-screens(?:\/|$)/.test(request)) return reactNativeInternalProxy;
+                if (request === 'expo-status-bar') return EXPO_STATUS_BAR_STUB;
+                if (request === 'expo-glass-effect') return EXPO_GLASS_EFFECT_STUB;
                 if (request.startsWith('react-native/')) return reactNativeInternalProxy;
                 if (
                     request === 'expo-constants'
@@ -137,6 +177,16 @@ export function installVitestRnShim(options: VitestRnShimOptions = {}): void {
                 }
                 if (request.startsWith('@/')) {
                     return loadAlias(request);
+                }
+
+                // The bundler picks the router's web files on the web; Node would load the native ones.
+                if (
+                    typeof window !== 'undefined'
+                    && request.startsWith('.')
+                    && /[\\/]node_modules[\\/](?:expo-router|expo-linking)[\\/]/.test(importer)
+                ) {
+                    const webFile = `${resolve(importer, '..', request).replace(/\.js$/, '')}.web.js`;
+                    if (existsSync(webFile)) return originalLoad.call(this, webFile, ...args.slice(1));
                 }
             }
 

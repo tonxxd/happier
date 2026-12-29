@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { Stack } from 'expo-router';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router/build/react-navigation/native/index';
 
 import { ScreenSafeAreaFrame } from './safeArea/HorizontalSafeArea';
 import { VoiceSurface } from '@/components/voice/surface/VoiceSurface';

@@ -67,7 +67,7 @@ vi.mock('@/auth/context/AuthContext', () => ({
     useAuth: () => ({ credentials: { token: 'auth-token' } }),
 }));
 
-vi.mock('@react-navigation/native', () => createReactNavigationNativeMock());
+vi.mock('expo-router/build/react-navigation/native/index', () => createReactNavigationNativeMock());
 
 vi.mock('@/components/sessions/transcript/TranscriptList', () => ({
     TranscriptList: (props: any) => {

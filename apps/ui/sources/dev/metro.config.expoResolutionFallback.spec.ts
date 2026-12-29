@@ -52,7 +52,7 @@ describe('apps/ui/metro.config.js (Expo resolution fallbacks)', () => {
         );
 
         expect(result?.type).toBe('sourceFile');
-        expect(String(result?.filePath)).toMatch(/[/\\\\]expo-modules-core[/\\\\].+[/\\\\]index\.ts$/u);
+        expect(String(result?.filePath)).toMatch(/[/\\\\]expo-modules-core[/\\\\].+[/\\\\]index\.(?:ts|js)$/u);
         expect(fs.existsSync(String(result?.filePath))).toBe(true);
     });
 

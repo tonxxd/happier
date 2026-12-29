@@ -45,6 +45,13 @@ export const PixelRatio = {
     roundToNearestPixel: (value: number) => value,
 } as const;
 
+export const useColorScheme = () => 'light' as const;
+
+export const I18nManager = {
+    isRTL: false,
+    getConstants: () => ({ isRTL: false, doLeftAndRightSwapInRTL: true }),
+} as const;
+
 export const Platform = {
     OS: 'node',
     select: (x: any) => x?.default ?? x?.web ?? x?.native ?? x?.ios ?? x?.android,
@@ -52,12 +59,6 @@ export const Platform = {
 export const AppState = {
     currentState: 'active',
     addEventListener: () => ({ remove: () => {} }),
-} as const;
-export const InteractionManager = {
-    runAfterInteractions: (fn: () => void) => {
-        fn();
-        return { cancel: () => {} };
-    },
 } as const;
 export const Keyboard = {
     addListener: () => ({ remove: () => {} }),

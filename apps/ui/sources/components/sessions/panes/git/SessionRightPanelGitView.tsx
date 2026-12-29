@@ -701,7 +701,7 @@ const GitSubTabSurface = React.memo((props: Readonly<{ testID?: string; isActive
     return (
         <View
             style={[
-                StyleSheet.absoluteFillObject,
+                StyleSheet.absoluteFill,
                 {
                     opacity: props.isActive ? 1 : 0,
                     pointerEvents: props.isActive ? 'auto' : 'none',

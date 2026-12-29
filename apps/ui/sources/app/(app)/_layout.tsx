@@ -18,6 +18,7 @@ import { ActivityLocalNotificationRuntime } from '@/activity/notifications/runti
 import { PushNotificationPermissionPrimingRuntime } from '@/activity/notifications/permission/PushNotificationPermissionPrimingRuntime';
 import { DesktopTrayRuntime } from '@/desktop/tray/DesktopTrayRuntime';
 import { ReleaseNotesAutoShowMount } from '@/changelog/releaseNotes';
+import { RootStackNavigator } from '@/components/navigation/root/routeModal/rootStackNavigator';
 import { createAppStackScreenOptions } from '@/components/navigation/createAppStackScreenOptions';
 import { renderAppStackScreenWithVoiceSurface } from '@/components/navigation/appStackScreenLayout';
 import { NavigatorSafeAreaBleed } from '@/components/navigation/safeArea/HorizontalSafeArea';
@@ -196,7 +197,7 @@ const RootLayoutShell = React.memo(function RootLayoutShell(): React.ReactElemen
             <DesktopTrayRuntime />
             {auth.isAuthenticated ? <AuthenticatedAppShellRuntimes /> : null}
             <NavigatorSafeAreaBleed>
-            <Stack screenOptions={baseStackScreenOptions} screenLayout={renderAppStackScreenWithVoiceSurface}>
+            <RootStackNavigator screenOptions={baseStackScreenOptions} screenLayout={renderAppStackScreenWithVoiceSurface}>
             <Stack.Screen
                 name="desktop/pet-overlay"
                 options={DESKTOP_PET_OVERLAY_SCREEN_OPTIONS}
@@ -623,7 +624,7 @@ const RootLayoutShell = React.memo(function RootLayoutShell(): React.ReactElemen
                     headerBackTitle: t('common.back'),
                 }}
             />
-            </Stack>
+            </RootStackNavigator>
             </NavigatorSafeAreaBleed>
             <MobileBottomChromeHost newSessionRendersFloatingComposer={newSessionRendersFloatingComposer} />
         </SessionCockpitChromeRegistryProvider>

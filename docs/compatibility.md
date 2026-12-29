@@ -969,30 +969,18 @@ Android task registration is attempted once per runtime using the existing
 notification native-call budget; late completion still delivers through the
 same coordinator. This source adds `expo-task-manager` and bumps the native
 runtime, so it requires a new Android build rather than an OTA-only update to
-an older binary. Expo SDK 54 action-task delivery does not replace the
+an older binary. Expo action-task delivery does not replace the
 foreground listener. Force-stop, battery restrictions, and native background or
 terminated-state delivery remain subject to physical-device validation.
 
-The SDK 54 dependency patch backports [Expo's Android task-lifetime fix](https://github.com/expo/expo/pull/43821)
-to `expo-task-manager` 14.0.9. Expo's existing event lifecycle keeps React Native
-timers active until the last task event finishes; the app does not add a second
-background service or task lifecycle. The UI package's Android autolinking
-`buildFromSource` declaration includes `expo-task-manager` and its existing
-`unimodules-app-loader` Gradle dependency, so native builds compile the patched
-source instead of its bundled Maven publication. The existing
-postinstall compilation verifier checks that declaration. This patch can be
-removed when the installed SDK includes the upstream fix, as SDK 55 in the 0.3
-line already does. It shares this PR's new native-runtime requirement and cannot
-be delivered to an older binary by OTA alone.
-
-The SDK 54 `expo-notifications` 0.32.16 patch also backports the dispatch change
-from [Expo's notification-startup fix](https://github.com/expo/expo/pull/43245).
-An ordinary notification tap uses foreground startup without starting a second
-headless instance. Foreground-opening custom actions open the app before their
-existing task dispatch; background Allow and Deny delivery is retained. That
-module is also selected for Android source compilation and checked by the same
-postinstall verifier. SDK 55 already includes this correction, so the 0.3 line
-needs neither predecessor patch nor its source-build overrides.
+Expo SDK 58 already includes [Expo's Android task-lifetime fix](https://github.com/expo/expo/pull/43821)
+in `expo-task-manager` and the dispatch change from [Expo's notification-startup
+fix](https://github.com/expo/expo/pull/43245) in `expo-notifications`, so neither
+needs a dependency patch. An ordinary notification tap uses foreground startup
+without starting a second headless instance; background Allow and Deny delivery
+is retained. `expo-notifications` still carries a patch for the action
+presentation described below, so Android compiles it from source; the postinstall
+verifier checks that declaration.
 
 ### Inline question replies and notification presentation (development)
 

@@ -199,7 +199,10 @@ jobs:
 
       - name: Build release APK
         working-directory: apps/ui/android
-        run: ./gradlew :app:assembleRelease -x lintVitalRelease -x lintVitalAnalyzeRelease
+        # Compiling the native code and bundling the JavaScript each need most of a runner's memory.
+        run: |
+          ./gradlew :app:externalNativeBuildRelease
+          ./gradlew :app:assembleRelease -x lintVitalRelease -x lintVitalAnalyzeRelease
 
       - name: Save Android native build inputs
         if: steps.android_native_cache.outputs.save-key != ''

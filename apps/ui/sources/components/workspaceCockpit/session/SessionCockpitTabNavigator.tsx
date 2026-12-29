@@ -2,7 +2,11 @@ import * as React from 'react';
 import {
     createBottomTabNavigator,
 } from '@react-navigation/bottom-tabs';
-import { NavigationContainer, NavigationIndependentTree, useIsFocused, useTheme, type TabNavigationState } from '@react-navigation/native';
+// Expo Router reserves its own container for the app root, so this independent tab tree runs on the
+// standalone navigation library. `IsFocusedContext` below carries its focus back into the router's copy.
+import { NavigationContainer, NavigationIndependentTree, useIsFocused, type TabNavigationState } from '@react-navigation/native';
+import { IsFocusedContext } from 'expo-router/build/react-navigation/core/useIsFocused';
+import { useTheme } from 'expo-router/build/react-navigation/native/index';
 import { Platform, StyleSheet, View, type ViewProps } from 'react-native';
 
 import { usePersistSessionLastMobileSurface } from '@/sync/domains/state/storage';
@@ -141,7 +145,10 @@ const SessionCockpitSceneActivityBoundary = React.memo((props: Readonly<{
             importantForAccessibility={isWeb ? undefined : (isFocused ? 'auto' : 'no-hide-descendants')}
             pointerEvents={isFocused ? 'auto' : 'none'}
         >
-            {props.children}
+            {/* Screens inside a tab read focus through Expo Router, which cannot see this tree. */}
+            <IsFocusedContext.Provider value={isFocused}>
+                {props.children}
+            </IsFocusedContext.Provider>
         </WebInertView>
     );
 });

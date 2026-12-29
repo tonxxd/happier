@@ -3,6 +3,7 @@ import type { ScrollViewProps } from 'react-native';
 import { Platform, ScrollView } from 'react-native';
 import {
     KeyboardAwareScrollView as RNKCKeyboardAwareScrollView,
+    type KeyboardAwareScrollViewRef,
     type KeyboardAwareScrollViewProps as RNKCKeyboardAwareScrollViewProps,
 } from 'react-native-keyboard-controller';
 
@@ -14,8 +15,10 @@ import {
 } from './keyboardAvoidanceGeometry';
 
 export type KeyboardAwareScrollViewProps = ScrollViewProps
-    & Pick<RNKCKeyboardAwareScrollViewProps, 'disableScrollOnKeyboardHide' | 'extraKeyboardSpace' | 'ScrollViewComponent'>
+    & Pick<RNKCKeyboardAwareScrollViewProps, 'disableScrollOnKeyboardHide' | 'extraKeyboardSpace'>
     & Readonly<{
+        /** Must be a Reanimated component: the keyboard controller drives its insets through `animatedProps`. */
+        ScrollViewComponent?: React.ComponentType<ScrollViewProps & React.RefAttributes<ScrollView>>;
         mode?: Extract<KeyboardAwareScreenMode, 'scrollForm'>;
         keyboardVerticalOffset?: number;
         bottomOffset?: number;
@@ -64,13 +67,14 @@ export const KeyboardAwareScrollView = React.forwardRef<ScrollView, KeyboardAwar
 
         return (
             <RNKCKeyboardAwareScrollView
-                ref={ref}
+                // The controller widens the ScrollView handle and types its slot as Reanimated's own ScrollView.
+                ref={ref as React.Ref<KeyboardAwareScrollViewRef>}
                 automaticallyAdjustKeyboardInsets={automaticallyAdjustKeyboardInsets ?? defaults.automaticallyAdjustKeyboardInsets}
                 bottomOffset={bottomOffset ?? defaults.bottomOffset}
                 disableScrollOnKeyboardHide={disableScrollOnKeyboardHide}
                 enabled={enabled ?? defaults.enabled}
                 extraKeyboardSpace={extraKeyboardSpace}
-                ScrollViewComponent={ScrollViewComponent}
+                ScrollViewComponent={ScrollViewComponent as RNKCKeyboardAwareScrollViewProps['ScrollViewComponent']}
                 {...props}
             />
         );

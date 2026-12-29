@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { View } from 'react-native';
-import * as ReactNavigation from '@react-navigation/native';
+import * as ReactNavigation from 'expo-router/build/react-navigation/native/index';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
 import { EmptyState } from '@/components/ui/empty/EmptyState';

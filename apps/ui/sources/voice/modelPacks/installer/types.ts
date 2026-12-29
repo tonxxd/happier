@@ -9,9 +9,9 @@ export type InstallerDirectory = Pick<ExpoDirectory, 'uri' | 'exists' | 'create'
   readonly size?: number | null;
 };
 
-export type InstallerFile = Pick<ExpoFile, 'uri' | 'exists' | 'delete' | 'write' | 'text'> & {
+export type InstallerFile = Pick<ExpoFile, 'uri' | 'exists' | 'delete' | 'writeSync' | 'text'> & {
   open(): Pick<ReturnType<ExpoFile['open']>, 'readBytes' | 'close'>;
-  move(destination: { uri: string }): void;
+  moveSync(destination: { uri: string }): void;
 };
 
 export type InstallerFs = {

@@ -58,11 +58,11 @@ vi.mock('expo-file-system', () => {
       get exists() { return boundary.files.has(this.uri); }
       create() { if (!this.exists) boundary.files.set(this.uri, new Uint8Array()); }
       delete() { boundary.files.delete(this.uri); }
-      write(data: string | Uint8Array) {
+      writeSync(data: string | Uint8Array) {
         boundary.files.set(this.uri, typeof data === 'string' ? new TextEncoder().encode(data) : data.slice());
       }
       async text() { return new TextDecoder().decode(boundary.files.get(this.uri)); }
-      move(destination: { uri: string }) {
+      moveSync(destination: { uri: string }) {
         const bytes = boundary.files.get(this.uri);
         if (!bytes) throw new Error('file_missing');
         boundary.files.set(destination.uri, bytes);
@@ -73,7 +73,7 @@ vi.mock('expo-file-system', () => {
         const bytes = boundary.files.get(this.uri) ?? new Uint8Array();
         let offset = 0;
         return {
-          readBytes(length: number) {
+          async readBytes(length: number) {
             const chunk = bytes.slice(offset, offset + length);
             offset += chunk.length;
             return chunk;

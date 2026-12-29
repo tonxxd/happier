@@ -181,7 +181,7 @@ function SegmentedTabBarInner<T extends string>(props: SegmentedTabBarProps<T>) 
                                     fallbackColor={theme.colors.segmentedControl.activeBackground}
                                     gradient={theme.colors.segmentedControl.activeGradient}
                                     borderRadius={compact ? 5 : 7}
-                                    style={StyleSheet.absoluteFillObject}
+                                    style={StyleSheet.absoluteFill}
                                 />
                             ) : null}
                             {badgeCount > 0 ? (

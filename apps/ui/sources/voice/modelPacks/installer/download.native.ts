@@ -83,12 +83,12 @@ async function sha256FileHexInJs(
   try {
     while (true) {
       throwIfAborted(signal);
-      const chunk: Uint8Array = handle.readBytes(HASH_READ_CHUNK_BYTES);
+      const chunk: Uint8Array = await handle.readBytes(HASH_READ_CHUNK_BYTES);
       if (chunk.length === 0) break;
       hash.update(chunk);
       hashed += chunk.length;
       onHashed?.(hashed);
-      // `readBytes` is synchronous; yield between chunks so hashing does not block the JS thread.
+      // Hashing runs on the JS thread; yield a task between chunks so it does not starve rendering.
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
   } finally {

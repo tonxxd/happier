@@ -19,6 +19,6 @@
     "README.md"
   ],
   "dependencies": {
-    "expo-modules-core": "*"
+    "expo-modules-core": "~58.2.1"
   }
 }

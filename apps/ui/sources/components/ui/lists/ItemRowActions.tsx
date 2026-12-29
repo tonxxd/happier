@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Pressable, useWindowDimensions, type GestureResponderEvent, InteractionManager, Platform } from 'react-native';
+import { View, Pressable, useWindowDimensions, type GestureResponderEvent, Platform } from 'react-native';
+import { runAfterInteractionsWithFallback } from '@/utils/timing/runAfterInteractionsWithFallback';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { type ItemAction } from '@/components/ui/lists/itemActions';
 import { Popover } from '@/components/ui/popover';
@@ -100,25 +101,7 @@ export function ItemRowActions(props: ItemRowActionsProps) {
 
     const closeThen = React.useCallback((fn: () => void) => {
         setShowOverflow(false);
-        let didRun = false;
-        const runOnce = () => {
-            if (didRun) return;
-            didRun = true;
-            fn();
-        };
-
-        // On RN 0.81 New Arch, InteractionManager is the no-op stub and resolves on a microtask, so
-        // it is never delayed by scroll/gestures and always wins this race. The timeout only covers
-        // an environment where InteractionManager is missing or throws.
-        const fallback = setTimeout(runOnce, 0);
-        try {
-            InteractionManager.runAfterInteractions(() => {
-                clearTimeout(fallback);
-                runOnce();
-            });
-        } catch {
-            // If InteractionManager isn't available, rely on the fallback.
-        }
+        runAfterInteractionsWithFallback(fn);
     }, []);
 
     const overflowActionItems = React.useMemo((): ActionListItem[] => {

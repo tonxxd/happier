@@ -27,6 +27,7 @@ import { buildNewSessionDraftPatch } from './screenModel/newSessionDraftReposito
 
 const pendingFireAndForget = vi.hoisted((): Array<Promise<unknown>> => []);
 const interactionTasks = vi.hoisted(() => [] as Array<{ run: () => void; cancelled: boolean }>);
+const interactionScheduling = vi.hoisted(() => ({ queued: false }));
 const applySettingsMock = vi.hoisted(() => vi.fn());
 const modalShowMock = vi.hoisted(() => vi.fn(() => 'modal-id'));
 const modalAlertMock = vi.hoisted(() => vi.fn());
@@ -267,13 +268,6 @@ installNewSessionScreenModelCommonModuleMocks({
             Dimensions: {
                 get: () => ({ width: 900, height: 800 }),
             },
-            InteractionManager: {
-                runAfterInteractions: (run: () => void) => {
-                    const task = { run, cancelled: false };
-                    interactionTasks.push(task);
-                    return { cancel: () => { task.cancelled = true; } };
-                },
-            },
             useWindowDimensions: () => ({ width: 900, height: 800 }),
         });
     },
@@ -367,7 +361,7 @@ vi.mock('@expo/vector-icons', () => ({
     Ionicons: 'Ionicons',
 }));
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     useIsFocused: () => true,
     useFocusEffect: (_fn: any) => {},
 }));
@@ -641,9 +635,14 @@ vi.mock('@/components/sessions/new/hooks/useSecretRequirementFlow', () => ({
 }));
 
 vi.mock('@/utils/timing/runAfterInteractionsWithFallback', () => ({
-    runAfterInteractionsWithFallback: (fn: () => void) => {
-        fn();
-        return undefined;
+    runAfterInteractionsWithFallback: (run: () => void) => {
+        if (!interactionScheduling.queued) {
+            run();
+            return () => {};
+        }
+        const task = { run, cancelled: false };
+        interactionTasks.push(task);
+        return () => { task.cancelled = true; };
     },
 }));
 
@@ -680,6 +679,7 @@ describe('useNewSessionScreenModel (installables)', () => {
         for (const key of Object.keys(routeParamsState)) delete routeParamsState[key];
         tempSessionDataState.value = null;
         interactionTasks.length = 0;
+        interactionScheduling.queued = false;
         applySettingsMock.mockClear();
         modalShowMock.mockClear();
         modalAlertMock.mockClear();
@@ -1832,6 +1832,7 @@ describe('useNewSessionScreenModel (installables)', () => {
         expect(applySettingsMock.mock.calls.some(([patch]) => Object.hasOwn(patch, 'lastUsedBackendTarget'))).toBe(false);
     });
     it.each(['backend', 'manual', 'profile'] as const)('keeps permission defaults current after queued profile work: %s', async (nextAction) => {
+        interactionScheduling.queued = true;
         const baseProfile = await configureDefaultProfile({ currentCompatible: true, defaultTargetKey: 'agent:codex' });
         const profile = {
             ...baseProfile,
@@ -1892,6 +1893,7 @@ describe('useNewSessionScreenModel (installables)', () => {
     });
 
     it('reads current same-profile permission metadata when queued work runs', async () => {
+        interactionScheduling.queued = true;
         const baseProfile = await configureDefaultProfile({ currentCompatible: true, defaultTargetKey: 'agent:codex' });
         const profile = { ...baseProfile, defaultPermissionModeByTargetKey: { 'agent:codex': 'read-only' } as const };
         settingsState.profiles = [profile];
@@ -1910,6 +1912,7 @@ describe('useNewSessionScreenModel (installables)', () => {
     });
 
     it('does not use permission defaults from an abandoned suspended render', async () => {
+        interactionScheduling.queued = true;
         const { useNewSessionPermissionModeState } = await import('./screenModel/useNewSessionPermissionModeState');
         const baseProfile = await configureDefaultProfile({ currentCompatible: true, defaultTargetKey: 'agent:codex' });
         const committedProfile = { ...baseProfile, defaultPermissionModeByTargetKey: { 'agent:codex': 'read-only' } as const };

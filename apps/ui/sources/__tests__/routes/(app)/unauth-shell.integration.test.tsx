@@ -135,7 +135,7 @@ vi.mock('@expo/vector-icons', () => ({
 vi.mock('@expo/vector-icons/Ionicons', () => ({
     default: (props: Record<string, unknown>) => React.createElement('Ionicons', props),
 }));
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     useIsFocused: () => true,
 }));
 

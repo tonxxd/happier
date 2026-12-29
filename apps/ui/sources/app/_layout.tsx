@@ -9,7 +9,7 @@ import {
     PUSH_NOTIFICATION_ANDROID_CHANNEL_IDS,
 } from '@happier-dev/protocol';
 import { AuthProvider, useAuth } from '@/auth/context/AuthContext';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/build/react-navigation/native/index';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';

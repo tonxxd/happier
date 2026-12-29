@@ -24,7 +24,7 @@ import {
  */
 export type WebViewBridgeMessenger = Readonly<{
     /** Attach to the surface's `<WebView ref=… />`. */
-    webViewRef: React.RefObject<WebView | null>;
+    webViewRef: React.RefObject<WebView<object> | null>;
     /**
      * Encodes `envelope` (chunking when needed) and posts it through the WebView.
      * Returns `false` (without posting) when the WebView ref is not yet attached.
@@ -66,7 +66,7 @@ function defaultCreateMessageId(): string {
 export function useWebViewBridgeMessenger(
     params: UseWebViewBridgeMessengerParams = {},
 ): WebViewBridgeMessenger {
-    const webViewRef = React.useRef<WebView | null>(null);
+    const webViewRef = React.useRef<WebView<object> | null>(null);
     const readyRef = React.useRef(false);
 
     const maxChunkBytes =

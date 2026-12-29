@@ -23,12 +23,6 @@ installNewSessionComponentsCommonModuleMocks({
                 OS: 'ios',
                 select: <T,>(values: { ios?: T; default?: T }) => values.ios ?? values.default,
             },
-            InteractionManager: {
-                runAfterInteractions: (cb: () => void) => {
-                    cb();
-                    return { cancel: () => undefined };
-                },
-            },
         });
     },
     text: () => createTextModuleMock({ translate: (key) => key }),
@@ -57,7 +51,7 @@ installNewSessionComponentsCommonModuleMocks({
     }),
 });
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     useFocusEffect: () => undefined,
 }));
 

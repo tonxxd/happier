@@ -20,10 +20,10 @@ const stylesheet = StyleSheet.create((theme) => ({
         backgroundColor: theme.colors.background.canvas,
     },
     camera: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
     },
     overlay: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         paddingHorizontal: 20,
         paddingTop: 18,
         paddingBottom: 18,

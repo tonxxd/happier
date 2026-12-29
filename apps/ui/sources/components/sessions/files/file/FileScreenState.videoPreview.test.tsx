@@ -28,7 +28,7 @@ vi.mock('@/text', async () => {
     const { createTextModuleMock } = await import('@/dev/testkit/mocks/text');
     return createTextModuleMock({ translate: (key) => key });
 });
-vi.mock('@react-navigation/native', () => ({ useIsFocused: () => media.focused }));
+vi.mock('expo-router/build/react-navigation/native/index', () => ({ useIsFocused: () => media.focused }));
 // Network transport boundaries; transfer routing, decryption and destination cleanup stay real.
 vi.mock('@/sync/api/session/apiSocket', () => ({ apiSocket: { sessionRPC: media.rpc, machineRPC: media.rpc } }));
 vi.mock('expo-video', () => ({

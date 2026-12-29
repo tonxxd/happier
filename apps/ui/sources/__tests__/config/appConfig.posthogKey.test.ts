@@ -1,7 +1,8 @@
-import { getConfig } from '@expo/config';
 import { describe, expect, it } from 'vitest';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { readExpoConfig } from '@/dev/testkit/readExpoConfig';
 
 const UI_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -22,7 +23,7 @@ function postHogKeyFor(env: Partial<Record<(typeof ENV_KEYS)[number], string>>):
     for (const key of ENV_KEYS) delete process.env[key];
     Object.assign(process.env, env);
     try {
-        const exp = getConfig(UI_DIR, { skipSDKVersionRequirement: true, isPublicConfig: true }).exp;
+        const exp = readExpoConfig(UI_DIR, { skipSDKVersionRequirement: true, isPublicConfig: true }).exp;
         return (exp.extra?.app as { postHogKey?: unknown } | undefined)?.postHogKey;
     } finally {
         for (const key of ENV_KEYS) {

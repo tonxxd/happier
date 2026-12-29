@@ -10,7 +10,7 @@ import type { Session } from '@/sync/domains/state/storageTypes';
 import { SESSION_ACTION_DELETE_ID, SESSION_ACTION_UNARCHIVE_ID } from '@/components/sessions/actions/sessionActionIds';
 
 vi.mock('@/text', () => createTextModuleMock({ translate: (key: string) => key }));
-vi.mock('@react-navigation/native', async () => {
+vi.mock('expo-router/build/react-navigation/native/index', async () => {
     const { createReactNavigationNativeMock } = await import('@/dev/testkit/mocks/reactNavigation');
     return createReactNavigationNativeMock();
 });

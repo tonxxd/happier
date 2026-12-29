@@ -26,7 +26,7 @@ vi.mock('@/components/ui/forms/dropdown/ContextMenu', () => ({
 }));
 
 vi.mock('react-native-gesture-handler', () => ({
-    Swipeable: (props: any) => React.createElement('Swipeable', props),
+    default: (props: any) => React.createElement('Swipeable', props),
 }));
 
 vi.mock('@/components/ui/text/Text', () => ({

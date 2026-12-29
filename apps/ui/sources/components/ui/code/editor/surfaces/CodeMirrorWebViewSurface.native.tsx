@@ -38,7 +38,7 @@ export const CodeMirrorWebViewSurface = React.forwardRef<CodeEditorHandle, CodeE
             theme.colors.text.tertiary,
         ],
     );
-    const webViewRef = React.useRef<WebView>(null);
+    const webViewRef = React.useRef<WebView<object>>(null);
     const readyRef = React.useRef(false);
     const pendingInitRef = React.useRef<null | { doc: string }>(null);
     const lastDocRef = React.useRef(props.value);

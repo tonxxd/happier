@@ -386,7 +386,7 @@ installSessionShellCommonModuleMocks({
   },
 });
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
   useFocusEffect: () => {},
   useIsFocused: () => true,
 }));

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type ColorValue } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { Typography } from '@/constants/Typography';
 import { Text } from '@/components/ui/text/Text';
@@ -9,7 +9,7 @@ import { Icon, type IconName } from '@/components/ui/icons/Icon';
 
 export type HeaderTitleWithActionProps = {
     title: string;
-    tintColor?: string;
+    tintColor?: ColorValue;
     actionLabel: string;
     actionIconName: IconName;
     actionColor?: string;
@@ -22,7 +22,8 @@ export const HeaderTitleWithAction = React.memo((props: HeaderTitleWithActionPro
     const styles = stylesheet;
     const { theme } = useUnistyles();
     const tintColor = props.tintColor ?? theme.colors.chrome.header.foreground;
-    const actionColor = props.actionColor ?? tintColor;
+    const actionColor = props.actionColor
+        ?? (typeof tintColor === 'string' ? tintColor : theme.colors.chrome.header.foreground);
 
     return (
         <View style={styles.container}>

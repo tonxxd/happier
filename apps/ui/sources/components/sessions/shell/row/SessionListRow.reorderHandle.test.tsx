@@ -86,7 +86,7 @@ vi.mock('react-native-gesture-handler', () => ({
     },
     GestureDetector: (props: { gesture: MockGesture; children: React.ReactNode }) =>
         React.createElement('GestureDetector', { gesture: props.gesture }, props.children),
-    Swipeable: 'Swipeable',
+    default: 'Swipeable',
 }));
 
 vi.mock('@/components/ui/forms/dropdown/DropdownMenu', () => ({

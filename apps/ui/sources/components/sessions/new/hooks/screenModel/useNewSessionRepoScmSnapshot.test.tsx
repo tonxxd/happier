@@ -30,7 +30,7 @@ vi.mock('@/scm/scmRepositoryService', async () => {
     };
 });
 
-vi.mock('@react-navigation/native', () => ({
+vi.mock('expo-router/build/react-navigation/native/index', () => ({
     useFocusEffect: (callback: () => void | (() => void)) => {
         focusEffectRunnerState.callback = callback;
     },

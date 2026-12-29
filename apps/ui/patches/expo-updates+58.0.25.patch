@@ -1,0 +1,90 @@
+diff --git a/node_modules/expo-updates/ios/EXUpdates/ReactDelegateHandler/ExpoUpdatesReactDelegateHandler.swift b/node_modules/expo-updates/ios/EXUpdates/ReactDelegateHandler/ExpoUpdatesReactDelegateHandler.swift
+--- a/node_modules/expo-updates/ios/EXUpdates/ReactDelegateHandler/ExpoUpdatesReactDelegateHandler.swift
++++ b/node_modules/expo-updates/ios/EXUpdates/ReactDelegateHandler/ExpoUpdatesReactDelegateHandler.swift
+@@ -104,19 +104,30 @@
+     // view hierarchy (e.g. inside a NavigationController). Replacing the window's root
+     // view controller would break the host app's navigation. Instead, find the view
+     // controller that owns the deferred view and replace its view in-place.
++    let window = getWindow()
+     if let deferredRootView = self.deferredRootView,
+       let owningViewController = findViewController(for: deferredRootView),
+-      owningViewController != getWindow().rootViewController {
++      owningViewController != window?.rootViewController {
+       owningViewController.view = rootView
+-    } else {
+-      let window = getWindow()
++    } else if let window {
+       let rootViewController = reactDelegate.createRootViewController()
+       rootViewController.view = rootView
+       window.rootViewController = rootViewController
+       window.makeKeyAndVisible()
++    } else {
++      // Updates can finish before a scene connects, or without a scene for
++      // notification actions. Complete the returned view in place so its
++      // retained controller can attach later; this handler still owns OTA selection.
++      guard let deferredRootView = self.deferredRootView else {
++        fatalError("Missing deferred root view during windowless updates startup")
++      }
++      deferredRootView.subviews.forEach { $0.removeFromSuperview() }
++      rootView.frame = deferredRootView.bounds
++      rootView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
++      deferredRootView.addSubview(rootView)
+     }
+ #else
+-    let window = getWindow()
++    guard let window = getWindow() else { fatalError("Cannot find the current window.") }
+     let rootViewController = reactDelegate.createRootViewController()
+     rootViewController.view = rootView
+     rootView.frame = window.frame
+@@ -178,15 +189,13 @@
+   }
+ #endif
+ 
+-  private func getWindow() -> UIWindow {
++  private func getWindow() -> UIWindow? {
+     #if os(macOS)
+     guard let window = NSApplication.shared.windows.first(where: { $0.isKeyWindow }) ?? NSApplication.shared.mainWindow else {
+       fatalError("Cannot find the current window.")
+     }
+     #else
+-    guard let window = UIApplication.shared.windows.filter(\.isKeyWindow).first ?? UIApplication.shared.delegate?.window as? UIWindow else {
+-      fatalError("Cannot find the current window.")
+-    }
++    let window = UIApplication.shared.windows.filter(\.isKeyWindow).first ?? UIApplication.shared.delegate?.window as? UIWindow
+     #endif
+     return window
+   }
+diff --git a/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt b/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt
+--- a/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt
++++ b/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt
+@@ -66,7 +66,7 @@
+   private fun resetAndIncrementRestartCount() {
+     state = UpdatesStateValue.Idle
+     context = context.resetCopyWithIncrementedRestartCountAndSequenceNumber()
+-    logger.info("Updates state change: reset, context = ${context.json}")
++    logger.info("Updates state change: reset, context = ${context.json - manifestKeys}")
+     sendContextToJS()
+   }
+ 
+@@ -97,7 +97,7 @@
+       val previousProgress = context.downloadProgress
+       context = reduceContext(context, event)
+       if (event !is UpdatesStateEvent.DownloadProgress) {
+-        logger.info("Updates state change: ${event.type}, context = ${context.json}")
++        logger.info("Updates state change: ${event.type}, context = ${context.json - manifestKeys}")
+       }
+       UpdatesControllerRegistry.controller?.get()?.let {
+         if (it is EnabledUpdatesController) {
+@@ -165,6 +165,12 @@
+ 
+   companion object {
+     /**
++     * A manifest lists every asset (hundreds of KB) and stays in the context after an update check.
++     * Keep it out of the persistent log, which the next start reads into memory as a whole.
++     */
++    private val manifestKeys = setOf("latestManifest", "downloadedManifest")
++
++    /**
+      For a particular machine state, only certain events may be processed.
+      */
+     val updatesStateAllowedEvents: Map<UpdatesStateValue, Set<UpdatesStateEventType>> = mapOf(

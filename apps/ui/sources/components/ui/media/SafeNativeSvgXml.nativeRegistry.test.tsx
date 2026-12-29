@@ -48,17 +48,19 @@ it('parses a native SVG preview after the public SVG components have registered'
         const transformed = transformSync(readFileSync(filename, 'utf8'), {
             filename, babelrc: false, configFile: false,
             plugins: [
-                isTypeScript
-                    ? [appRequire.resolve('@babel/plugin-transform-typescript'), { isTSX: true, allExtensions: true }]
-                    : appRequire.resolve('@babel/plugin-transform-flow-strip-types'),
+                // React Native's Flow sources need the parser Expo's own preset uses.
+                ...(isTypeScript
+                    ? [[appRequire.resolve('@babel/plugin-transform-typescript'), { isTSX: true, allExtensions: true }]]
+                    : [createRequire(appRequire.resolve('babel-preset-expo/package.json')).resolve('flow-parser/babel-plugin'), appRequire.resolve('@babel/plugin-transform-flow-strip-types')]),
                 appRequire.resolve('@babel/plugin-transform-react-jsx'),
                 appRequire.resolve('@babel/plugin-transform-modules-commonjs'),
             ],
         });
         if (!transformed?.code) throw new Error(`Cannot compile ${filename}`);
         const localRequire = (request: string): unknown => {
-            if (request === 'react-native') return native;
-            if (request === 'react-native/Libraries/Utilities/codegenNativeComponent') return load(codegenPath);
+            if (request === 'react-native') {
+                return { ...native, codegenNativeComponent: (load(codegenPath) as { default: unknown }).default };
+            }
             if (request === 'react-native/Libraries/Utilities/codegenNativeCommands') return { __esModule: true, default: () => ({}) };
             if (request === 'react-native-svg') return load(join(svgRoot, svgPackage['react-native']));
             if (request.startsWith('react-native-svg/')) return load(appRequire.resolve(request));

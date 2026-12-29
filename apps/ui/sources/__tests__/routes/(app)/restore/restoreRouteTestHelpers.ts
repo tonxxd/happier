@@ -59,7 +59,7 @@ export function installRestoreRouteCommonModuleMocks(
         return createReactNativeWebMock();
     });
 
-    vi.mock('@react-navigation/native', async () => {
+    vi.mock('expo-router/build/react-navigation/native/index', async () => {
         if (restoreRouteTestState.options.reactNavigation) {
             return await restoreRouteTestState.options.reactNavigation();
         }

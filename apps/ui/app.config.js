@@ -116,7 +116,7 @@ const expoBuildPropertiesPlugin = [
         },
         ios: {
             buildReactNativeFromSource: true,
-            deploymentTarget: "16.0",
+            deploymentTarget: "16.4",
         },
     },
 ];
@@ -304,7 +304,6 @@ const baseExpoConfig = {
         icon: "./sources/assets/images/icon.png",
         scheme: resolvedScheme,
         userInterfaceStyle: "automatic",
-        newArchEnabled: true,
         notification: {
             icon: "./sources/assets/images/icon-notification.png",
             iosDisplayInForeground: true
@@ -355,7 +354,6 @@ const baseExpoConfig = {
             blockedPermissions: [
                 "android.permission.ACTIVITY_RECOGNITION"
             ],
-            edgeToEdgeEnabled: true,
             package: androidPackage,
             googleServicesFile: "./google-services.json",
             intentFilters: appEnvironmentConfig.enableAssociatedDomains ? [
@@ -464,7 +462,6 @@ const baseExpoConfig = {
             // The eight app icons (Appearance › App icon); the list lives in appIcons.json.
             require("./plugins/withAppIcons.js"),
             require("./plugins/withIosPodDeploymentTargetFloor.js"),
-            require("./plugins/withIosSceneLifecycle.js"),
         ],
         updates: updatesConfig,
         ...(devClientSilentLaunch === true && !iosMemoryProfilingRuntime ? { developmentClient: { silentLaunch: true } } : {}),

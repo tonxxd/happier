@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Platform, Pressable } from 'react-native';
+import { Platform, Pressable, type ColorValue } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { useUnistyles } from 'react-native-unistyles';
 
@@ -8,9 +8,10 @@ import { t } from '@/text';
 import { safeRouterBack } from '@/utils/navigation/safeRouterBack';
 
 export const HeaderBackButton = React.memo(function HeaderBackButton(props: Readonly<{
-    tintColor: string;
+    tintColor: ColorValue;
     onPress: () => void;
 }>) {
+    const { theme } = useUnistyles();
     return (
         <Pressable
             onPress={props.onPress}
@@ -21,7 +22,7 @@ export const HeaderBackButton = React.memo(function HeaderBackButton(props: Read
             <Icon
                 name={Platform.OS === 'ios' ? 'caret-left' : 'arrow-left'}
                 size={24}
-                color={props.tintColor}
+                color={typeof props.tintColor === 'string' ? props.tintColor : theme.colors.chrome.header.foreground}
             />
         </Pressable>
     );

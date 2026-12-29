@@ -7,7 +7,8 @@ import type * as React from 'react';
 export const Platform = {
     // Match the shape used by `expo-localization` on web/Node.
     isDOMAvailable: typeof window !== 'undefined' && typeof document !== 'undefined',
-    OS: 'node',
+    // The bundler sets `EXPO_OS`; a suite that runs an Expo package for one platform stubs it.
+    get OS(): string { return process.env.EXPO_OS ?? 'node'; },
     select: <T,>(specifics: Record<string, T> & { default?: T }) =>
         (specifics as any).node ?? (specifics as any).default,
 } as const;

@@ -6,10 +6,14 @@ const { nativeGetRandomValues } = vi.hoisted(() => ({
     nativeGetRandomValues: vi.fn((bytes: Uint8Array) => bytes.fill(0xa5)),
 }));
 
-// Vite can load the SDK source with its extensionless imports. Only its native module is stubbed.
-vi.mock('expo-crypto', () => import('expo-crypto/src/Crypto'));
-vi.mock('expo-crypto/src/ExpoCrypto', () => ({
-    default: { getRandomValues: nativeGetRandomValues },
+// Expo Crypto's own JavaScript stays real. Only its native module is stubbed.
+vi.mock('expo', () => ({
+    NativeModule: class {},
+    requireNativeModule: () => ({
+        getRandomValues: nativeGetRandomValues,
+        EncryptionKey: class {},
+        SealedData: class {},
+    }),
 }));
 
 afterEach(() => {
