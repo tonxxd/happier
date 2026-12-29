@@ -17,6 +17,8 @@ export const ESCAPE_LAYER_PRIORITIES = {
     popover: 400,
     commandPalette: 500,
     modal: 600,
+    // A running recording is thrown away before Escape closes the dialog its composer is in.
+    dictation: 700,
 } as const;
 
 export const ESCAPE_KEY_BLOCKER_PRIORITIES = {

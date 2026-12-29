@@ -63,7 +63,6 @@ function buildDefaultOverlayLayerFixture(): AgentInputOverlayLayerProps {
         actionMenuAnchorRef: sharedRef,
         onActionMenuRequestClose: () => {},
         actionMenuActions: [],
-        maxWidthCap: 720,
 
         showAgentPicker: false,
         hasAgentPickerOptions: false,

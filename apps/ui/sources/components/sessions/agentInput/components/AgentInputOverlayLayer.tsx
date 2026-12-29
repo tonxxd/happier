@@ -184,7 +184,6 @@ export function AgentInputOverlayLayer(props: Readonly<{
     actionMenuAnchorRef: React.RefObject<View | null>;
     onActionMenuRequestClose: () => void;
     actionMenuActions: React.ComponentProps<typeof AgentInputActionMenuPopoverContent>['actionMenuActions'];
-    maxWidthCap: number;
 
     showAgentPicker: boolean;
     hasAgentPickerOptions: boolean;
@@ -275,7 +274,7 @@ export function AgentInputOverlayLayer(props: Readonly<{
             ),
             onRequestClose: props.onActionMenuRequestClose,
             maxHeightCap: 400,
-            maxWidthCap: props.maxWidthCap,
+            maxWidthCap: 420,
             scrollEnabled: true,
             keyboardShouldPersistTaps: 'always',
             edgeFades: { top: true, bottom: true, size: 28 },

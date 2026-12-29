@@ -4,6 +4,7 @@ import { act } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createDeferred, renderScreen } from '@/dev/testkit';
+import { dispatchEscapeToLayerStack, ESCAPE_LAYER_PRIORITIES, registerEscapeLayer } from '@/keyboard/escape';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -99,6 +100,24 @@ describe('AgentInputDictationButton', () => {
         await act(async () => { response.resolve({ ok: true, json: async () => ({ text: ' Fix the login bug. ' }) }); });
         expect(onTranscript).toHaveBeenCalledWith('Fix the login bug.');
         expect(button().props.accessibilityLabel).toBe('settingsVoice.dictation.start');
+    });
+
+    it('throws the recording away on Escape, ahead of whatever else Escape would close', async () => {
+        const closeDialog = vi.fn();
+        const unregister = registerEscapeLayer({ priority: ESCAPE_LAYER_PRIORITIES.modal, allowEditableTarget: true, onEscape: closeDialog });
+        const { button, onTranscript, press } = await renderButton();
+        await press();
+
+        await act(async () => { dispatchEscapeToLayerStack({ key: 'Escape' }); });
+        expect(button().props.accessibilityLabel).toBe('settingsVoice.dictation.start');
+        expect(boundary.recorderStop).toHaveBeenCalledTimes(1);
+        expect(boundary.fetch).not.toHaveBeenCalled();
+        expect(onTranscript).not.toHaveBeenCalled();
+        expect(closeDialog).not.toHaveBeenCalled();
+
+        await act(async () => { dispatchEscapeToLayerStack({ key: 'Escape' }); });
+        expect(closeDialog).toHaveBeenCalledTimes(1);
+        unregister();
     });
 
     it('opens the speech-to-text settings when no server is set', async () => {

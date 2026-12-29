@@ -6,6 +6,7 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
 import { Icon } from '@/components/ui/icons/Icon';
 import { hapticsLight } from '@/components/ui/theme/haptics';
+import { ESCAPE_LAYER_PRIORITIES, useEscapeLayer } from '@/keyboard/escape';
 import { Modal } from '@/modal';
 import { storage } from '@/sync/domains/state/storage';
 import { t } from '@/text';
@@ -30,6 +31,7 @@ function reportFailure(errorCode: string): void {
 
 /**
  * Speech to text for the composer. Tap to record, tap again to turn it into text at the cursor.
+ * Escape throws the recording away.
  * It uses the speech-to-text server from Dictation settings whatever model or voice mode is selected,
  * and never sends anything by itself.
  */
@@ -124,6 +126,18 @@ export const AgentInputDictationButton = React.memo(function AgentInputDictation
         onRecordingChange?.(true);
         return () => onRecordingChange?.(false);
     }, [onRecordingChange, recording]);
+    useEscapeLayer({
+        priority: ESCAPE_LAYER_PRIORITIES.dictation,
+        enabled: recording,
+        allowEditableTarget: true,
+        onEscape: () => {
+            const discarded = recordingRef.current;
+            if (!discarded) return false;
+            recordingRef.current = null;
+            setPhase('idle');
+            fireAndForget(discarded.stop(), { tag: 'AgentInputDictationButton.discard' });
+        },
+    });
     const busy = phase === 'starting' || phase === 'transcribing';
     // A recording that is already running can always be stopped.
     const disabled = busy || (props.disabled === true && !recording);

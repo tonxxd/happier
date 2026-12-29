@@ -391,7 +391,13 @@ describe('AgentInput (action menu popover props)', () => {
                 />);
 
         expect(screen.findByTestId('agent-input-permission-chip')).toBeNull();
-        await openPermissionsFromMenu(screen);
+        await screen.pressByTestIdAsync('agent-input-action-menu-button');
+        // A menu of short rows does not stretch across a desktop window.
+        expect(getCapturedPopoverProps()?.open).toBe(true);
+        expect(getCapturedPopoverProps()?.maxWidthCap).toBe(420);
+        act(() => {
+            getCapturedActionMenuActions().find((action) => action.id === 'permission')?.onPress?.();
+        });
 
         const popoverProps: CapturedPopoverProps | null = captured.last;
         expect(popoverProps?.open).toBe(true);

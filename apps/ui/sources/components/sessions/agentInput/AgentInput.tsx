@@ -3355,7 +3355,6 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                     actionMenuAnchorRef={actionMenuAnchorRef}
                     onActionMenuRequestClose={closeActionMenu}
                     actionMenuActions={actionMenuActions}
-                    maxWidthCap={layout.maxWidth}
                     showAgentPicker={showAgentPicker}
                     hasAgentPickerOptions={hasAgentPickerOptions}
                     agentPickerAnchor={agentPickerAnchor}
