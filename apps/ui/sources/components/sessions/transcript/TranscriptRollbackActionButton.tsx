@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Platform, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import { useUnistyles } from 'react-native-unistyles';
 import { ActivitySpinner } from '@/components/ui/feedback/ActivitySpinner';
 
@@ -14,6 +14,7 @@ import { t } from '@/text';
 import type { SessionRollbackTarget } from '@happier-dev/protocol';
 import { Icon } from '@/components/ui/icons/Icon';
 import { RowActionDeferredIcon } from '@/components/sessions/transcript/messageActions/RowActionRevealSlot';
+import { resolveMessageActionHitSlop } from '@/components/sessions/transcript/messageActions/messageActionHitSlop';
 
 export const TranscriptRollbackActionButton = React.memo((props: {
     sessionId: string;
@@ -38,7 +39,7 @@ export const TranscriptRollbackActionButton = React.memo((props: {
         () => createDefaultActionExecutor({ resolveServerIdForSessionId: resolveServerIdForSessionIdFromLocalCache }),
         [],
     );
-    const hitSlop = Platform.OS === 'web' ? undefined : 15;
+    const hitSlop = resolveMessageActionHitSlop();
 
     const readInnerOkError = React.useCallback((value: unknown): { ok: boolean; errorMessage?: string } | null => {
         if (!value || typeof value !== 'object') return null;

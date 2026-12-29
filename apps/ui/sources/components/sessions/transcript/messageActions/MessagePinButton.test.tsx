@@ -168,6 +168,6 @@ describe('MessagePinButton', () => {
             />,
         );
 
-        expect(screen.findByTestId('message-pin')?.props.hitSlop).toBe(15);
+        expect(screen.findByTestId('message-pin')?.props.hitSlop).toEqual({ top: 15, bottom: 15, left: 3, right: 3 });
     });
 });

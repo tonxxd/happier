@@ -95,7 +95,7 @@ describe('MessageView (copy button hitSlop)', () => {
                 (node: any) => node.type === 'Pressable' && node.props?.testID === 'transcript-message-select:m1',
             );
             expect(selectButtons).toHaveLength(1);
-            expect(selectButtons[0].props.hitSlop).toBe(15);
+            expect(selectButtons[0].props.hitSlop).toEqual({ top: 15, bottom: 15, left: 3, right: 3 });
 
             await act(async () => {
                 selectButtons[0].props.onPress?.({} as never);

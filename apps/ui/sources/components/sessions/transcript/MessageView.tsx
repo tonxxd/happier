@@ -97,6 +97,7 @@ import { TranscriptCollapsible } from '@/components/sessions/transcript/motion/T
 import { mayHaveSuggestedReplies } from '@/components/sessions/transcript/suggestedReplies';
 import { Icon, ICON_SIZE } from '@/components/ui/icons/Icon';
 import { getSessionDisplayTitle } from '@/utils/sessions/sessionUtils';
+import { resolveMessageActionHitSlop } from '@/components/sessions/transcript/messageActions/messageActionHitSlop';
 
 type StreamSegmentStateForRendering = 'streaming' | 'complete' | 'interrupted';
 const FAIL_CLOSED_TRANSCRIPT_INTERACTION = deriveTranscriptInteraction({ kind: 'public' });
@@ -1547,7 +1548,7 @@ function ForkMessageButton(props: {
   const router = useRouter();
   const navigateToSession = useNavigateToSession();
   const sessionForkSupportSource = props.forkCommon.sessionForkSupportSource;
-  const hitSlop = Platform.OS === 'web' ? undefined : 15;
+  const hitSlop = resolveMessageActionHitSlop();
   const executionRunsEnabled = props.forkCommon.executionRunsEnabled;
   const agentSwitchingEnabled = props.forkCommon.agentSwitchingEnabled;
   const sessionReplayEnabled = props.forkCommon.sessionReplayEnabled;
@@ -1640,7 +1641,7 @@ function CopyMessageButton(props: { markdown: string; testID?: string; invertedA
   const { theme } = useUnistyles();
   const { markCopied, isCopied, clearCopiedFeedback } = useTemporaryCopyFeedback();
   const copied = isCopied();
-  const hitSlop = Platform.OS === 'web' ? undefined : 15;
+  const hitSlop = resolveMessageActionHitSlop();
 
   const markdown = props.markdown || '';
   const isCopyable = markdown.trim().length > 0;

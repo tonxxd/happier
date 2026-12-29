@@ -153,13 +153,13 @@ describe('SelectMessageButton', () => {
     it('uses the same native hitSlop contract as transcript action buttons', async () => {
         const screen = await renderButton();
 
-        expect(findPressableByTestId(screen, 'select-m1').props.hitSlop).toBe(15);
+        expect(findPressableByTestId(screen, 'select-m1').props.hitSlop).toEqual({ top: 15, bottom: 15, left: 3, right: 3 });
     });
 
     it('enlarges the bottom action affordance only while selection mode is active', async () => {
         const screen = await renderButton();
 
-        expect(findPressableByTestId(screen, 'select-m1').props.hitSlop).toBe(15);
+        expect(findPressableByTestId(screen, 'select-m1').props.hitSlop).toEqual({ top: 15, bottom: 15, left: 3, right: 3 });
         expect(screen.findByType('Icon').props.size).toBe(12);
 
         await act(async () => {

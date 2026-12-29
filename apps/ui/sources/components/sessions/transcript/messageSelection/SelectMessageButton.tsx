@@ -9,8 +9,8 @@ import { formatMessageSelectionRowAccessibilityLabel } from './messageSelectionA
 import { useOptionalTranscriptSelectionActions, useOptionalTranscriptSelectionRow } from './TranscriptMessageSelectionContext';
 import { Icon } from '@/components/ui/icons/Icon';
 import { RowActionDeferredIcon } from '@/components/sessions/transcript/messageActions/RowActionRevealSlot';
+import { resolveMessageActionHitSlop } from '@/components/sessions/transcript/messageActions/messageActionHitSlop';
 
-const TRANSCRIPT_SELECT_ACTION_HIT_SLOP = 15;
 const TRANSCRIPT_SELECT_MODE_HIT_SLOP = 22;
 const TRANSCRIPT_SELECT_ACTION_ICON_SIZE = 12;
 const TRANSCRIPT_SELECT_MODE_ICON_SIZE = 18;
@@ -35,9 +35,9 @@ export function SelectMessageButton(props: Readonly<{
     if (!actions || !props.enabled || !visible) return null;
 
     const isSelectionToggle = row.isSelectionMode;
-    const hitSlop = Platform.OS === 'web'
-        ? undefined
-        : (isSelectionToggle ? TRANSCRIPT_SELECT_MODE_HIT_SLOP : TRANSCRIPT_SELECT_ACTION_HIT_SLOP);
+    const hitSlop = isSelectionToggle && Platform.OS !== 'web'
+        ? TRANSCRIPT_SELECT_MODE_HIT_SLOP
+        : resolveMessageActionHitSlop();
     const iconName = isSelectionToggle
         ? (row.isPartiallySelected ? 'minus-square' : row.isSelected ? 'check-square' : 'square')
         : 'check-circle';

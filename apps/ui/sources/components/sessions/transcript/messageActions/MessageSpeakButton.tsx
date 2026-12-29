@@ -13,6 +13,7 @@ import { primeWebAudioPlayback } from '@/voice/output/webAudioContext';
 import { fireAndForget } from '@/utils/system/fireAndForget';
 
 import { RowActionDeferredIcon } from './RowActionRevealSlot';
+import { resolveMessageActionHitSlop } from '@/components/sessions/transcript/messageActions/messageActionHitSlop';
 
 /**
  * Reads one message aloud with the TTS provider chosen in voice settings. It only appears when a
@@ -49,7 +50,7 @@ export function MessageSpeakButton(props: Readonly<{
             onPress={handlePress}
             onHoverIn={props.onHoverIn}
             onHoverOut={props.onHoverOut}
-            hitSlop={Platform.OS === 'web' ? undefined : 15}
+            hitSlop={resolveMessageActionHitSlop()}
             accessibilityRole="button"
             accessibilityLabel={playing ? t('message.stopReadAloudA11y') : t('message.readAloudA11y')}
             style={({ pressed }) => [

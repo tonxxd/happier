@@ -10,6 +10,7 @@ import { buildSessionMessagePinAtPressTime, type MessagePinAvailability } from '
 import { ICON_SIZE } from '@/components/ui/icons/Icon';
 
 import { RowActionDeferredIcon } from './RowActionRevealSlot';
+import { resolveMessageActionHitSlop } from '@/components/sessions/transcript/messageActions/messageActionHitSlop';
 
 export function MessagePinButton(props: Readonly<{
     availability: MessagePinAvailability;
@@ -23,7 +24,7 @@ export function MessagePinButton(props: Readonly<{
     if (props.availability.status !== 'available' || !props.onTogglePin) return null;
 
     const { pinTarget, pinned } = props.availability;
-    const hitSlop = Platform.OS === 'web' ? undefined : 15;
+    const hitSlop = resolveMessageActionHitSlop();
     const iconColor = pinned ? theme.colors.state.active.foreground : theme.colors.text.secondary;
     const label = pinned
         ? t('session.transcriptNavigation.unpinMessageA11y')
