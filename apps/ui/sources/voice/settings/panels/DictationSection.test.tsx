@@ -50,4 +50,30 @@ describe('DictationSection', () => {
     expect(voice.providerId).toBe(voiceSettingsDefaults.providerId);
     expect(voice.adapters.local_conversation.stt.provider).toBe(voiceSettingsDefaults.adapters.local_conversation.stt.provider);
   });
+
+  it('opens the server address prompt with the saved address, so confirming it unchanged keeps it', async () => {
+    const { DictationSection } = await import('./DictationSection');
+    const { stt } = voiceSettingsDefaults.adapters.local_conversation;
+    let voice: VoiceSettings = {
+      ...voiceSettingsDefaults,
+      adapters: {
+        ...voiceSettingsDefaults.adapters,
+        local_conversation: {
+          ...voiceSettingsDefaults.adapters.local_conversation,
+          stt: { ...stt, openaiCompat: { ...stt.openaiCompat, baseUrl: 'https://speech.example' } },
+        },
+      },
+    };
+    function Host() {
+      const [value, setValue] = React.useState(voice);
+      voice = value;
+      return <DictationSection voice={value} setVoice={setValue} />;
+    }
+    const screen = await renderScreen(<Host />);
+    boundary.prompt.mockImplementation(async (_title: string, _message: string, options?: { defaultValue?: string }) => options?.defaultValue ?? '');
+
+    await act(async () => { screen.findByProps({ title: 'settingsVoice.local.sttBaseUrl' }).props.onPress(); });
+
+    expect(voice.adapters.local_conversation.stt.openaiCompat.baseUrl).toBe('https://speech.example');
+  });
 });

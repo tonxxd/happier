@@ -24,6 +24,3 @@ export const GestureDetector = 'GestureDetector';
 export const ScrollView = 'GestureHandlerScrollView';
 
 export const GestureHandlerRootView = 'GestureHandlerRootView';
-
-/** Default export of `react-native-gesture-handler/ReanimatedSwipeable`. */
-export default 'Swipeable';

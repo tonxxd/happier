@@ -9,13 +9,6 @@ import { createSessionItemTestRowModel, installSessionShellCommonModuleMocks } f
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let uiFontScale = 1;
 
-vi.mock('react-native-reanimated', () => ({}));
-
-vi.mock('react-native-gesture-handler', () => ({
-    default: (props: any) => React.createElement('Swipeable', props),
-    GestureDetector: (props: any) => React.createElement('GestureDetector', props, props.children),
-}));
-
 vi.mock('@expo/vector-icons', () => ({
     Ionicons: 'Ionicons',
     Octicons: 'Octicons',

@@ -2,6 +2,7 @@ import React from 'react';
 import { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SwipeActionRow } from '@/components/ui/lists/SwipeActionRow';
 import { createSessionFixture, pressTestInstanceAsync, renderScreen, standardCleanup } from '@/dev/testkit';
 import { createSessionItemTestRowModel, installSessionShellCommonModuleMocks } from './sessionShellTestHelpers';
 import {
@@ -11,12 +12,6 @@ import {
 import { SESSION_ACTION_PIN_ID, SESSION_ACTION_RENAME_ID, SESSION_ACTION_UNPIN_ID } from '@/components/sessions/actions/sessionActionIds';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-
-vi.mock('react-native-reanimated', () => ({}));
-
-vi.mock('react-native-gesture-handler', () => ({
-    default: (props: any) => React.createElement('Swipeable', props),
-}));
 
 vi.mock('@/components/ui/forms/dropdown/DropdownMenu', () => ({
     DropdownMenu: (props: any) => React.createElement('DropdownMenu', props),
@@ -647,7 +642,7 @@ describe('SessionItem context menu press suppression', () => {
             />,
         );
 
-        expect(screen.tree.root.findAllByType('Swipeable' as React.ElementType)).toHaveLength(0);
+        expect(screen.tree.root.findAllByType(SwipeActionRow)).toHaveLength(0);
     });
 
     it('pins and unpins an Android session from its long-press menu without navigating', async () => {

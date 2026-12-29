@@ -46,10 +46,6 @@ vi.mock('react-native-reanimated', async () => {
     return createReanimatedModuleMock();
 });
 
-vi.mock('react-native-gesture-handler', () => ({
-    default: 'Swipeable',
-}));
-
 vi.mock('@expo/vector-icons', () => ({
     Ionicons: 'Ionicons',
     Octicons: 'Octicons',

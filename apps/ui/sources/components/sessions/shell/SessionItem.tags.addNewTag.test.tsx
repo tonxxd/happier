@@ -8,12 +8,6 @@ import { createSessionItemTestRowModel, installSessionShellCommonModuleMocks } f
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock('react-native-reanimated', () => ({}));
-
-vi.mock('react-native-gesture-handler', () => ({
-    default: (props: any) => React.createElement('Swipeable', props),
-}));
-
 vi.mock('@/components/ui/forms/dropdown/DropdownMenu', () => ({
     DropdownMenu: (props: any) => React.createElement('DropdownMenu', props),
 }));

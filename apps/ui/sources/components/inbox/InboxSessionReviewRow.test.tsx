@@ -2,6 +2,7 @@ import * as React from 'react';
 import renderer from 'react-test-renderer';
 import { Platform } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
+import { SwipeActionRow } from '@/components/ui/lists/SwipeActionRow';
 import { createSessionFixture, renderScreen } from '@/dev/testkit';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -20,12 +21,6 @@ vi.mock('react-native', async () => {
         },
     };
 });
-
-vi.mock('react-native-gesture-handler', () => ({
-    default: React.forwardRef(({ children, ...props }: any, _ref) => (
-        React.createElement('Swipeable', props, children)
-    )),
-}));
 
 vi.mock('react-native-unistyles', async () => {
     const { createUnistylesMock } = await import('@/dev/testkit/mocks/unistyles');
@@ -121,7 +116,7 @@ describe('InboxSessionReviewRow', () => {
             />,
         )).tree;
 
-        const swipeable = tree.root.findByType('Swipeable');
+        const swipeable = tree.root.findByType(SwipeActionRow);
         let action!: renderer.ReactTestRenderer;
         await renderer.act(async () => {
             action = renderer.create(swipeable.props.renderRightActions());
@@ -150,7 +145,7 @@ describe('InboxSessionReviewRow', () => {
             />,
         )).tree;
 
-        const swipeable = tree.root.findByType('Swipeable');
+        const swipeable = tree.root.findByType(SwipeActionRow);
         let action!: renderer.ReactTestRenderer;
         await renderer.act(async () => {
             action = renderer.create(swipeable.props.renderRightActions());
@@ -230,7 +225,7 @@ describe('InboxSessionReviewRow', () => {
         item.props.onPress();
         expect(onOpen).toHaveBeenCalledOnce();
 
-        const swipeable = tree.root.findByType('Swipeable');
+        const swipeable = tree.root.findByType(SwipeActionRow);
         let action!: renderer.ReactTestRenderer;
         await renderer.act(async () => {
             action = renderer.create(swipeable.props.renderRightActions());
@@ -341,7 +336,7 @@ describe('InboxSessionReviewRow', () => {
         expect(item.props.density).toBe('compact');
         expect(item.props.detail).toBeUndefined();
         expect(item.props.rightElement).toBeNull();
-        expect(tree.root.findAllByType('Swipeable')).toHaveLength(0);
+        expect(tree.root.findAllByType(SwipeActionRow)).toHaveLength(0);
         item.props.onPress();
         expect(onOpen).toHaveBeenCalledOnce();
     });

@@ -8,18 +8,11 @@ import { createSessionItemTestRowModel, installSessionShellCommonModuleMocks } f
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock('react-native-reanimated', () => ({}));
-
 vi.mock('@/components/ui/forms/dropdown/DropdownMenu', () => ({
     DropdownMenu: (props: any) => React.createElement('DropdownMenu', props),
 }));
 
 const mockGesture = { type: 'pan' };
-vi.mock('react-native-gesture-handler', () => ({
-    default: 'Swipeable',
-    GestureDetector: (props: any) => React.createElement('GestureDetector', { gesture: props.gesture }, props.children),
-}));
-
 installSessionShellCommonModuleMocks({
     reactNative: async () => {
         const { createReactNativeWebMock } = await import('@/dev/testkit/mocks/reactNative');

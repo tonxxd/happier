@@ -9,7 +9,6 @@ import { createSessionItemTestRowModel, installSessionShellCommonModuleMocks } f
 
 const confirmDeleteDraft = vi.hoisted(() => vi.fn(async () => true));
 
-vi.mock('react-native-reanimated', () => ({}));
 installSessionShellCommonModuleMocks({
     reactNative: async () => {
         const { createReactNativeWebMock } = await import('@/dev/testkit/mocks/reactNative');
@@ -60,7 +59,6 @@ installSessionShellCommonModuleMocks({
 vi.mock('@/components/ui/forms/dropdown/DropdownMenu', () => ({
     DropdownMenu: (props: Record<string, unknown>) => React.createElement('DropdownMenu', props),
 }));
-vi.mock('react-native-gesture-handler', () => ({ Swipeable: 'Swipeable' }));
 vi.mock('@/utils/sessions/sessionUtils', () => ({
     getSessionName: () => 'Session',
     getSessionSubtitle: () => '/workspace/project',
