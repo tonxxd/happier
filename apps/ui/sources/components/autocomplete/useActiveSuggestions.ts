@@ -21,11 +21,54 @@ import type { AutocompleteSuggestion } from './autocompleteTypes';
  *   full duration of its slowest kind before the next keystroke even started.
  */
 export type ActiveSuggestionsHandler =
-    (query: string, signal: AbortSignal) => Promise<AutocompleteSuggestion[]>;
+    (
+        query: string,
+        signal: AbortSignal,
+        /** Shows what is ready while slower rows are still being looked up. */
+        publish: (rows: AutocompleteSuggestion[]) => void,
+    ) => Promise<AutocompleteSuggestion[]>;
 
 interface SuggestionOptions {
     autoSelectFirst?: boolean; // If true, automatically select first item when suggestions appear
     wrapAround?: boolean;      // If true, wrap around when reaching top/bottom
+}
+
+type ActiveSuggestionsState = Readonly<{
+    query: string | null;
+    suggestions: AutocompleteSuggestion[];
+    selected: number;
+    /** The candidate the user explicitly moved onto, or null while the highlight is automatic. */
+    pinnedKey: string | null;
+}>;
+
+function applySuggestions(
+    prev: ActiveSuggestionsState,
+    nextQuery: string,
+    suggestions: AutocompleteSuggestion[],
+    autoSelectFirst: boolean,
+): ActiveSuggestionsState {
+    // The user's pick follows the candidate across every settlement,
+    // including the keystroke that changed the query (D-11/INV-6).
+    if (prev.pinnedKey !== null) {
+        const nextIndex = suggestions.findIndex((s) => s.key === prev.pinnedKey);
+        if (nextIndex !== -1) {
+            // The same candidate, wherever the sections moved it to.
+            return { query: nextQuery, suggestions, selected: nextIndex, pinnedKey: prev.pinnedKey };
+        }
+    }
+
+    // Nothing pinned, or the pinned candidate is gone. Within one query the
+    // previous position is still meaningful (a section shrank underneath the
+    // highlight); across a query change it is not, so the list restarts at the
+    // best match.
+    const previousSelected = prev.query === nextQuery ? prev.selected : -1;
+    const clampedSelection = Math.min(previousSelected, suggestions.length - 1);
+    return {
+        query: nextQuery,
+        suggestions,
+        selected: clampedSelection < 0 && suggestions.length > 0 && autoSelectFirst ? 0 : clampedSelection,
+        pinnedKey: null
+    };
 }
 
 export function useActiveSuggestions(
@@ -39,13 +82,7 @@ export function useActiveSuggestions(
     } = options;
 
     // State for suggestions
-    const [state, setState] = React.useState<{
-        query: string | null;
-        suggestions: AutocompleteSuggestion[];
-        selected: number,
-        /** The candidate the user explicitly moved onto, or null while the highlight is automatic. */
-        pinnedKey: string | null,
-    }>({
+    const [state, setState] = React.useState<ActiveSuggestionsState>({
         query: null,
         suggestions: [],
         selected: -1,
@@ -93,42 +130,20 @@ export function useActiveSuggestions(
             }
             const controller = new AbortController();
             inFlightRef.current = controller;
+            const show = (suggestions: AutocompleteSuggestion[]) => {
+                // A superseded query never reaches state, even if its work completed.
+                if (controller.signal.aborted || activeSyncRef.current !== ownSync) return;
+                setState((prev) => applySuggestions(prev, nextQuery, suggestions, autoSelectFirst));
+            };
             let suggestions: AutocompleteSuggestion[];
             try {
-                suggestions = await handler(nextQuery, controller.signal);
+                suggestions = await handler(nextQuery, controller.signal, show);
             } finally {
                 if (inFlightRef.current === controller) {
                     inFlightRef.current = null;
                 }
             }
-            // A superseded query never reaches state, even if its work completed.
-            if (controller.signal.aborted || activeSyncRef.current !== ownSync) {
-                return;
-            }
-            setState((prev) => {
-                // The user's pick follows the candidate across every settlement,
-                // including the keystroke that changed the query (D-11/INV-6).
-                if (prev.pinnedKey !== null) {
-                    const nextIndex = suggestions.findIndex((s) => s.key === prev.pinnedKey);
-                    if (nextIndex !== -1) {
-                        // The same candidate, wherever the sections moved it to.
-                        return { query: nextQuery, suggestions, selected: nextIndex, pinnedKey: prev.pinnedKey };
-                    }
-                }
-
-                // Nothing pinned, or the pinned candidate is gone. Within one query the
-                // previous position is still meaningful (a section shrank underneath the
-                // highlight); across a query change it is not, so the list restarts at the
-                // best match.
-                const previousSelected = prev.query === nextQuery ? prev.selected : -1;
-                const clampedSelection = Math.min(previousSelected, suggestions.length - 1);
-                return {
-                    query: nextQuery,
-                    suggestions,
-                    selected: clampedSelection < 0 && suggestions.length > 0 && autoSelectFirst ? 0 : clampedSelection,
-                    pinnedKey: null
-                };
-            });
+            show(suggestions);
         });
         return ownSync;
     }, [autoSelectFirst, handler]);

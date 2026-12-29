@@ -397,7 +397,8 @@ vi.mock('@/hooks/auth/useCLIDetection', () => ({
     }),
 }));
 
-vi.mock('@/utils/sessions/machineUtils', () => ({
+vi.mock('@/utils/sessions/machineUtils', async (importOriginal) => ({
+    ...await importOriginal<typeof import('@/utils/sessions/machineUtils')>(),
     isMachineOnline: () => true,
 }));
 

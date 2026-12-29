@@ -43,9 +43,10 @@ export function ExistingSessionAutomationComposer(props: Readonly<{
             submitAccessibilityLabel={props.submitAccessibilityLabel}
             placeholder={t('automations.edit.messagePlaceholder')}
             autocompleteKinds={AUTOMATION_COMPOSER_SUGGESTION_KINDS}
-            autocompleteSuggestions={(query, signal) => resolveSessionComposerSuggestions(props.context.session.id, query, {
+            autocompleteSuggestions={(query, signal, onRows) => resolveSessionComposerSuggestions(props.context.session.id, query, {
                 kinds: AUTOMATION_COMPOSER_SUGGESTION_KINDS,
                 signal,
+                onRows,
             })}
             sessionId={props.context.session.id}
             metadata={props.context.session.metadata}

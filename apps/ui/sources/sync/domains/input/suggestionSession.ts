@@ -6,11 +6,12 @@ import { isUserFacingSession } from '@/sync/domains/session/listing/isUserFacing
 import { storage } from '@/sync/domains/state/storage';
 import { getSessionName } from '@/utils/sessions/sessionUtils';
 import { formatPathRelativeToHome } from '@/utils/sessions/formatPathRelativeToHome';
+import { getMachineDisplayName } from '@/utils/sessions/machineUtils';
 
 /**
  * The `@session` picker's candidate source (D-7).
  *
- * It is a narrow projection over the session-listing store: seven declared fields, read
+ * It is a narrow projection over the session-listing store: eight declared fields, read
  * imperatively at query time exactly like the vendor-plugin and skill catalogs. It never
  * touches a whole `Session` record, and it reads no turn, thinking, presence, runtime-activity
  * or seq field — so the churn those produce cannot reach the composer.
@@ -31,6 +32,8 @@ export type ComposerSessionSuggestionItem = Readonly<{
     id: string;
     title: string;
     workspaceLabel: string | null;
+    /** The computer the session runs on. One server lists the sessions of all of them. */
+    machineLabel: string | null;
     agentLabel: string | null;
     /**
      * The provider the picker row draws a logo for, resolved from the same
@@ -50,6 +53,7 @@ export type ComposerSessionSuggestionItem = Readonly<{
 export type ComposerSessionSuggestionState = Readonly<{
     sessions?: Record<string, { serverId?: unknown } | null> | null;
     sessionListViewDataByServerId?: Record<string, SessionListViewItem[] | null> | null;
+    machines?: Readonly<Record<string, Parameters<typeof getMachineDisplayName>[0]>> | null;
 }>;
 
 /** How many id characters the display token carries to disambiguate duplicate titles. */
@@ -63,7 +67,10 @@ function normalizeTrimmed(value: unknown): string | null {
     return trimmed.length > 0 ? trimmed : null;
 }
 
-function projectSession(session: SessionListRenderableSession): ComposerSessionSuggestionItem {
+function projectSession(
+    session: SessionListRenderableSession,
+    machines: ComposerSessionSuggestionState['machines'],
+): ComposerSessionSuggestionItem {
     const metadata = session.metadata ?? null;
     const path = normalizeTrimmed(metadata?.path);
     // Deliberately the plain metadata path, not `getSessionSubtitle`: that resolves a
@@ -71,10 +78,12 @@ function projectSession(session: SessionListRenderableSession): ComposerSessionS
     // advisory row text the picker recomputes on every keystroke.
     const workspaceLabel = path ? formatPathRelativeToHome(path, metadata?.homeDir ?? undefined) : null;
     const flavor = normalizeTrimmed(metadata?.flavor);
+    const machineId = normalizeTrimmed(metadata?.machineId);
     return {
         id: session.id,
         title: getSessionName(session),
         workspaceLabel,
+        machineLabel: getMachineDisplayName(machineId ? machines?.[machineId] : null) ?? normalizeTrimmed(metadata?.host),
         agentLabel: flavor,
         agentId: resolveAgentIdFromFlavor(flavor),
         updatedAt: typeof session.updatedAt === 'number' ? session.updatedAt : 0,
@@ -136,7 +145,7 @@ export function projectComposerSessionSuggestionItems(
         if (session.archivedAt != null) continue;
         if (!isUserFacingSession(session)) continue;
         seen.add(id);
-        projected.push(projectSession(session));
+        projected.push(projectSession(session, state.machines));
     }
 
     // Deterministic, and the order a user means by "the session I was just in". The order is
@@ -154,6 +163,7 @@ export function readComposerSessionSuggestionItems(
         {
             sessions: state?.sessions ?? null,
             sessionListViewDataByServerId: state?.sessionListViewDataByServerId ?? null,
+            machines: state?.machines ?? null,
         },
         scope,
     );

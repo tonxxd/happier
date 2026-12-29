@@ -48,6 +48,7 @@ import {
     resolveConnectedServiceDisplayName,
 } from '@/components/settings/connectedServices/model/resolveConnectedServiceDisplayName';
 import type { ComposerSuggestionKindId } from '@/components/autocomplete/composerSuggestionKinds';
+import type { ActiveSuggestionsHandler } from '@/components/autocomplete/useActiveSuggestions';
 import { resolveSessionComposerSuggestions } from '@/components/sessions/agentInput/sessionComposerSuggestions';
 import { ChatHeaderView } from '@/components/sessions/transcript/ChatHeaderView';
 import { recordTranscriptBlank } from '@/components/sessions/transcript/viewport/driver/transcriptViewportWriteDiagnostics';
@@ -5390,13 +5391,14 @@ function SessionViewLoaded({
     const handleAgentInputAbort = React.useCallback(() => {
         return sessionAbort(sessionId);
     }, [sessionId]);
-    const handleAutocompleteSuggestions = React.useCallback(
+    const handleAutocompleteSuggestions = React.useCallback<ActiveSuggestionsHandler>(
         // Resolved per query, not per render: the machine target is imperative store state,
         // and a session that becomes reachable mid-composition must not need a rerender to
         // start offering files.
-        (query: string, signal: AbortSignal) => resolveSessionComposerSuggestions(sessionId, query, {
+        (query, signal, onRows) => resolveSessionComposerSuggestions(sessionId, query, {
             kinds: SESSION_COMPOSER_SUGGESTION_KINDS,
             signal,
+            onRows,
         }),
         [sessionId],
     );

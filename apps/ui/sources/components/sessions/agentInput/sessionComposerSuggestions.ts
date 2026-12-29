@@ -23,6 +23,8 @@ export function resolveSessionComposerSuggestions(
     options: Readonly<{
         kinds: readonly ComposerSuggestionKindId[];
         signal: AbortSignal;
+        /** Receives the rows found so far while a slower kind is still running. */
+        onRows?: (rows: AutocompleteSuggestion[]) => void;
     }>,
 ): Promise<AutocompleteSuggestion[]> {
     return getSuggestions(sessionId, query, {
@@ -33,5 +35,6 @@ export function resolveSessionComposerSuggestions(
         // without needing the host to rerender.
         workspace: resolveSessionFileSuggestionScope(sessionId),
         signal: options.signal,
+        onRows: options.onRows,
     });
 }

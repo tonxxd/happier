@@ -32,12 +32,29 @@ describe('useActiveSuggestions', () => {
 
         await hook.rerender({ query: '/h' });
 
-        expect(handler).toHaveBeenLastCalledWith('/h', expect.any(AbortSignal));
+        expect(handler).toHaveBeenLastCalledWith('/h', expect.any(AbortSignal), expect.any(Function));
         expect(hook.getCurrent()[0]).toEqual([]);
 
         second.resolve([suggestion('help')]);
         await flushHookEffects();
         expect(hook.getCurrent()[0]).toEqual([suggestion('help')]);
+    });
+
+    it('shows rows published before the query settles, and ignores them once it is superseded', async () => {
+        const slow = createDeferred<AutocompleteSuggestion[]>();
+        const publishers: Array<(rows: AutocompleteSuggestion[]) => void> = [];
+        const handler: ActiveSuggestionsHandler = (_query, _signal, publish) => { publishers.push(publish); return slow.promise; };
+        const hook = await renderHook(
+            ({ query }: { query: string | null }) => useActiveSuggestions(query, handler),
+            { initialProps: { query: '/' } },
+        );
+
+        await act(async () => { publishers[0]!([suggestion('early')]); });
+        expect([hook.getCurrent()[0], hook.getCurrent()[1]]).toEqual([[suggestion('early')], 0]);
+
+        await hook.rerender({ query: '/h' });
+        await act(async () => { publishers[0]!([suggestion('stale')]); });
+        expect(hook.getCurrent()[0]).toEqual([]);
     });
 
     it('stops queued suggestion work when the component unmounts', async () => {

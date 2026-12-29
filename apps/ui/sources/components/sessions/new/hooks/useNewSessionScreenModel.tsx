@@ -128,6 +128,7 @@ import {
     useDeferredRememberedEngineSelection,
 } from '@/components/sessions/new/hooks/screenModel/useDeferredRememberedEngineSelection';
 import { getSuggestions } from '@/components/autocomplete/suggestions';
+import type { ActiveSuggestionsHandler } from '@/components/autocomplete/useActiveSuggestions';
 import { createPreflightComposerSuggestionCatalogSource } from '@/components/autocomplete/composerSuggestionCatalogs';
 import { stableJsonStringify } from '@/utils/json/stableJsonStringify';
 import { NEW_SESSION_CAPABILITY_PROBE_TIMEOUT_MS } from '@/components/sessions/new/modules/newSessionCapabilityProbeTimeoutMs';
@@ -1162,11 +1163,11 @@ export function useNewSessionScreenModel(params?: Readonly<{ draftId?: string; o
     );
     // Handler identity follows the launch scope. useActiveSuggestions cancels superseded
     // queries and never applies a late result from the previous machine/folder/provider.
-    const emptyAutocompleteSuggestions = React.useCallback(
-        (query: string, signal: AbortSignal) => getSuggestions(null, query, {
+    const emptyAutocompleteSuggestions = React.useCallback<ActiveSuggestionsHandler>(
+        (query, signal, onRows) => getSuggestions(null, query, {
             kinds: NEW_SESSION_COMPOSER_SUGGESTION_KINDS, serverId: targetServerId,
             workspace: composerWorkspace, catalogs: preflightComposerCatalogs,
-            loadCatalogs: loadComposerCatalogs?.read, signal,
+            loadCatalogs: loadComposerCatalogs?.read, signal, onRows,
         }), [composerWorkspace, loadComposerCatalogs, preflightComposerCatalogs, targetServerId],
     );
 

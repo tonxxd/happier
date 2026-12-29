@@ -79,6 +79,11 @@ export type GetSuggestionsOptions = Readonly<{
      */
     workspace?: FileSuggestionScope | null;
     /**
+     * Receives the rows found so far while another kind is still running. A slow kind then
+     * neither delays the others nor loses its rows: the promise settles once all are in.
+     */
+    onRows?: (rows: AutocompleteSuggestion[]) => void;
+    /**
      * Aborts when this query is superseded or the host goes away (D-15).
      *
      * Ceiling, deliberately not engineered around: neither the file-search cache,
@@ -290,9 +295,20 @@ export async function getSuggestions(
     // without waiting on what has not — the recorder is registered first, so it has
     // always run by the time any later observer of the same promise resumes.
     const landed: (KindOutcome | undefined)[] = definitions.map(() => undefined);
+    const collectRows = (states: readonly (KindSettlement | undefined)[]) => states.flatMap((state, index) => (
+        // D-22's per-trigger budget is only real if each kind is actually bounded.
+        // `limit` reaches the resolver as a query hint, but a catalog-backed kind
+        // cannot push it into its source, so the bound is enforced here — once, for
+        // every kind, including kinds added later.
+        state?.status === 'rows' ? state.rows.slice(0, definitions[index]!.limit) : []
+    ));
     const outcomes = definitions.map((definition, index) => {
         const outcome = startKind(definition, args);
-        void outcome.then((value) => { landed[index] = value; });
+        void outcome.then((value) => {
+            landed[index] = value;
+            if (!options?.onRows || signal?.aborted || value.status !== 'rows' || value.rows.length === 0) return;
+            if (landed.includes(undefined)) options.onRows(collectRows(landed));
+        });
         return outcome;
     });
 
@@ -325,7 +341,6 @@ export async function getSuggestions(
         settlements = landed.map((outcome) => outcome ?? STILL_RUNNING);
     }
 
-    const suggestions: AutocompleteSuggestion[] = [];
     for (let index = 0; index < settlements.length; index += 1) {
         const definition = definitions[index]!;
         const settlement = settlements[index]!;
@@ -337,13 +352,12 @@ export async function getSuggestions(
                 ? settlement.reason
                 : `still running after ${COMPOSER_SUGGESTION_KIND_DEADLINE_MS}ms`;
             log.log(`[composer-suggestions] kind "${definition.id}" contributed no rows for "${query}": ${cause}`);
-            continue;
         }
-        // D-22's per-trigger budget is only real if each kind is actually bounded.
-        // `limit` reaches the resolver as a query hint, but a catalog-backed kind
-        // cannot push it into its source, so the bound is enforced here — once, for
-        // every kind, including kinds added later.
-        suggestions.push(...settlement.rows.slice(0, definition.limit));
     }
-    return suggestions;
+    if (options?.onRows && settlements.some((settlement) => settlement.status === 'running')) {
+        // What is ready is on screen already, so the rest can take the time it needs.
+        settlements = await Promise.all(outcomes.map((outcome) => settleKind(outcome, null, signal)));
+        if (signal?.aborted) return [];
+    }
+    return collectRows(settlements);
 }

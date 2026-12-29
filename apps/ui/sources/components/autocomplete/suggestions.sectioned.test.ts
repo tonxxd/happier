@@ -256,6 +256,7 @@ describe('sectioned composer suggestions (EU-3)', () => {
             id: 'cmslj08960ku1tmhrd0v4a0a7',
             title: 'Fix Detached Dev Stack Startup',
             workspaceLabel: '~/projects/app',
+            machineLabel: 'Laptop',
             agentLabel: 'codex',
             agentId: 'codex',
             updatedAt: 10,
@@ -269,7 +270,35 @@ describe('sectioned composer suggestions (EU-3)', () => {
                 catalogs: { files: [file('src/fix.ts')], sessions: [PEER_SESSION] },
             });
 
-            expect(suggestions.map((suggestion) => suggestion.kind)).toEqual(['file', 'session']);
+            expect(suggestions.map((suggestion) => suggestion.kind)).toEqual(['session', 'file']);
+        });
+
+        it('says which computer a session is on, and finds sessions by it', async () => {
+            const { getSuggestions } = await importSuggestions();
+
+            const suggestions = await getSuggestions('s1', '@lapt', { catalogs: { sessions: [PEER_SESSION] } });
+
+            expect(suggestions.map((suggestion) => suggestion.description)).toEqual(['Laptop · ~/projects/app']);
+        });
+
+        it('shows sessions at once and adds files when their slow search is done', async () => {
+            let releaseFiles!: (files: FileItem[]) => void;
+            searchFilesMock.mockReturnValue(new Promise<FileItem[]>((resolve) => { releaseFiles = resolve; }));
+            const { getSuggestions, COMPOSER_SUGGESTION_KIND_DEADLINE_MS } = await importSuggestions();
+            const published: string[][] = [];
+
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            const pending = getSuggestions('s1', '@fix', {
+                kinds: ['file', 'session'],
+                catalogs: { sessions: [PEER_SESSION] },
+                onRows: (rows) => { published.push(rows.map((row) => row.kind)); },
+            });
+            await vi.advanceTimersByTimeAsync(1);
+            expect(published).toEqual([['session']]);
+
+            await vi.advanceTimersByTimeAsync(COMPOSER_SUGGESTION_KIND_DEADLINE_MS * 2);
+            releaseFiles([file('src/fix.ts')]);
+            expect((await pending).map((suggestion) => suggestion.kind)).toEqual(['session', 'file']);
         });
 
         it('narrows to sessions under the `session:` scope alias', async () => {

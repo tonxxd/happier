@@ -138,6 +138,16 @@ describe('composer session suggestion source (D-7, D-8)', () => {
         expect(after).toEqual(before);
     });
 
+    it('names the computer each session runs on, by its own name and otherwise its host', () => {
+        const on = (machineId: string, host?: string) => ({ metadata: { path: '/w', machineId, ...(host ? { host } : {}) } });
+        const items = projectComposerSessionSuggestionItems({
+            ...state({ byServer: { 'server-a': [renderable('current'), renderable('a', on('m1')), renderable('b', on('m2', 'box.local')), renderable('c')] } }),
+            machines: { m1: { id: 'm1', metadata: { displayName: 'Laptop', host: 'laptop.local' } } },
+        }, inSession('current'));
+
+        expect(items.map((item) => item.machineLabel)).toEqual(['Laptop', 'box.local', null]);
+    });
+
     it('reads the title through the canonical session-name owner', () => {
         const items = projectComposerSessionSuggestionItems(
             state({

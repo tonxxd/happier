@@ -89,9 +89,10 @@ export const SessionParticipantComposer = React.memo((props: Readonly<{
                 })(), { tag: 'SessionParticipantComposer.sendMessage' });
             }}
             autocompleteKinds={PARTICIPANT_COMPOSER_SUGGESTION_KINDS}
-            autocompleteSuggestions={(query, signal) => resolveSessionComposerSuggestions(props.sessionId, query, {
+            autocompleteSuggestions={(query, signal, onRows) => resolveSessionComposerSuggestions(props.sessionId, query, {
                 kinds: PARTICIPANT_COMPOSER_SUGGESTION_KINDS,
                 signal,
+                onRows,
             })}
             isSendDisabled={!props.canSendMessages}
             disabled={!props.canSendMessages}

@@ -273,13 +273,14 @@ async function resolveSessionSuggestions(
             !matchesComposerSuggestionQuery(item.title, context.scopedQuery)
             && !matchesComposerSuggestionQuery(slug, context.scopedQuery)
             && !matchesComposerSuggestionQuery(item.workspaceLabel ?? '', context.scopedQuery)
+            && !matchesComposerSuggestionQuery(item.machineLabel ?? '', context.scopedQuery)
         ) continue;
         out.push({
             kind: 'session',
             key: `session-${item.id}`,
             text: formatComposerSuggestionToken('@', `${SESSION_SUGGESTION_SCOPE}:${slug}`),
             label: item.title,
-            description: item.workspaceLabel ?? item.agentLabel ?? item.id,
+            description: [item.machineLabel, item.workspaceLabel ?? item.agentLabel].filter(Boolean).join(' · ') || item.id,
             // Which agent is running in a session is what a user scans this list for, so the
             // row carries that session's provider logo rather than the kind's shared glyph.
             // An unresolvable flavor keeps the glyph: a wrong logo is worse than a generic one.
@@ -340,6 +341,16 @@ async function applySlashCommandSelection(
 export const COMPOSER_SUGGESTION_TRIGGER_ROW_BUDGET = 40;
 
 const COMPOSER_SUGGESTION_KIND_DEFINITIONS = {
+    session: {
+        id: 'session',
+        scopes: [SESSION_SUGGESTION_SCOPE],
+        limit: 8,
+        sectionTitleKey: 'agentInput.suggestionGroups.sessions',
+        // The fallback only. Rows normally carry their session's provider logo; this is
+        // what a session whose flavor names no known provider falls back to.
+        icon: () => React.createElement(Icon, { name: 'chat-circle', size: 16 }),
+        resolve: resolveSessionSuggestions,
+    },
     file: {
         id: 'file',
         limit: 12,
@@ -354,16 +365,6 @@ const COMPOSER_SUGGESTION_KIND_DEFINITIONS = {
         sectionTitleKey: 'agentInput.suggestionGroups.plugins',
         icon: () => React.createElement(Icon, { name: 'puzzle-piece', size: 16 }),
         resolve: resolveVendorPluginSuggestions,
-    },
-    session: {
-        id: 'session',
-        scopes: [SESSION_SUGGESTION_SCOPE],
-        limit: 8,
-        sectionTitleKey: 'agentInput.suggestionGroups.sessions',
-        // The fallback only. Rows normally carry their session's provider logo; this is
-        // what a session whose flavor names no known provider falls back to.
-        icon: () => React.createElement(Icon, { name: 'chat-circle', size: 16 }),
-        resolve: resolveSessionSuggestions,
     },
     skill: {
         id: 'skill',
