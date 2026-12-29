@@ -50,7 +50,6 @@ const { fromModuleMock, trackingState, fontAwesomeFontMock, ioniconsFontMock } =
     ioniconsFontMock: { Ionicons: 202 },
 }));
 
-vi.mock('react-native-quick-base64', () => ({}));
 vi.mock('@react-native-masked-view/masked-view', () => ({
     __esModule: true,
     default: (props: any) => React.createElement('MaskedView', props, props.children),
