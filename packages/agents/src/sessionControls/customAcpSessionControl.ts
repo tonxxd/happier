@@ -8,6 +8,9 @@ export const CUSTOM_ACP_SESSION_CONTROL_METADATA_KEY = 'customAcpSessionControlV
 /** Agents whose stored conversations Happier can branch itself, because ACP offers no way to. */
 export type CustomAcpNativeForkKind = 'deepseek-harness';
 
+/** Programs Happier can start in place of the custom agent's own. Each keeps its own conversations. */
+export type CustomAcpHarness = 'opencode';
+
 export type CustomAcpSessionControlV1 = Readonly<{
   v: 1;
   /** The conversation this evidence is about. Evidence for another one says nothing. */
@@ -15,6 +18,8 @@ export type CustomAcpSessionControlV1 = Readonly<{
   /** The agent reopens this conversation by its id. */
   resume: boolean;
   nativeFork?: CustomAcpNativeForkKind;
+  /** The program that holds this conversation. Absent: the custom agent's own. */
+  harness?: CustomAcpHarness;
 }>;
 
 const NATIVE_FORK_KIND_BY_ACP_AGENT_NAME: Readonly<Record<string, CustomAcpNativeForkKind>> = {
@@ -31,12 +36,14 @@ export function buildCustomAcpSessionControlV1(params: Readonly<{
   sessionId: string;
   resume: boolean;
   nativeFork?: CustomAcpNativeForkKind | null;
+  harness?: CustomAcpHarness | null;
 }>): CustomAcpSessionControlV1 {
   return {
     v: 1,
     sessionId: params.sessionId,
     resume: params.resume,
     ...(params.nativeFork ? { nativeFork: params.nativeFork } : {}),
+    ...(params.harness ? { harness: params.harness } : {}),
   };
 }
 
@@ -53,5 +60,6 @@ export function readCustomAcpSessionControlV1(metadata: unknown): CustomAcpSessi
     sessionId: boundSessionId,
     resume: control.resume === true,
     nativeFork: control.nativeFork === 'deepseek-harness' ? control.nativeFork : null,
+    harness: control.harness === 'opencode' ? control.harness : null,
   });
 }

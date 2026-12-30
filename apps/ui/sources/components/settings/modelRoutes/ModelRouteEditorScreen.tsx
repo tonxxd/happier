@@ -4,7 +4,13 @@ import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSharedValue } from 'react-native-reanimated';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
-import { MODEL_ROUTE_TOKEN_ENV_KEY, MODEL_ROUTE_URL_ENV_KEY, type ModelRouteProviderV1 } from '@happier-dev/protocol';
+import {
+    DEFAULT_MODEL_ROUTE_CONTEXT_WINDOW,
+    MODEL_ROUTE_TOKEN_ENV_KEY,
+    MODEL_ROUTE_URL_ENV_KEY,
+    type ModelRouteHarnessV1,
+    type ModelRouteProviderV1,
+} from '@happier-dev/protocol';
 
 import { Icon } from '@/components/ui/icons/Icon';
 import { Item } from '@/components/ui/lists/Item';
@@ -20,7 +26,7 @@ import {
 } from '@/components/ui/treeDragDrop';
 import { Modal } from '@/modal';
 import { normalizeAcpCatalogSettingsV1 } from '@/sync/domains/acpCatalog/normalizeAcpCatalogSettingsV1';
-import { readModelRouteProviders, withModelRouteProviders } from '@/sync/domains/modelRoutes/modelRouteProviders';
+import { readModelRoute, readModelRouteProviders, withModelRoute } from '@/sync/domains/modelRoutes/modelRouteProviders';
 import { useAllMachines, useSetting, useSettingMutable } from '@/sync/domains/state/storage';
 import { t } from '@/text';
 import { useActiveUnsavedChangesGuard } from '@/utils/navigation/useActiveUnsavedChangesGuard';
@@ -35,6 +41,7 @@ import {
     type ModelRouteProviderDraft,
 } from './modelRouteProviderDraft';
 import { ModelRouteProviderRow } from './ModelRouteProviderRow';
+import { ModelRouteRunWithGroup } from './ModelRouteRunWithGroup';
 
 const styles = StyleSheet.create({
     // Anchors the drop line over the rows and keeps a lifted row from being cut off.
@@ -90,6 +97,12 @@ export const ModelRouteEditorScreen = React.memo(function ModelRouteEditorScreen
         [backendId, modelRoutes],
     );
     const drafts = edited ?? saved;
+    const route = readModelRoute(modelRoutes, backendId);
+    const [editedHarness, setEditedHarness] = React.useState<ModelRouteHarnessV1 | null>(null);
+    const [editedContext, setEditedContext] = React.useState<string | null>(null);
+    const harness = editedHarness ?? route?.harness ?? 'agent';
+    const contextText = editedContext ?? String(route?.contextWindow ?? DEFAULT_MODEL_ROUTE_CONTEXT_WINDOW);
+    const isDirty = edited !== null || editedHarness !== null || editedContext !== null;
     const [expandedId, setExpandedId] = React.useState<string | null>(null);
 
     const overlayShared = useDropLine();
@@ -130,12 +143,23 @@ export const ModelRouteEditorScreen = React.memo(function ModelRouteEditorScreen
             }
             providers.push(provider);
         }
-        setModelRoutes(withModelRouteProviders(modelRoutes, backendId, providers));
+        const contextWindow = Number(contextText.trim());
+        if (editedContext !== null && !(Number.isSafeInteger(contextWindow) && contextWindow > 0)) {
+            Modal.alert(t('common.error'), t('settingsModelRoutes.contextInvalid'));
+            return false;
+        }
+        setModelRoutes(withModelRoute(modelRoutes, {
+            ...route,
+            backendId,
+            providers,
+            ...(editedHarness ? { harness: editedHarness } : {}),
+            ...(editedContext !== null ? { contextWindow } : {}),
+        }));
         return true;
     };
 
     const isDirtyRef = React.useRef(false);
-    isDirtyRef.current = edited !== null;
+    isDirtyRef.current = isDirty;
     const leavingRef = React.useRef(false);
     const leave = (action?: unknown) => {
         leavingRef.current = true;
@@ -159,7 +183,11 @@ export const ModelRouteEditorScreen = React.memo(function ModelRouteEditorScreen
             isDirtyRef,
             ignoreRef: leavingRef,
             requestDecision: askAboutUnsavedChanges,
-            onDiscard: () => setEdited(null),
+            onDiscard: () => {
+                setEdited(null);
+                setEditedHarness(null);
+                setEditedContext(null);
+            },
             onSave: () => saveRef.current(),
             tag: 'ModelRouteEditorScreen.shellGuard',
         }), []),
@@ -207,6 +235,15 @@ export const ModelRouteEditorScreen = React.memo(function ModelRouteEditorScreen
                         onPress={handleAdd}
                     />
                 </ItemGroup>
+                {drafts.length > 0 ? (
+                    <ModelRouteRunWithGroup
+                        ownProgram={agent.description || agent.title || agent.name}
+                        harness={harness}
+                        contextText={contextText}
+                        onHarnessChange={setEditedHarness}
+                        onContextChange={setEditedContext}
+                    />
+                ) : null}
                 <ItemGroup
                     title={t('settingsModelRoutes.agentSetupTitle')}
                     footer={t('settingsModelRoutes.agentSetupFooter', { url: MODEL_ROUTE_URL_ENV_KEY, token: MODEL_ROUTE_TOKEN_ENV_KEY })}
@@ -222,7 +259,7 @@ export const ModelRouteEditorScreen = React.memo(function ModelRouteEditorScreen
             <SettingsActionFooter
                 reserveBottomChromeInset
                 primaryLabel={t('common.save')}
-                primaryDisabled={edited === null}
+                primaryDisabled={!isDirty}
                 onPrimaryPress={() => { if (save()) leave(); }}
                 primaryTestID="settings.modelRoute.save"
             />

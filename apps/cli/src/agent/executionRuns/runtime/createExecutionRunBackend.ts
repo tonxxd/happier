@@ -7,8 +7,10 @@ import type { AcpConfigOptionOverridesV1, BackendTargetRefV1 } from '@happier-de
 
 import { sendAgentPromptPayload, sendAgentSteerPromptPayload } from '@/agent/core/AgentPromptPayload';
 import { createConfiguredAcpBackend } from '@/agent/acp/catalog/configured/createConfiguredAcpBackend';
+import { applyModelRouteHarness, readModelRouteHarnessSettings } from '@/agent/acp/catalog/configured/modelRouteHarness';
 import { prepareConfiguredAcpLaunch } from '@/agent/acp/catalog/configured/prepareConfiguredAcpLaunch';
 import { resolveConfiguredAcpBackendFromAccountSettings } from '@/agent/acp/catalog/configured/resolveConfiguredAcpBackendFromAccountSettings';
+import { normalizePermissionModeToIntent } from '@/agent/runtime/permission/permissionModeCanonical';
 import { createExecutionRunPermissionHandler } from '@/agent/executionRuns/policy/executionRunPermissionDecision';
 import { getExecutionRunBackendDescriptor } from '@/agent/executionRuns/registry/executionRunBackendRegistry';
 import { resolveCustomHappierToolsContext } from '@/agent/tools/happierTools/customMcp/resolveCustomHappierToolsContext';
@@ -148,6 +150,7 @@ function createLazyConfiguredAcpExecutionRunBackend(opts: Readonly<{
       resolvedSessionModelId = selectedModelId ?? normalizeNonEmptyString(backendDefinition.defaultModel);
 
       const resolvedMcpServers = await opts.resolveMcpServers({ credentials, accountSettings: settings });
+      const modelRoute = readModelRouteHarnessSettings(settings, backendDefinition.backendId);
       const launch = await prepareConfiguredAcpLaunch({
         backend: backendDefinition,
         accountSettings: settings,
@@ -155,8 +158,13 @@ function createLazyConfiguredAcpExecutionRunBackend(opts: Readonly<{
       });
       const backend = createConfiguredAcpBackend({
         cwd: opts.cwd,
-        backend: backendDefinition,
-        launchEnv: launch.env,
+        ...applyModelRouteHarness({
+          harness: modelRoute?.harness ?? 'agent',
+          backend: backendDefinition,
+          launchEnv: launch.env,
+          contextWindow: modelRoute?.contextWindow ?? 0,
+          permissionMode: normalizePermissionModeToIntent(opts.permissionMode) ?? undefined,
+        }),
         mcpServers: resolvedMcpServers,
         permissionHandler,
         onDisposed: launch.close,

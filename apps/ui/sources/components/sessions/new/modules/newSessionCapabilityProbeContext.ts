@@ -1,7 +1,8 @@
-import type { BackendTargetRefV1 } from '@happier-dev/protocol';
+import type { BackendTargetRefV1, ModelRouteHarnessV1 } from '@happier-dev/protocol';
 import { resolveAgentConfiguredRuntimeKind, resolveAgentRuntimeKindForSession } from '@happier-dev/agents';
 
 import { resolveProviderAgentIdForBackendTarget } from '@/agents/backendCatalog/getResolvedBackendCatalogEntries';
+import { readModelRoute } from '@/sync/domains/modelRoutes/modelRouteProviders';
 import type { Settings } from '@/sync/domains/settings/settings';
 import { stableJsonStringify } from '@/utils/json/stableJsonStringify';
 
@@ -42,6 +43,19 @@ function getOrCreateProbeContextForRuntimeKind(runtimeKind: string): NewSessionC
     return created;
 }
 
+const probeContextByModelRouteHarness = new Map<ModelRouteHarnessV1, NewSessionCapabilityProbeContext>();
+
+/** The program behind a model route decides which models and options are listed. */
+function getOrCreateProbeContextForModelRouteHarness(harness: ModelRouteHarnessV1): NewSessionCapabilityProbeContext {
+    const existing = probeContextByModelRouteHarness.get(harness);
+    if (existing) return existing;
+    const created: NewSessionCapabilityProbeContext = Object.freeze({
+        cacheKeySuffixParts: Object.freeze([`modelRouteHarness:${harness}`]),
+    });
+    probeContextByModelRouteHarness.set(harness, created);
+    return created;
+}
+
 export function normalizeNewSessionCapabilityProbeContextCacheKeySuffixParts(
     probeContext: NewSessionCapabilityProbeContext | null | undefined,
 ): readonly string[] | null {
@@ -63,6 +77,10 @@ export function resolveNewSessionCapabilityProbeContext(params: Readonly<{
     settings: Settings;
     sessionMetadata?: unknown;
 }>): NewSessionCapabilityProbeContext | null {
+    if (params.backendTarget.kind === 'configuredAcpBackend') {
+        const harness = readModelRoute(params.settings.modelRoutesV1, params.backendTarget.backendId)?.harness;
+        if (harness) return getOrCreateProbeContextForModelRouteHarness(harness);
+    }
     const agentId = resolveProviderAgentIdForBackendTarget(params.backendTarget);
     const runtimeParams = { agentId, accountSettings: params.settings as unknown as Record<string, unknown> };
     const runtimeKind = params.sessionMetadata === undefined

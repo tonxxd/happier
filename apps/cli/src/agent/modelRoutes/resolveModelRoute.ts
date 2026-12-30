@@ -1,6 +1,7 @@
 import {
   ModelRoutesSettingsV1Schema,
   type ModelRouteProviderV1,
+  type ModelRouteV1,
 } from '@happier-dev/protocol';
 
 import type { Credentials } from '@/persistence';
@@ -46,11 +47,14 @@ export function resolveModelRouteProviders(params: Readonly<{
   }));
 }
 
+export function readModelRoute(accountSettings: Readonly<Record<string, unknown>>, backendId: string): ModelRouteV1 | null {
+  const parsed = ModelRoutesSettingsV1Schema.safeParse(accountSettings.modelRoutesV1 ?? {});
+  return parsed.success ? parsed.data.routes.find((route) => route.backendId === backendId) ?? null : null;
+}
+
 export function readEnabledModelRouteProviders(
   accountSettings: Readonly<Record<string, unknown>>,
   backendId: string,
 ): readonly ModelRouteProviderV1[] {
-  const parsed = ModelRoutesSettingsV1Schema.safeParse(accountSettings.modelRoutesV1 ?? {});
-  if (!parsed.success) return [];
-  return parsed.data.routes.find((route) => route.backendId === backendId)?.providers.filter((provider) => provider.enabled) ?? [];
+  return readModelRoute(accountSettings, backendId)?.providers.filter((provider) => provider.enabled) ?? [];
 }

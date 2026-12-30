@@ -523,6 +523,10 @@ export {
   type ModelRouteProviderV1,
   type ModelRouteV1,
   type ModelRoutesSettingsV1,
+  DEFAULT_MODEL_ROUTE_CONTEXT_WINDOW,
+  MODEL_ROUTE_HARNESSES,
+  MODEL_ROUTE_HARNESS_OPTION_ID,
+  type ModelRouteHarnessV1,
 } from './modelRoutes/settingsV1.js';
 export {
   DaemonModelRoutesTestProviderRequestSchema,
