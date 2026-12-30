@@ -6114,7 +6114,12 @@ export const es: TranslationStructure = {
 	    },
 	    rollback: {
 	      latestTurnA11y: 'Revertir el ultimo turno',
-	      beforeUserMessageA11y: 'Revertir antes de este mensaje',
+	      beforeUserMessageA11y: 'Editar mensaje',
+	      confirmTitle: '¿Editar este mensaje?',
+	      confirmBody: 'El chat vuelve a antes de este mensaje y su texto regresa al cuadro de mensaje. Todo lo posterior se elimina del chat. Los archivos que cambió el agente se quedan como están.',
+	      confirmAction: 'Editar',
+	      computerOffline: 'El ordenador que ejecuta este chat no está conectado.',
+	      computerOutdated: 'Actualiza Happier en el ordenador que ejecuta este chat para editar mensajes.',
 	    },
 	    resuming: "Reanudando...",
 	    resumeFailed: "No se pudo reanudar la sesión",

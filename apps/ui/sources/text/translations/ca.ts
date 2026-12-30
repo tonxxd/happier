@@ -5782,7 +5782,12 @@ deps: {
 	        },
 	        rollback: {
 	            latestTurnA11y: "Reverteix l'ultim torn",
-	            beforeUserMessageA11y: 'Reverteix abans d\'aquest missatge',
+	            beforeUserMessageA11y: 'Edita el missatge',
+	            confirmTitle: 'Vols editar aquest missatge?',
+	            confirmBody: 'El xat torna a abans d’aquest missatge i el seu text torna al quadre de missatge. Tot el que ve després s’elimina del xat. Els fitxers que ha canviat l’agent es queden com estan.',
+	            confirmAction: 'Edita',
+	            computerOffline: 'L’ordinador que executa aquest xat no està connectat.',
+	            computerOutdated: 'Actualitza Happier a l’ordinador que executa aquest xat per editar missatges.',
 	        },
 	        resuming: 'Reprenent...',
 	        resumeFailed: 'No s’ha pogut reprendre la sessió',

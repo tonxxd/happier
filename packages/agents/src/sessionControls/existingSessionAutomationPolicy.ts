@@ -6,6 +6,7 @@ import {
 } from '@happier-dev/protocol';
 import { resolveAgentIdFromSessionMetadata } from '../resolveAgentIdFromSessionMetadata.js';
 import type { AgentId } from '../types.js';
+import { readCustomAcpSessionControlV1 } from './customAcpSessionControl.js';
 import {
   evaluateVendorResumeEligibility,
   resolveProviderSessionIdForBackendTarget,
@@ -71,7 +72,10 @@ export function resolveConfiguredAcpSessionResume(input: Readonly<{
     backendId: configuredBackend.backendId,
   } satisfies BackendTargetRefV1;
   const enabledByTargetKey = asRecord(settings?.backendEnabledByTargetKey);
-  if (!declaredBackend?.capabilities.supportsLoadSession || enabledByTargetKey?.[buildBackendTargetKey(backendTarget)] === false) {
+  // The setting is a promise for every conversation; the handshake evidence is proof for this one.
+  const canReopen = declaredBackend
+    && (declaredBackend.capabilities.supportsLoadSession || readCustomAcpSessionControlV1(metadata)?.resume);
+  if (!canReopen || enabledByTargetKey?.[buildBackendTargetKey(backendTarget)] === false) {
     return { eligible: false, reasonCode: 'agent_unsupported' };
   }
 

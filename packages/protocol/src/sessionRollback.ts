@@ -20,6 +20,16 @@ export const SessionRollbackRpcParamsSchema = lazySchema(() => z
   .strict());
 export type SessionRollbackRpcParams = z.infer<typeof SessionRollbackRpcParamsSchema>;
 
+export const SessionRewindRpcParamsSchema = lazySchema(() => z
+  .object({
+    v: z.literal(1),
+    sessionId: z.string().min(1),
+    /** The message to take back. It and everything after it leave the conversation. */
+    userMessageSeq: z.number().int().positive(),
+  })
+  .strict());
+export type SessionRewindRpcParams = z.infer<typeof SessionRewindRpcParamsSchema>;
+
 export const SessionRollbackRpcResultSchema = lazySchema(() => z.union([
   z
     .object({

@@ -7,6 +7,7 @@ import {
     getAgentSessionCapability,
     isAgentSessionCapabilitySupported,
 } from './sessionCapabilities.js';
+import { buildCustomAcpSessionControlV1, resolveCustomAcpNativeForkKind } from './customAcpSessionControl.js';
 
 describe('sessionCapabilities', () => {
   it('exposes shared session capability support levels in the agent manifest', () => {
@@ -17,7 +18,7 @@ describe('sessionCapabilities', () => {
         fromMessage: 'supported',
       },
       sessionRollback: {
-        conversation: 'unsupported',
+        conversation: 'supported',
       },
       usageLimitRecovery: {
         checkNow: 'supported',
@@ -95,9 +96,24 @@ describe('sessionCapabilities', () => {
 
   it('provides a boolean helper for supported session capabilities', () => {
     expect(isAgentSessionCapabilitySupported('opencode', 'sessionFork.fromMessage')).toBe(true);
-    expect(isAgentSessionCapabilitySupported('claude', 'sessionRollback.conversation')).toBe(false);
+    expect(isAgentSessionCapabilitySupported('claude', 'sessionRollback.conversation')).toBe(true)
+    expect(isAgentSessionCapabilitySupported('opencode', 'sessionRollback.conversation')).toBe(false);
     expect(isAgentSessionCapabilitySupported('opencode', 'usageLimitRecovery.checkNow')).toBe(true);
     expect(isAgentSessionCapabilitySupported('pi', 'usageLimitRecovery.checkNow')).toBe(true);
+  });
+
+  it('forks a custom agent natively only with evidence about the conversation it is bound to now', () => {
+    const supports = (metadata: unknown) => (['sessionFork.conversation', 'sessionFork.fromMessage'] as const)
+      .map((capability) => evaluateAgentSessionCapabilitySupport({ agentId: 'customAcp', capability, metadata }));
+    const control = buildCustomAcpSessionControlV1({ sessionId: 'dsh-1', resume: true, nativeFork: 'deepseek-harness' });
+
+    expect(supports({ customAcpSessionId: 'dsh-1', customAcpSessionControlV1: control })).toEqual(['supported', 'supported']);
+    expect(supports({ customAcpSessionId: 'dsh-2', customAcpSessionControlV1: control })).toEqual(['unsupported', 'unsupported']);
+    expect(supports({ customAcpSessionId: 'dsh-1', customAcpSessionControlV1: { ...control, nativeFork: undefined } }))
+      .toEqual(['unsupported', 'unsupported']);
+    expect(supports({ customAcpSessionId: 'dsh-1' })).toEqual(['unsupported', 'unsupported']);
+    expect(resolveCustomAcpNativeForkKind('deepseek-harness-acp')).toBe('deepseek-harness');
+    expect(resolveCustomAcpNativeForkKind('constructor')).toBeNull();
   });
 
   it('downgrades codex conversation capabilities when the session is not app-server backed', () => {

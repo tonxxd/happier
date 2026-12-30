@@ -5779,7 +5779,12 @@ export const de: TranslationStructure = {
         },
         rollback: {
             latestTurnA11y: 'Den letzten Turn zurücknehmen',
-            beforeUserMessageA11y: 'Auf den Stand vor dieser Nachricht zurückgehen',
+            beforeUserMessageA11y: 'Nachricht bearbeiten',
+            confirmTitle: 'Diese Nachricht bearbeiten?',
+            confirmBody: 'Der Chat geht zurück auf den Stand vor dieser Nachricht, und ihr Text kommt zurück ins Eingabefeld. Alles danach wird aus dem Chat entfernt. Vom Agenten geänderte Dateien bleiben, wie sie sind.',
+            confirmAction: 'Bearbeiten',
+            computerOffline: 'Der Computer, auf dem dieser Chat läuft, ist nicht verbunden.',
+            computerOutdated: 'Aktualisiere Happier auf dem Computer, auf dem dieser Chat läuft, um Nachrichten zu bearbeiten.',
         },
         resuming: 'Wird fortgesetzt…',
         resumeFailed: 'Die Session ließ sich nicht fortsetzen',

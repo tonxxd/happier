@@ -6469,7 +6469,12 @@ export const it: TranslationStructure = {
 	    },
 	    rollback: {
 	      latestTurnA11y: "Ripristina l'ultimo turno",
-	      beforeUserMessageA11y: 'Ripristina fino a prima di questo messaggio',
+	      beforeUserMessageA11y: 'Modifica messaggio',
+	      confirmTitle: 'Modificare questo messaggio?',
+	      confirmBody: 'La chat torna a prima di questo messaggio e il suo testo ritorna nella casella di scrittura. Tutto ciò che segue viene rimosso dalla chat. I file modificati dall’agente restano come sono.',
+	      confirmAction: 'Modifica',
+	      computerOffline: 'Il computer che esegue questa chat non è connesso.',
+	      computerOutdated: 'Aggiorna Happier sul computer che esegue questa chat per modificare i messaggi.',
 	    },
 	    resuming: "Ripresa in corso...",
 	    resumeFailed: "Impossibile riprendere la sessione",

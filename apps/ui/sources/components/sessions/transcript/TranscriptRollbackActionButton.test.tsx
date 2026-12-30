@@ -11,6 +11,7 @@ import {
 
 const executeSpy = vi.fn();
 const writeExistingSessionDraftSpy = vi.fn();
+const getSessionDraftSnapshotSpy = vi.fn((..._args: unknown[]): unknown => null);
 const flushSessionDraftSpy = vi.fn(async () => ({ status: 'clean' as const }));
 const createDefaultActionExecutorSpy = vi.fn((_: unknown) => ({
     execute: (actionId: unknown, input: unknown, ctx: unknown) => executeSpy(actionId, input, ctx),
@@ -30,6 +31,7 @@ installTranscriptCommonModuleMocks({
 });
 vi.mock('@/sync/ops/sessionDrafts/sessionDraftRepository', () => ({
     writeExistingSessionDraft: writeExistingSessionDraftSpy,
+    getSessionDraftSnapshot: getSessionDraftSnapshotSpy,
     flushSessionDraft: flushSessionDraftSpy,
 }));
 resetTranscriptCommonModuleMockState();
@@ -52,7 +54,9 @@ describe('TranscriptRollbackActionButton', () => {
         writeExistingSessionDraftSpy.mockReset();
         flushSessionDraftSpy.mockClear();
         createDefaultActionExecutorSpy.mockClear();
+        getSessionDraftSnapshotSpy.mockReset();
         getTranscriptModalMockRef().current?.spies.alert?.mockReset();
+        getTranscriptModalMockRef().current?.spies.confirm?.mockReset().mockResolvedValue(true);
     });
 
     it('executes the latest-turn rollback action for the session', async () => {
@@ -143,6 +147,32 @@ describe('TranscriptRollbackActionButton', () => {
             scope: { serverId: 'server:session-1', accountId: 'account-1' },
             address: { kind: 'session', sessionId: 'session-1' },
         });
+        await screen.unmount();
+    });
+
+    it('changes nothing when the user does not confirm', async () => {
+        const { TranscriptRollbackActionButton } = await import('./TranscriptRollbackActionButton');
+        getTranscriptModalMockRef().current.spies.confirm.mockResolvedValue(false);
+        const screen = await renderScreen(
+            <TranscriptRollbackActionButton sessionId="session-1" testID="rollback-action" target={{ type: 'before_user_message', userMessageSeq: 7 }} restoredDraftText="edit" />,
+        );
+        await screen.pressByTestIdAsync('rollback-action');
+
+        expect(executeSpy).not.toHaveBeenCalled();
+        expect(writeExistingSessionDraftSpy).not.toHaveBeenCalled();
+        await screen.unmount();
+    });
+
+    it('keeps what was already being typed below the restored message', async () => {
+        executeSpy.mockResolvedValueOnce({ ok: true, result: { ok: true } });
+        getSessionDraftSnapshotSpy.mockReturnValue({ document: { composer: { text: { value: 'half a thought' } } } });
+        const { TranscriptRollbackActionButton } = await import('./TranscriptRollbackActionButton');
+        const screen = await renderScreen(
+            <TranscriptRollbackActionButton sessionId="session-1" testID="rollback-action" target={{ type: 'before_user_message', userMessageSeq: 7 }} restoredDraftText="edit" />,
+        );
+        await screen.pressByTestIdAsync('rollback-action');
+
+        expect(writeExistingSessionDraftSpy).toHaveBeenCalledWith(expect.objectContaining({ patch: { text: 'edit\n\nhalf a thought' } }));
         await screen.unmount();
     });
 

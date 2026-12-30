@@ -34,6 +34,7 @@ import {
   SessionContinuationInspectionRequestV1Schema,
   SessionContinueWithReplayRpcParamsSchema,
   SessionForkRpcParamsSchema,
+  SessionRewindRpcParamsSchema,
   SessionInitialGoalRequestV1Schema,
   SessionMcpSelectionV1Schema,
   SessionRunnerStatusGetRequestV1Schema,
@@ -43,6 +44,7 @@ import {
   resolveSessionWorkspaceRootForMachine,
   type ConnectedServiceBindingsV1,
   type SessionForkRpcResult,
+  type SessionRollbackRpcResult,
   type SessionHandoffStartRequest,
   type SessionSpawnSourceContextV1,
 } from '@happier-dev/protocol';
@@ -50,6 +52,8 @@ import { isPermissionMode } from '@/api/types';
 import { CATALOG_AGENT_IDS } from '@/backends/types';
 import type { CatalogAgentId } from '@/backends/types';
 import { readCredentials } from '@/persistence';
+import { resolveSessionPersistedRuntimeIdentity } from '@/daemon/sessions/runtimeSnapshot/buildInactiveSessionResumeSpawnOptions';
+import { rewindSession } from '@/session/rewind/rewindSession';
 import { runSessionAgentTransition } from '@/session/agentTransition/sessionAgentTransitionCoordinator';
 import { previewSessionAgentTransitionBrief } from '@/session/agentTransition/previewSessionAgentTransitionBrief';
 import {
@@ -1587,6 +1591,13 @@ export function registerMachineRpcHandlers(params: Readonly<{
       };
     }
 
+    // A custom agent's Session is launched through its own configured backend, never as a built-in agent.
+    const parentBackendTarget = resolveSessionPersistedRuntimeIdentity(parentMetadata)?.backendTarget;
+    const forkBackendTarget: NonNullable<SpawnSessionOptions['backendTarget']> =
+      parentBackendTarget?.kind === 'configuredAcpBackend'
+        ? parentBackendTarget
+        : { kind: 'builtInAgent', agentId: agentRaw };
+
     const openCodeParentAffinity =
       agentRaw === 'opencode'
         ? readOpenCodeSessionAffinityFromMetadata(parentMetadata)
@@ -1732,7 +1743,7 @@ export function registerMachineRpcHandlers(params: Readonly<{
           const nativeCutoffSeqInclusive = nativeFork.parentCutoffSeqInclusive ?? effectiveCutoffSeqInclusive;
           const result = await spawnSession({
             directory: normalizedDirectory,
-            backendTarget: { kind: 'builtInAgent', agentId: agentRaw },
+            backendTarget: forkBackendTarget,
             approvedNewDirectoryCreation: true,
             spawnNonce: `${baseSpawnNonce}:native`,
             // A direct parent keeps its history with the provider, and so does its child.
@@ -1906,7 +1917,7 @@ export function registerMachineRpcHandlers(params: Readonly<{
 
                 const result = await spawnSession({
                   directory: normalizedDirectory,
-                  backendTarget: { kind: 'builtInAgent', agentId: agentRaw },
+                  backendTarget: forkBackendTarget,
                   approvedNewDirectoryCreation: true,
                   spawnNonce: `${baseSpawnNonce}:acp`,
                   resume: forkedSessionId,
@@ -2061,6 +2072,9 @@ export function registerMachineRpcHandlers(params: Readonly<{
         : {}),
       extraMetadata: {
         ...inheritedForkMetadataOverrides,
+        ...(forkBackendTarget.kind === 'configuredAcpBackend'
+          ? { acpConfiguredBackendV1: parentMetadata.acpConfiguredBackendV1 }
+          : {}),
         ...(agentRaw === 'opencode'
           ? applyOpenCodeSessionAffinityMetadata({
             backendMode: openCodeParentAffinity?.backendMode ?? 'server',
@@ -2089,12 +2103,12 @@ export function registerMachineRpcHandlers(params: Readonly<{
       const created = await createSpawnedSession({
         credentials,
         directory: normalizedDirectory,
-        backendTarget: { kind: 'builtInAgent', agentId: agentRaw },
+        backendTarget: forkBackendTarget,
         approvedNewDirectoryCreation: true,
         spawnNonce: `${baseSpawnNonce}:replay`,
         replaySeededCreation: {
           tag: creationTag,
-          agentId: agentRaw,
+          agentId: forkBackendTarget.kind === 'configuredAcpBackend' ? `acp:${forkBackendTarget.backendId}` : agentRaw,
           metadata: recipe.recipe.metadata,
           sourceRecipe: {
             sourceSessionId: parentSessionId,
@@ -2107,7 +2121,7 @@ export function registerMachineRpcHandlers(params: Readonly<{
         directTransport: {
           spawn: async (request) => await spawnSession({
             directory: normalizedDirectory,
-            backendTarget: { kind: 'builtInAgent', agentId: agentRaw },
+            backendTarget: forkBackendTarget,
             approvedNewDirectoryCreation: true,
             spawnNonce: `${baseSpawnNonce}:replay`,
             existingSessionId: request.existingSessionId,
@@ -2239,6 +2253,22 @@ export function registerMachineRpcHandlers(params: Readonly<{
     const result = normalizeMachineStopSessionResult(await stopSession(sessionId, { source, transport: 'machine_rpc' }));
     logger.debug(`[API MACHINE] Stop session ${sessionId}: ${result.status}`);
     return result;
+  });
+
+  rpcHandlerManager.registerHandler(RPC_METHODS.SESSION_REWIND, async (raw: unknown): Promise<SessionRollbackRpcResult> => {
+    const parsed = SessionRewindRpcParamsSchema.safeParse(raw);
+    if (!parsed.success) return { ok: false, errorCode: 'invalid_request', errorMessage: 'Invalid params' };
+    const credentials = await readCredentials().catch(() => null);
+    if (!credentials) return { ok: false, errorCode: 'forbidden', errorMessage: 'Not authenticated' };
+    return await rewindSession({
+      credentials,
+      machineId: params.machineId ?? '',
+      sessionId: parsed.data.sessionId,
+      userMessageSeq: parsed.data.userMessageSeq,
+      ...(handlers.resolveExistingStateEnvironment
+        ? { resolveExistingStateEnvironment: handlers.resolveExistingStateEnvironment }
+        : {}),
+    });
   });
 
   // Same-Session cross-Agent continuation.

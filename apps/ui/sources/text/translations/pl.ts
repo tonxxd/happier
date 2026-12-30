@@ -6139,7 +6139,12 @@ export const pl: TranslationStructure = {
 	    },
 	    rollback: {
 	      latestTurnA11y: 'Cofnij ostatnia ture',
-	      beforeUserMessageA11y: 'Cofnij do chwili przed ta wiadomoscia',
+	      beforeUserMessageA11y: 'Edytuj wiadomość',
+	      confirmTitle: 'Edytować tę wiadomość?',
+	      confirmBody: 'Czat wróci do stanu sprzed tej wiadomości, a jej tekst trafi z powrotem do pola wiadomości. Wszystko po niej zostanie usunięte z czatu. Pliki zmienione przez agenta pozostaną bez zmian.',
+	      confirmAction: 'Edytuj',
+	      computerOffline: 'Komputer, na którym działa ten czat, nie jest połączony.',
+	      computerOutdated: 'Zaktualizuj Happier na komputerze, na którym działa ten czat, aby edytować wiadomości.',
 	    },
 	    resuming: "Wznawianie...",
 	    resumeFailed: "Nie udało się wznowić sesji",

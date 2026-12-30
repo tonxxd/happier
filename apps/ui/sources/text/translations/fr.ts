@@ -5766,7 +5766,12 @@ export const fr: TranslationStructure = {
         },
         rollback: {
             latestTurnA11y: 'Annuler le dernier tour',
-            beforeUserMessageA11y: 'Revenir à l’état avant ce message',
+            beforeUserMessageA11y: 'Modifier le message',
+            confirmTitle: 'Modifier ce message ?',
+            confirmBody: 'La discussion revient avant ce message, et son texte retourne dans la zone de saisie. Tout ce qui suit est retiré de la discussion. Les fichiers modifiés par l’agent restent tels quels.',
+            confirmAction: 'Modifier',
+            computerOffline: 'L’ordinateur qui exécute cette discussion n’est pas connecté.',
+            computerOutdated: 'Mettez à jour Happier sur l’ordinateur qui exécute cette discussion pour modifier des messages.',
         },
         resuming: 'Reprise…',
         resumeFailed: 'Échec de la reprise de la session',

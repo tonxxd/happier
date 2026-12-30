@@ -136,7 +136,7 @@ describe('ChatList rollback action', () => {
         flashListChatListHarnessState.settingValues.transcriptListImplementation = 'flash_v2';
     });
 
-    it('places rollback-to-point on active user messages and marks rolled-back messages historical', async () => {
+    it('places rollback-to-point on user messages and drops the messages that were rolled back', async () => {
         flashListChatListHarnessState.settingValues.transcriptGroupingMode = 'linear';
         flashListChatListHarnessState.sessionState = {
             ...flashListChatListHarnessState.sessionState,
@@ -193,13 +193,12 @@ describe('ChatList rollback action', () => {
         });
         expect(byId.get('a1')?.historical).toBe(false);
         expect(byId.get('a1')?.rollbackAction ?? null).toBeNull();
-        expect(byId.get('a2')?.rollbackAction ?? null).toBeNull();
-        expect(byId.get('a2')?.historical).toBe(true);
+        expect(byId.has('a2')).toBe(false);
 
         await screen.unmount();
     }, 120000);
 
-    it('adds rollback-to-point when flattened server eligibility arrives after the transcript row mounted', async () => {
+    it('adds rollback-to-point when the chat turns out to support it after the transcript row mounted', async () => {
         flashListChatListHarnessState.settingValues.transcriptGroupingMode = 'linear';
         const messages = [
             { kind: 'user-text', id: 'u1', localId: null, createdAt: 1, text: 'first', seq: 1 },
@@ -216,15 +215,14 @@ describe('ChatList rollback action', () => {
             }))
         ));
 
+        const supported = flashListChatListHarnessState.sessionState;
+        flashListChatListHarnessState.sessionState = { ...supported, metadata: { flavor: 'codex' } };
         const { ChatList } = await import('./ChatList');
         const screen = await renderFlashListChatListSession();
         const beforeEligibilityExtraData = requireCapturedFlashListProps().extraData;
         expect(capturedMessageViewProps.filter((props) => props.message.id === 'u1').at(-1)?.rollbackAction ?? null).toBeNull();
 
-        flashListChatListHarnessState.sessionState = {
-            ...flashListChatListHarnessState.sessionState,
-            rollbackEligibleTurnStarts: [1],
-        };
+        flashListChatListHarnessState.sessionState = supported;
         await screen.update(<ChatList session={{ ...flashListChatListHarnessState.sessionState }} />);
 
         expect(requireCapturedFlashListProps().extraData).not.toBe(beforeEligibilityExtraData);
@@ -394,7 +392,7 @@ describe('ChatList rollback action', () => {
         await screen.unmount();
     });
 
-    it('hides point rollback for older Codex app-server sessions that only have generic codex control metadata', async () => {
+    it('offers point rollback in older Codex app-server sessions that only have generic codex control metadata', async () => {
         flashListChatListHarnessState.settingValues.transcriptGroupingMode = 'linear';
         flashListChatListHarnessState.sessionState = {
             ...flashListChatListHarnessState.sessionState,
@@ -428,12 +426,12 @@ describe('ChatList rollback action', () => {
         const screen = await renderFlashListChatListSession();
 
         const byId = new Map(capturedMessageViewProps.map((props) => [props.message.id, props]));
-        expect(byId.get('u1')?.rollbackAction ?? null).toBeNull();
+        expect(byId.get('u1')?.rollbackAction?.target).toEqual({ type: 'before_user_message', userMessageSeq: 1 });
 
         await screen.unmount();
     });
 
-    it('does not show rollback for inactive sessions even when Codex app-server metadata is present', async () => {
+    it('offers rollback in a stopped chat too, since its agent is started again afterwards', async () => {
         flashListChatListHarnessState.settingValues.transcriptGroupingMode = 'linear';
         flashListChatListHarnessState.sessionState = {
             ...flashListChatListHarnessState.sessionState,
@@ -462,12 +460,12 @@ describe('ChatList rollback action', () => {
         const screen = await renderFlashListChatListSession();
 
         const byId = new Map(capturedMessageViewProps.map((props) => [props.message.id, props]));
-        expect(byId.get('u1')?.rollbackAction ?? null).toBeNull();
+        expect(byId.get('u1')?.rollbackAction?.target).toEqual({ type: 'before_user_message', userMessageSeq: 1 });
 
         await screen.unmount();
     });
 
-    it('passes historical rollback state through to nested message views when turn grouping is enabled', async () => {
+    it('drops messages that were rolled back when turn grouping is enabled too', async () => {
         flashListChatListHarnessState.settingValues.transcriptGroupingMode = 'turns';
         flashListChatListHarnessState.sessionState = {
             ...flashListChatListHarnessState.sessionState,
@@ -491,7 +489,7 @@ describe('ChatList rollback action', () => {
         flashListChatListHarnessState.sessionMessagesState = { isLoaded: true, messages };
         buildChatListItemsMock.mockImplementation((opts: any) => {
             if (opts?.includeCommittedMessages === false) return [];
-            return messages.map((message) => ({
+            return messages.filter((message) => opts.messageIdsOldestFirst.includes(message.id)).map((message) => ({
                 kind: 'message',
                 id: message.id,
                 messageId: message.id,
@@ -505,8 +503,8 @@ describe('ChatList rollback action', () => {
         const byId = new Map(capturedMessageViewProps.map((props) => [props.message.id, props]));
         expect(byId.get('u1')?.historical).toBe(false);
         expect(byId.get('a1')?.historical).toBe(false);
-        expect(byId.get('u2')?.historical).toBe(true);
-        expect(byId.get('a2')?.historical).toBe(true);
+        expect(byId.has('u2')).toBe(false);
+        expect(byId.has('a2')).toBe(false);
 
         await screen.unmount();
     });
