@@ -3,9 +3,10 @@ import type { PermissionMode } from '@/api/types';
 import { logger } from '@/ui/logger';
 import { initialMachineMetadata } from '@/daemon/machine/metadata';
 import { formatProviderPromptErrorMessage } from '@/agent/runtime/formatProviderPromptErrorMessage';
+import { createModelRouteSwitchNotes } from '@/agent/modelRoutes/describeModelRouteSwitch';
 import { runStandardAcpProvider, type StandardAcpProviderRunOptions } from '@/agent/runtime/runStandardAcpProvider';
 
-import { materializeConfiguredAcpEnvironment } from './materializeConfiguredAcpEnvironment';
+import { prepareConfiguredAcpLaunch } from './prepareConfiguredAcpLaunch';
 import { resolveConfiguredAcpBackendFromAccountSettings } from './resolveConfiguredAcpBackendFromAccountSettings';
 import { resolveConfiguredAcpBackendStartupOverrides } from './resolveConfiguredAcpBackendStartupOverrides';
 import { createConfiguredAcpRuntime } from './createConfiguredAcpRuntime';
@@ -28,13 +29,19 @@ export async function runConfiguredAcpBackend(
     throw new Error(`Configured ACP backend not found: ${opts.configuredAcpBackendId}`);
   }
 
-  const launchEnv = materializeConfiguredAcpEnvironment({
+  const describeSwitch = createModelRouteSwitchNotes();
+  let showNote: (message: string) => void = () => {};
+  const launch = await prepareConfiguredAcpLaunch({
     backend,
     accountSettings,
     credentials: opts.credentials,
+    onModelRouteAnswer: (answer) => {
+      const note = describeSwitch(answer);
+      if (note) showNote(note);
+    },
   });
 
-  await runStandardAcpProvider({
+  const run = () => runStandardAcpProvider({
     ...opts,
     backendTarget: { kind: 'configuredAcpBackend', backendId: backend.backendId },
     ...resolveConfiguredAcpBackendStartupOverrides(opts, backend),
@@ -62,8 +69,9 @@ export async function runConfiguredAcpBackend(
         title: backend.title,
       }));
     },
-    createRuntime: ({ directory, machineId, session, messageBuffer, mcpServers, permissionHandler, setThinking, getPermissionMode, memoryRecallGuidanceEnabled, processEnv, providerInputConsumer }) =>
-      createConfiguredAcpRuntime({
+    createRuntime: ({ directory, machineId, session, messageBuffer, mcpServers, permissionHandler, setThinking, getPermissionMode, memoryRecallGuidanceEnabled, processEnv, providerInputConsumer }) => {
+      showNote = (message) => session.sendSessionEvent({ type: 'message', message });
+      return createConfiguredAcpRuntime({
         backend,
         loggerLabel: `${backend.title}ACP`,
         directory,
@@ -71,7 +79,7 @@ export async function runConfiguredAcpBackend(
         messageBuffer,
         mcpServers,
         permissionHandler,
-        launchEnv,
+        launchEnv: launch.env,
         processEnv,
         onThinkingChange: setThinking,
         getPermissionMode,
@@ -80,7 +88,8 @@ export async function runConfiguredAcpBackend(
           machineId,
         },
         providerInputConsumer,
-      }),
+      });
+    },
     onAttachMetadataSnapshotMissing: (error) => {
       logger.debug(
         `[acp:${backend.backendId}] Failed to fetch session metadata snapshot before attach startup update; continuing without metadata write (non-fatal)`,
@@ -89,4 +98,9 @@ export async function runConfiguredAcpBackend(
     },
     formatPromptErrorMessage: formatProviderPromptErrorMessage,
   });
+  try {
+    await run();
+  } finally {
+    await launch.close();
+  }
 }

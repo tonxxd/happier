@@ -12,11 +12,13 @@ export type ConfiguredAcpBackendOptions = AgentFactoryOptions & Readonly<{
   happierSessionId?: string;
   mcpServers?: Record<string, McpServerConfig>;
   permissionHandler?: AcpPermissionHandler;
+  /** Runs once the agent process is gone. */
+  onDisposed?: () => Promise<void>;
 }>;
 
 export function createConfiguredAcpBackend(options: ConfiguredAcpBackendOptions): AcpBackend {
   const env = { ...options.env, ...options.launchEnv, NODE_ENV: 'production', DEBUG: '' };
-  return createAcpBackend({
+  const backend = createAcpBackend({
     agentName: options.backend.backendId,
     cwd: options.cwd,
     command: options.backend.command,
@@ -31,4 +33,16 @@ export function createConfiguredAcpBackend(options: ConfiguredAcpBackendOptions)
     transportHandler: resolveAcpCatalogTransportHandler(options.backend.transportProfile, options.backend.backendId),
     declaredSessionLoadSupport: options.backend.capabilities.supportsLoadSession,
   });
+  const { onDisposed } = options;
+  if (onDisposed) {
+    const disposeBackend = backend.dispose.bind(backend);
+    backend.dispose = async () => {
+      try {
+        await disposeBackend();
+      } finally {
+        await onDisposed();
+      }
+    };
+  }
+  return backend;
 }
