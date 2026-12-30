@@ -121,7 +121,6 @@ describe('AgentInput agent identity', () => {
             agentLabel: target,
             metadata: { path: '/repo', host: 'test.local', flavor: source },
             armedContinuationTarget: { agentId: target, label: target },
-            agentPickerSelectedOptionId: target,
             composeAgentPickerOptions,
         });
         expect(rows[0]?.id).toBe(`engine:${source}`);
