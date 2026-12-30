@@ -5791,7 +5791,12 @@ export const en = {
         },
         rollback: {
             latestTurnA11y: 'Roll back the latest turn',
-            beforeUserMessageA11y: 'Roll back to before this message',
+            beforeUserMessageA11y: 'Edit message',
+            confirmTitle: 'Edit this message?',
+            confirmBody: 'The chat goes back to before this message, and its text returns to the message box. Everything after it is removed from the chat. Files the agent changed stay as they are.',
+            confirmAction: 'Edit',
+            computerOffline: 'The computer that runs this chat is not connected.',
+            computerOutdated: 'Update Happier on the computer that runs this chat to edit messages.',
         },
         resuming: 'Resuming...',
         resumeFailed: 'Failed to resume session',

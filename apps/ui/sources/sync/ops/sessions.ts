@@ -2,6 +2,7 @@
  * Session operations for remote procedure calls
  */
 
+import { t } from '@/text';
 import { apiSocket } from '../api/session/apiSocket';
 import { createRpcCallError, isRpcMethodNotAvailableError, readRpcErrorCode as readSessionRpcErrorCode } from '../runtime/rpcErrors';
 import { assertRpcResponseWithSuccess } from '../runtime/assertRpcResponseWithSuccess';
@@ -495,11 +496,54 @@ export async function forkSession(options: ForkSessionOptions): Promise<SessionF
     }
 }
 
+/** Asks the computer that runs the chat to take it back to before one message, or null when its Happier is too old to. */
+async function rewindSessionOnMachine(options: Readonly<{
+    sessionId: string;
+    serverId?: string | null;
+    userMessageSeq: number;
+}>): Promise<SessionRollbackRpcResult | null> {
+    const machineId = readMachineControlTargetForSession(options.sessionId)?.machineId;
+    if (!machineId) {
+        return { ok: false, errorCode: 'machine_not_found', errorMessage: t('session.rollback.computerOffline') };
+    }
+    try {
+        const raw = await machineRpcWithServerScope<unknown, unknown>({
+            machineId,
+            serverId: typeof options.serverId === 'string' ? options.serverId.trim() : null,
+            method: RPC_METHODS.SESSION_REWIND,
+            payload: { v: 1, sessionId: options.sessionId, userMessageSeq: options.userMessageSeq },
+            // The agent's conversation is copied and the agent started again before this answers.
+            timeoutMs: readForkSessionRpcTimeoutMsFromEnv(),
+        });
+        const parsed = SessionRollbackRpcResultSchema.safeParse(raw);
+        return parsed.success
+            ? parsed.data
+            : { ok: false, errorCode: 'UNEXPECTED', errorMessage: t('errors.unknownError') };
+    } catch (error) {
+        const code = readSessionRpcErrorCode(error);
+        if (isRpcMethodNotAvailableError(error as any)
+            || code === RPC_ERROR_CODES.METHOD_NOT_AVAILABLE
+            || code === RPC_ERROR_CODES.METHOD_NOT_FOUND) return null;
+        return {
+            ok: false,
+            errorCode: 'UNEXPECTED',
+            errorMessage: error instanceof Error ? error.message : t('errors.unknownError'),
+        };
+    }
+}
+
 export async function rollbackSessionConversation(options: Readonly<{
     sessionId: string;
     serverId?: string | null;
     target?: SessionRollbackTarget;
 }>): Promise<SessionRollbackRpcResult> {
+    if (options.target?.type === 'before_user_message') {
+        const rewound = await rewindSessionOnMachine({
+            sessionId: options.sessionId, serverId: options.serverId, userMessageSeq: options.target.userMessageSeq,
+        });
+        if (rewound) return rewound;
+    }
+    // Only a running Codex chat answers this one. It is what older versions of the service offer.
     try {
         const raw = await sessionRpcWithServerScope<unknown, unknown>({
             sessionId: options.sessionId,
@@ -520,7 +564,7 @@ export async function rollbackSessionConversation(options: Readonly<{
             return {
                 ok: false,
                 errorCode: RPC_ERROR_CODES.METHOD_NOT_AVAILABLE,
-                errorMessage: 'Session rollback is not available for this session',
+                errorMessage: t('session.rollback.computerOutdated'),
             };
         }
         return {

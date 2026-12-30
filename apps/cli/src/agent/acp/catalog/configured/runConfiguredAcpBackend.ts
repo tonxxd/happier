@@ -62,7 +62,8 @@ export async function runConfiguredAcpBackend(
     },
     // Same configured-backend declaration the ACP protocol owner enforces against the
     // negotiated handshake, so a backend that promises resume never silently starts fresh.
-    declaredSessionLoadSupport: backend.capabilities.supportsLoadSession,
+    // A conversation this agent already proved it can reopen is held to the same promise.
+    declaredSessionLoadSupport: backend.capabilities.supportsLoadSession || Boolean(opts.resume?.trim()),
     beforeInitializeSession: ({ metadata }) => {
       Object.assign(metadata, buildConfiguredAcpBackendSessionMetadata({
         backendId: backend.backendId,

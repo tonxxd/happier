@@ -104,6 +104,11 @@ export const RPC_METHODS = {
   SESSION_CONTINUE_WITH_REPLAY: 'session.continueWithReplay',
   SESSION_FORK: 'session.fork',
   /**
+   * Takes the last part of a conversation back, from one message of the user on. Owned by the
+   * DAEMON machine RPC: it replaces the runtime, and has to answer for a stopped Session too.
+   */
+  SESSION_REWIND: 'session.rewind',
+  /**
    * Same-Session cross-Agent continuation. Owned by the DAEMON machine RPC, not
    * the session-process registrar: the operation stops the very runtime that
    * would otherwise be handling it, so the session process cannot be its own
@@ -222,6 +227,7 @@ const SOCKET_RPC_PROVIDER_STARTING_METHODS = new Set<string>([
   RPC_METHODS.SPAWN_HAPPY_SESSION_PROVIDER_SAFE,
   RPC_METHODS.SESSION_CONTINUE_WITH_REPLAY,
   RPC_METHODS.SESSION_FORK,
+  RPC_METHODS.SESSION_REWIND,
   RPC_METHODS.SESSION_AGENT_TRANSITION,
   RPC_METHODS.DAEMON_SESSION_CONNECTED_SERVICE_AUTH_SWITCH,
   RPC_METHODS.DAEMON_SESSION_RUNNER_RESTART,

@@ -1,4 +1,5 @@
 import { AGENTS_CORE } from '../../manifest.js';
+import { CUSTOM_ACP_SESSION_CONTROL_METADATA_KEY } from '../../sessionControls/customAcpSessionControl.js';
 import { buildAcpConfiguredBackendV1, type BackendTargetRefV1 } from '@happier-dev/protocol';
 import { AGENT_IDS, type AgentHandoffConfig, type AgentId } from '../../types.js';
 
@@ -40,6 +41,8 @@ const AGENT_SCOPED_CONTINUITY_KEYS = [
   // Configured targets own their opaque session/load identity independently of
   // the customAcp catalog placeholder. It cannot cross a target continuation.
   'customAcpSessionId',
+  CUSTOM_ACP_SESSION_CONTROL_METADATA_KEY,
+  'customAcpFreshStartV1',
   'acpTransportV1',
   'acpHistoryImportV1',
   'providerSessionInfoV1',

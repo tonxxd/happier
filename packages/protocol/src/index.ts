@@ -1610,9 +1610,11 @@ export {
 } from './sessionSpawnSourceContextV1.js';
 export {
   SessionRollbackTargetSchema,
+  SessionRewindRpcParamsSchema,
   SessionRollbackRpcParamsSchema,
   SessionRollbackRpcResultSchema,
   type SessionRollbackTarget,
+  type SessionRewindRpcParams,
   type SessionRollbackRpcParams,
   type SessionRollbackRpcResult,
 } from './sessionRollback.js';

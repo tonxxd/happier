@@ -131,6 +131,33 @@ describe('claudeProviderNativeForkHandler', () => {
       expect(await forkFrom(6, 'user')).toEqual(conversation(TWO_TURNS.slice(0, 2)));
     });
 
+    it('keeps the identity of every message when the copy replaces the chat, so it can go back again', async () => {
+      const parentPath = await writeParent(join(root, '.claude'), TWO_TURNS);
+      serveHappierRows(TWO_TURNS_IN_HAPPIER);
+      const rewind = async (seq: number, metadata: Record<string, unknown>) => {
+        const child = await fork(metadata, {
+          parentRawSession: { encryptionMode: 'plain' }, forkPoint: { type: 'seq', upToSeqInclusive: seq }, targetSeqInclusive: seq,
+          targetRole: 'user', replacesParent: true,
+        });
+        return { id: child!.vendorSessionId, rows: await readRows(String(child!.metadata.claudeTranscriptPath)) };
+      };
+      const first = await rewind(6, { claudeSessionId: PARENT_ID, claudeTranscriptPath: parentPath });
+      expect(first.rows.slice(0, 2).map(({ uuid: id, parentUuid, sessionId, forkedFrom }) => ({ id, parentUuid, sessionId, forkedFrom }))).toEqual([
+        { id: uuid(1), parentUuid: null, sessionId: first.id, forkedFrom: undefined },
+        { id: uuid(2), parentUuid: uuid(1), sessionId: first.id, forkedFrom: undefined },
+      ]);
+
+      // The edited message was sent, and is edited again before Claude recorded or answered it.
+      serveHappierRows([...TWO_TURNS_IN_HAPPIER, typed(9, 'What was it?')]);
+      const second = await rewind(9, {
+        claudeSessionId: first.id,
+        sessionRollbackRangesV1: { v: 1, updatedAt: 1, ranges: [
+          { target: { type: 'before_user_message', userMessageSeq: 6 }, startSeqInclusive: 5, endSeqInclusive: 8, rolledBackAt: 1 },
+        ] },
+      });
+      expect(conversation(second.rows)).toEqual(conversation(TWO_TURNS.slice(0, 2)));
+    });
+
     it('finds the place in a session that is itself a fork, whose own rows start later than its history', async () => {
       await writeParent(join(root, '.claude'), TWO_TURNS);
       serveHappierRows([typed(1, 'What did I ask you to remember?'), streamed(2, 'ORCHID-42'), copied(3, 4, 'assistant')]);

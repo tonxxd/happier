@@ -49,6 +49,7 @@ describe('configured ACP resume policy', () => {
     let metadata: Record<string, unknown> = { existing: true };
     const session = {
       sessionId: 'happy-1',
+      getMetadataSnapshot: () => metadata,
       updateMetadata: (updater: (value: Record<string, unknown>) => Record<string, unknown>) => {
         metadata = updater(metadata);
       },
@@ -61,6 +62,8 @@ describe('configured ACP resume policy', () => {
     const negotiatedBackend = {
       kind: 'backend',
       getNegotiatedSessionLoadSupport: vi.fn(() => false),
+      getNegotiatedSessionResumeSupport: vi.fn(() => false),
+      getNegotiatedAgentName: vi.fn((): string | null => 'review-bot'),
     };
     mocks.createAcpBackend.mockReturnValueOnce(negotiatedBackend);
 
@@ -81,9 +84,21 @@ describe('configured ACP resume policy', () => {
     await loadIdentity.persistBound({ vendorSessionId: 'provider-1', generation: 0, operation: 'create' });
     expect(metadata).toEqual({ existing: true, customAcpSessionId: 'provider-1' });
 
+    // Without the setting, the agent's own handshake can prove the conversation can be reopened.
+    metadata = { customAcpFreshStartV1: { v: 1 } };
+    mocks.createAcpBackend.mockReturnValueOnce(negotiatedBackend);
     createConfiguredAcpRuntime({ ...common, backend: backend(false) });
-    expect(mocks.createAcpRuntime.mock.calls.at(-1)?.[0].sessionIdentity).toEqual({
-      kind: 'runtime-only', reason: 'vendor-resume-unsupported',
+    const undeclared = mocks.createAcpRuntime.mock.calls.at(-1)?.[0];
+    await undeclared.ensureBackend();
+    await undeclared.sessionIdentity.persistBound({ vendorSessionId: 'provider-2', generation: 0, operation: 'create' });
+    expect(metadata).toEqual({});
+
+    negotiatedBackend.getNegotiatedSessionResumeSupport.mockReturnValue(true);
+    negotiatedBackend.getNegotiatedAgentName.mockReturnValue('deepseek-harness-acp');
+    await undeclared.sessionIdentity.persistBound({ vendorSessionId: 'provider-2', generation: 0, operation: 'create' });
+    expect(metadata).toEqual({
+      customAcpSessionId: 'provider-2',
+      customAcpSessionControlV1: { v: 1, sessionId: 'provider-2', resume: true, nativeFork: 'deepseek-harness' },
     });
   });
 
@@ -105,6 +120,14 @@ describe('configured ACP resume policy', () => {
       expect(mocks.runStandardAcpProvider.mock.calls.at(-1)?.[1]).toMatchObject({
         declaredSessionLoadSupport: supportsLoadSession,
       });
+
+      await runConfiguredAcpBackend({
+        credentials: { token: 'token' } as never,
+        configuredAcpBackendId: 'review-bot',
+        accountSettingsContext: { settings: {} } as never,
+        resume: 'provider-1',
+      });
+      expect(mocks.runStandardAcpProvider.mock.calls.at(-1)?.[1]).toMatchObject({ declaredSessionLoadSupport: true });
     },
   );
 });

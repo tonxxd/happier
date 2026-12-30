@@ -5927,7 +5927,12 @@ export const zhHans: TranslationStructure = {
 	    },
 	    rollback: {
 	      latestTurnA11y: '回退最新一轮',
-	      beforeUserMessageA11y: '回退到这条消息之前',
+	      beforeUserMessageA11y: '编辑消息',
+	      confirmTitle: '编辑这条消息？',
+	      confirmBody: '聊天会回到这条消息之前，消息文字会回到输入框。之后的所有内容都会从聊天中移除。代理改动过的文件保持不变。',
+	      confirmAction: '编辑',
+	      computerOffline: '运行此聊天的电脑未连接。',
+	      computerOutdated: '请更新运行此聊天的电脑上的 Happier，才能编辑消息。',
 	    },
 	    resuming: "正在恢复...",
 	    resumeFailed: "恢复会话失败",

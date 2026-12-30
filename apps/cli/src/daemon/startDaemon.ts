@@ -12,6 +12,7 @@ import { getReleaseRingCatalogEntry } from '@happier-dev/release-runtime/release
 import {
   AGENT_IDS,
   AGENTS_CORE,
+  readCustomAcpSessionControlV1,
   readSessionMetadataRuntimeDescriptor,
   resolveAgentIdFromFlavor,
   resolveAgentIdFromSessionMetadata,
@@ -3669,11 +3670,17 @@ export async function startDaemon(options: Readonly<{ takeover?: boolean }> = {}
                 // A row whose carried-over context no Agent has accepted yet is a first launch,
                 // not a resume: a fork's new Session, or one just switched to this backend. There
                 // is no provider session to load, and the pending seed delivers the conversation.
+                // So is a chat taken back to before its first message, which has nothing to carry.
                 const isFirstLaunchFromCarriedContext = Boolean(configuredBackend)
                   && !effectiveResume
                   && readAcpConfiguredBackendV1FromMetadata(existingSessionPersistedMetadata)?.backendId === backendTarget.backendId
-                  && isReplaySeedV1PendingProviderAcceptance(readReplaySeedV1FromMetadata(existingSessionPersistedMetadata));
-                const supportsConfiguredResume = Boolean(configuredBackend?.capabilities.supportsLoadSession);
+                  && (isReplaySeedV1PendingProviderAcceptance(readReplaySeedV1FromMetadata(existingSessionPersistedMetadata))
+                    || Boolean((existingSessionPersistedMetadata as Record<string, unknown> | null)?.customAcpFreshStartV1));
+                const provenControl = readCustomAcpSessionControlV1(existingSessionPersistedMetadata);
+                // A fork's new Session has no metadata yet; the daemon itself just made its conversation.
+                const supportsConfiguredResume = Boolean(configuredBackend?.capabilities.supportsLoadSession)
+                  || (Boolean(configuredBackend) && Boolean(effectiveResume)
+                    && (normalizedOptions.resumeProvenByFork === true || (provenControl?.resume === true && provenControl.sessionId === effectiveResume)));
                 if (!isFirstLaunchFromCarriedContext && !supportsConfiguredResume) {
                   return {
                     type: 'error',

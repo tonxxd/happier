@@ -169,6 +169,11 @@ describe('evaluateExistingSessionAutomationEligibility', () => {
       metadata,
       accountSettings: { acpCatalogSettingsV1: { v: 2, backends: [backend] } },
     })).toEqual({ eligible: false, reasonCode: 'agent_unsupported' });
+    // The running agent proved it can reopen this conversation, which the setting did not promise.
+    expect(evaluateExistingSessionAutomationEligibility({
+      metadata: { ...metadata, customAcpSessionControlV1: { v: 1, sessionId: 'provider-session-1', resume: true } },
+      accountSettings: { acpCatalogSettingsV1: { v: 2, backends: [backend] } },
+    })).toEqual({ eligible: true, agentId: 'customAcp', strategy: 'vendor_resume' });
     expect(evaluateExistingSessionAutomationEligibility({
       metadata,
       accountSettings: {

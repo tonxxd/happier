@@ -1,3 +1,5 @@
+import { buildCustomAcpSessionControlV1, resolveCustomAcpNativeForkKind } from '@happier-dev/agents';
+
 import type { AcpBackend, AcpPermissionHandler } from '@/agent/acp/AcpBackend';
 import { createAcpRuntime } from '@/agent/acp/runtime/createAcpRuntime';
 import type { McpServerConfig } from '@/agent';
@@ -40,21 +42,27 @@ export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimePar
     mcpServers: params.mcpServers,
     permissionHandler: params.permissionHandler,
     onThinkingChange: params.onThinkingChange,
-    sessionIdentity: params.backend.capabilities.supportsLoadSession
-      ? {
-          kind: 'persist-bound',
-          persistBound: async (event) => {
-            if (activeBackend?.getNegotiatedSessionLoadSupport() !== true) return;
-            await Promise.resolve(params.session.updateMetadata((metadata) => ({
-              ...metadata,
-              customAcpSessionId: event.vendorSessionId,
-            })));
-          },
-        }
-      : {
-          kind: 'runtime-only',
-          reason: 'vendor-resume-unsupported',
-        },
+    sessionIdentity: {
+      kind: 'persist-bound',
+      persistBound: async (event) => {
+        if (!activeBackend) return;
+        const resume = activeBackend.getNegotiatedSessionResumeSupport();
+        const load = params.backend.capabilities.supportsLoadSession && activeBackend.getNegotiatedSessionLoadSupport() === true;
+        const nativeFork = resolveCustomAcpNativeForkKind(activeBackend.getNegotiatedAgentName());
+        const reopenable = load || resume;
+        if (!reopenable && !params.session.getMetadataSnapshot()?.customAcpFreshStartV1) return;
+        await Promise.resolve(params.session.updateMetadata((metadata) => {
+          const { customAcpFreshStartV1: _started, ...current } = metadata;
+          return reopenable ? {
+            ...current,
+            customAcpSessionId: event.vendorSessionId,
+            ...(resume || nativeFork ? {
+              customAcpSessionControlV1: buildCustomAcpSessionControlV1({ sessionId: event.vendorSessionId, resume, nativeFork }),
+            } : {}),
+          } : current;
+        }));
+      },
+    },
     memoryRecallGuidance: params.memoryRecallGuidance,
     pendingQueue: {
       drainAfterStartOrLoad: true,

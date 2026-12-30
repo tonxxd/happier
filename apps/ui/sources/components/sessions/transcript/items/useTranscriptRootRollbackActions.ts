@@ -8,6 +8,7 @@ import type { ChatListProps } from '@/components/sessions/transcript/chatListTyp
 import { buildRollbackActionsInputSignature } from '@/components/sessions/transcript/items/rollbackActionsSignature';
 
 export function useTranscriptRootRollbackActions(params: Readonly<{
+    isInheritedMessage?: (messageId: string) => boolean;
     messageIdsOldestFirst: readonly string[];
     messagesById: Readonly<Record<string, Message>>;
     session: ChatListProps['session'];
@@ -15,6 +16,7 @@ export function useTranscriptRootRollbackActions(params: Readonly<{
     stableSessionMetadata: unknown;
 }>) {
     const {
+        isInheritedMessage,
         messageIdsOldestFirst,
         messagesById,
         session,
@@ -38,13 +40,11 @@ export function useTranscriptRootRollbackActions(params: Readonly<{
             messageIdsOldestFirst,
             messagesById,
             rollbackRanges,
+            ...(isInheritedMessage ? { isInheritedMessage } : {}),
         }),
         [
             session.accessLevel,
-            session.active,
-            session.latestTurnId,
-            session.sessionTurns,
-            session.rollbackEligibleTurnStarts,
+            isInheritedMessage,
             sessionMetadataSignature,
             rollbackActionsInputSignature,
             rollbackRanges,

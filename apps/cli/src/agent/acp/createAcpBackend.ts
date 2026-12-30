@@ -86,6 +86,8 @@ export interface CreateAcpBackendOptions {
 
   /** Configured-catalog policy for session/load. Undefined retains built-in provider behavior. */
   declaredSessionLoadSupport?: boolean;
+  /** Reopen with session/resume when the agent advertises only that, whatever the catalog declares. */
+  reopenWithNegotiatedResume?: boolean;
 }
 
 /**
@@ -141,6 +143,7 @@ export function createAcpBackend(options: CreateAcpBackendOptions): AcpBackend {
     projectPlanReview: options.projectPlanReview,
     initialSessionModeId: options.initialSessionModeId,
     declaredSessionLoadSupport: options.declaredSessionLoadSupport,
+    reopenWithNegotiatedResume: options.reopenWithNegotiatedResume,
   };
 
   return new AcpBackend(backendOptions);

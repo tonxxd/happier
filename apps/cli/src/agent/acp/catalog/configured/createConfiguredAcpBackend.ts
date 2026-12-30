@@ -32,6 +32,7 @@ export function createConfiguredAcpBackend(options: ConfiguredAcpBackendOptions)
     permissionHandler: options.permissionHandler,
     transportHandler: resolveAcpCatalogTransportHandler(options.backend.transportProfile, options.backend.backendId),
     declaredSessionLoadSupport: options.backend.capabilities.supportsLoadSession,
+    reopenWithNegotiatedResume: true,
   });
   const { onDisposed } = options;
   if (onDisposed) {

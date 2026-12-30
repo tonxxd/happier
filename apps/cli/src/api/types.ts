@@ -573,6 +573,8 @@ export type Metadata = {
   },
   codexSessionId?: string, // Codex session/conversation ID (uuid)
   customAcpSessionId?: string, // Configured ACP backend session ID (vendor resume)
+  customAcpSessionControlV1?: import('@happier-dev/agents').CustomAcpSessionControlV1, // What that agent proved it can do with it
+  customAcpFreshStartV1?: { v: 1 }, // The next launch deliberately starts an empty conversation
   codexBackendMode?: 'mcp' | 'acp' | 'appServer',
   agentRuntimeDescriptorV1?: unknown,
   // Compact, count-only workflow activity headline (CWF3). The live invalidation pointer to durable
