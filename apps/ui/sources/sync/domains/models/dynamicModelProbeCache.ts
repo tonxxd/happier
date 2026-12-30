@@ -1,4 +1,6 @@
 import { readExtendedContextModelId } from './modelOptions';
+import { rememberCustomAgentModelNames } from './customAgentModelNames';
+import { isCustomAgentModelProbeCacheKey } from './dynamicModelProbeCacheKey';
 import { normalizeSessionConfigOptionsArray, type SessionConfigOption } from '@/sync/domains/sessionControl/configOptionsControl';
 import type { PreflightModelList } from '@/sync/domains/models/modelOptions';
 import type { ProbedResourceSnapshot } from '@happier-dev/protocol';
@@ -148,9 +150,14 @@ export function readDynamicModelProbeCache(key: string): DynamicModelProbeCacheE
     return null;
 }
 
+function learnCustomAgentModelNames(key: string, value: PreflightModelList): void {
+    if (isCustomAgentModelProbeCacheKey(key)) rememberCustomAgentModelNames(value.availableModels);
+}
+
 export function writeDynamicModelProbeCacheSuccess(key: string, value: PreflightModelList, nowMs = Date.now()): void {
     transientSuccessByKey.delete(key);
     persistedCache.writeSuccess(key, value, nowMs);
+    learnCustomAgentModelNames(key, value);
     notifyDynamicModelProbeCache(key);
 }
 
@@ -167,6 +174,7 @@ export function writeDynamicModelProbeCacheTransientSuccess(
         staticFallback,
         value,
     });
+    if (!staticFallback) learnCustomAgentModelNames(key, value);
     notifyDynamicModelProbeCache(key);
 }
 

@@ -32,3 +32,9 @@ export function buildDynamicModelProbeCacheKey(params: Readonly<{
         ...extraKeySuffixParts,
     ]);
 }
+
+/** Whether a key built above belongs to a custom agent. */
+export function isCustomAgentModelProbeCacheKey(key: string): boolean {
+    const targetKey = (JSON.parse(key) as readonly unknown[])[3];
+    return typeof targetKey === 'string' && targetKey.startsWith('acpBackend:');
+}

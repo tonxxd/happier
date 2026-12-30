@@ -7,6 +7,7 @@ import {
     getAgentStaticModels,
 } from '@happier-dev/agents';
 import { readNonBlankSessionControlIdentifier } from '@/sync/domains/sessionControl/opaqueIdentifiers';
+import { describeCustomAgentModelId } from './customAgentModelNames';
 import { matchesSessionControlProvider, readSessionModelsState } from '@/sync/domains/sessionControl/readSessionControlMetadata';
 
 export type AgentType = AgentId;
@@ -196,7 +197,10 @@ function withAssumedModelOptions(agentType: AgentType, option: ModelOption): Mod
 
 /** The readable name of a model no list has named yet, or its id when the provider's scheme does not fit. */
 export function resolveUnlistedModelLabel(agentType: AgentType, modelId: string): string {
-    return getAgentCore(agentType).model.describeModelId?.(modelId) ?? modelId;
+    const described = agentType === 'customAcp'
+        ? describeCustomAgentModelId(modelId)
+        : getAgentCore(agentType).model.describeModelId?.(modelId);
+    return described ?? modelId;
 }
 
 function withReadableModelLabel(agentType: AgentType, option: ModelOption): ModelOption {
