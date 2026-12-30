@@ -15,9 +15,13 @@ vi.mock('@happier-dev/release-runtime/github', () => ({
   fetchGitHubReleaseByTag: fetchGitHubReleaseByTagMock,
 }));
 
+import { DEFAULT_MINISIGN_PUBLIC_KEY } from '@happier-dev/release-runtime/minisign';
+
+import { resolveOfficialCliVersion } from './liteCliRelease';
 import {
   normalizeReleaseAssetArch,
   prepareFirstPartyComponentPayloadFromGitHubRelease,
+  resolveFirstPartyComponentRelease,
 } from './prepareFirstPartyComponentPayloadFromGitHubRelease';
 
 describe('normalizeReleaseAssetArch', () => {
@@ -143,5 +147,33 @@ describe('optional runtime release pinning', () => {
       componentId, channel: 'preview', versionId: '0.2.12-preview.1', os: 'linux', arch: 'x64',
     })).rejects.toThrow(/version.*0\.2\.12-preview\.1.*0\.2\.12-preview\.2/i);
     expect(fetchGitHubReleaseByTagMock).toHaveBeenCalledWith(expect.objectContaining({ tag: 'cli-v0.2.12-preview.1' }));
+  });
+
+  describe('which release a CLI comes from', () => {
+    const lookup = async (params: Partial<Parameters<typeof resolveFirstPartyComponentRelease>[0]>, version = '0.2.2807') => {
+      const product = params.componentId?.startsWith('happier-') && params.componentId !== 'happier-cli' ? params.componentId : 'happier';
+      fetchGitHubReleaseByTagMock.mockResolvedValue({ assets: [
+        `checksums-${product}-v${version}.txt`, `checksums-${product}-v${version}.txt.minisig`, `${product}-v${version}-linux-x64.tar.gz`,
+      ].map((name) => ({ name, browser_download_url: 'data:text/plain,x' })) });
+      const release = await resolveFirstPartyComponentRelease({ componentId: 'happier-cli', channel: 'stable', os: 'linux', arch: 'x64', ...params });
+      const { githubRepo, tag } = fetchGitHubReleaseByTagMock.mock.lastCall![0];
+      return { from: `${githubRepo}@${tag}`, official: release.source.minisignPublicKey === DEFAULT_MINISIGN_PUBLIC_KEY };
+    };
+
+    it('installs and updates the CLI from the Lite release, verified with the Lite key', async () => {
+      await expect(lookup({})).resolves.toEqual({ from: 'tonxxd/happier@cli-lite', official: false });
+      await expect(lookup({ versionId: '0.2.2807' })).resolves.toEqual({ from: 'tonxxd/happier@cli-lite', official: false });
+    });
+
+    it('keeps the official release for everything else', async () => {
+      await expect(lookup({ versionId: '0.2.29' }, '0.2.29')).resolves.toEqual({ from: 'happier-dev/happier@cli-v0.2.29', official: true });
+      await expect(lookup({ channel: 'preview' }, '0.2.29-preview.1')).resolves.toEqual({ from: 'happier-dev/happier@cli-preview', official: true });
+      await expect(lookup({ githubRepo: 'someone/else' })).resolves.toEqual({ from: 'someone/else@cli-stable', official: true });
+      await expect(lookup({ componentId: 'happier-difftastic', versionId: '0.2.28' }, '0.2.28')).resolves.toEqual({ from: 'happier-dev/happier@cli-v0.2.28', official: true });
+    });
+
+    it('reads the official version a Lite build is based on', () => {
+      expect(['0.2.2807', '0.3.1012', '0.2.28', '0.2.100', '0.2.28-dev.7'].map(resolveOfficialCliVersion)).toEqual(['0.2.28', '0.3.10', '0.2.28', '0.2.100', '0.2.28-dev.7']);
+    });
   });
 });

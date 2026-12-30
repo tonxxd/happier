@@ -25,6 +25,8 @@ export {
 } from './installLayout.js';
 export type { FirstPartyInstallLayout } from './installLayout.js';
 
+export { readLiteCliBaseVersion, resolveOfficialCliVersion } from './liteCliRelease.js';
+
 export { resolveRetainedVersionIds } from './retentionPolicy.js';
 export type { FirstPartyRetentionResolution } from './retentionPolicy.js';
 

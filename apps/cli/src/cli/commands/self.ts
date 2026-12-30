@@ -155,9 +155,9 @@ export function detectInstallSource(path: string): 'npm' | 'binary' {
   return 'binary';
 }
 
-function resolveBinaryUpdateRepo(env: NodeJS.ProcessEnv): string {
-  const raw = String(env.HAPPIER_GITHUB_REPO ?? '').trim();
-  return raw || 'happier-dev/happier';
+/** The repository named by the environment; otherwise the acquisition owner picks the release. */
+function resolveBinaryUpdateRepo(env: NodeJS.ProcessEnv): string | undefined {
+  return String(env.HAPPIER_GITHUB_REPO ?? '').trim() || undefined;
 }
 
 function resolveBinaryUpdateToken(env: NodeJS.ProcessEnv): string {

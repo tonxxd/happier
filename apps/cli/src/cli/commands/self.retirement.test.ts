@@ -44,7 +44,7 @@ it('self check gives preview switch commands even when preview is already curren
         expect(output).toContain('hprev self update --dev');
       } else expect(output).not.toContain('no longer receives updates');
     }
-    expect(requests.map((url) => url.split('/').pop())).toEqual(['cli-stable', 'cli-preview']);
+    expect(requests.map((url) => url.split('/').pop())).toEqual(['cli-lite', 'cli-preview']);
   } finally {
     log.mockRestore(); process.argv = argv; env.restore(); reloadConfiguration();
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

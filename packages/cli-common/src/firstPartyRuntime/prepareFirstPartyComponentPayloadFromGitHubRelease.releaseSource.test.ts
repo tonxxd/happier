@@ -21,12 +21,12 @@ async function mirror() {
   let authorization: string | undefined;
   const server = http.createServer((req, res) => {
     authorization = req.headers.authorization;
-    if (req.url === '/repos/happier-dev/happier/releases/tags/cli-stable') {
+    if (req.url === '/repos/tonxxd/happier/releases/tags/cli-lite') {
       res.end(JSON.stringify({ assets: [
         'happier-v99.0.0-darwin-arm64.tar.gz', 'checksums-happier-v99.0.0.txt', 'checksums-happier-v99.0.0.txt.minisig',
       ].map((name) => ({ name, browser_download_url: `${baseUrl}/${name}` })) }));
     } else {
-      res.end('not signed by the official publisher');
+      res.end('not signed by the publisher');
     }
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -44,7 +44,7 @@ async function mirror() {
 }
 
 describe('development first-party release mirror', () => {
-  it('resolves through loopback without forwarding GitHub credentials and keeps official signature verification', async () => {
+  it('resolves through loopback without forwarding GitHub credentials and keeps signature verification', async () => {
     const fixture = await mirror();
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv(override, fixture.baseUrl);
