@@ -7,6 +7,10 @@ on:
         description: Build an APK even when one with the same native parts exists
         type: boolean
         default: true
+      publish:
+        description: Publish the update; turn off to only build it (with the APK option off)
+        type: boolean
+        default: true
   push:
     branches:
       - lite
@@ -105,23 +109,86 @@ jobs:
       - name: Enable Corepack
         uses: ./.github/actions/enable-corepack-yarn
 
+      # Every input of the installed packages (patches included), and on top of those, everything a transformed
+      # file can depend on besides its own source: build settings are written into the code as constants.
+      - name: Read cache keys
+        id: keys
+        run: |
+          set -euo pipefail
+          modules="$(git ls-files -s -- yarn.lock '.yarnrc*' .npmrc .node-version package.json 'apps/*/package.json' \
+            'packages/*/package.json' scripts/postinstall apps/ui/patches apps/ui/tools | git hash-object --stdin)"
+          bundler="$({
+            echo "$modules"
+            git ls-files -s -- 'apps/ui/*.js' 'apps/ui/*.cjs' .github/workflows/fork-android-apk.yml
+            env | grep -E '^(EXPO_|HAPPIER_|EAS_|APP_ENV=|NODE_ENV=)' | LC_ALL=C sort
+          } | git hash-object --stdin)"
+          echo "modules=fork-ui-modules-v1-$modules" >> "$GITHUB_OUTPUT"
+          echo "bundler=fork-ui-bundler-v1-$bundler" >> "$GITHUB_OUTPUT"
+          echo "EXPO_METRO_CACHE_RESTORE_DIR=$RUNNER_TEMP/metro-cache" >> "$GITHUB_ENV"
+          echo "EXPO_METRO_CACHE_OUTPUT_DIR=$RUNNER_TEMP/metro-cache-used" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/metro-cache" "$RUNNER_TEMP/metro-cache-used"
+
+      - name: Restore installed packages
+        id: modules
+        uses: actions/cache/restore@v4
+        with:
+          path: &module_paths |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+          key: ${{ steps.keys.outputs.modules }}
+
       - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
         uses: ./.github/actions/install-yarn-dependencies
         with:
           args: --frozen-lockfile --ignore-engines
+
+      - name: Save installed packages
+        if: steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: *module_paths
+          key: ${{ steps.keys.outputs.modules }}
+
+      - name: Restore bundler work
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/metro-cache
+          key: ${{ steps.keys.outputs.bundler }}-${{ github.run_id }}
+          restore-keys: ${{ steps.keys.outputs.bundler }}-
 
       - name: Prepare UI workspaces
         working-directory: apps/ui
         run: node scripts/ensureWorkspacePackagesBuilt.mjs
 
+      # `eas update` always clears the bundler's saved work when it bundles by itself.
+      - name: Bundle update
+        working-directory: apps/ui
+        env:
+          EXPO_NO_DOTENV: "1"
+        run: |
+          set -euo pipefail
+          yarn -s expo export --platform android --output-dir dist --source-maps --dump-assetmap
+          sha256sum dist/_expo/static/js/android/*.hbc | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -rf "$EXPO_METRO_CACHE_RESTORE_DIR"
+          mv "$EXPO_METRO_CACHE_OUTPUT_DIR" "$EXPO_METRO_CACHE_RESTORE_DIR"
+
+      - name: Save bundler work
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/metro-cache
+          key: ${{ steps.keys.outputs.bundler }}-${{ github.run_id }}
+
       - name: Publish update
+        if: github.event_name == 'push' || inputs.publish
         working-directory: apps/ui
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -euo pipefail
           test -n "$EXPO_TOKEN"
-          npx --yes eas-cli@28.5.0 update --channel production --platform android --environment production --non-interactive --message "$(git log -1 --format=%s)"
+          npx --yes eas-cli@28.5.0 update --channel production --platform android --environment production --non-interactive --skip-bundler --input-dir dist --message "$(git log -1 --format=%s)"
 
   apk:
     name: Build signed APK
