@@ -36,4 +36,26 @@ describe('resolveTargetSessionProfile', () => {
     const away = move({ profileId: 'codex-only' }, codex, claude);
     expect(resolveTargetSessionProfile({ metadata: away, source: claude, target: codex, customProfiles: [] }).profileId).toBeUndefined();
   });
+
+  describe('with a default profile for the arriving Agent', () => {
+    const withDefault = (metadata: Record<string, unknown>, profileId: string, source: BackendTargetRefV1 = claude, target: BackendTargetRefV1 = codex) => resolveTargetSessionProfile({
+      metadata, source, target, customProfiles, accountSettings: { defaultProfileIdByBackendTargetV1: { 'agent:codex': profileId } },
+    }).profileId;
+
+    it('uses it when the Session has no profile that Agent can use', () => {
+      expect(withDefault({}, 'codex-only')).toBe('codex-only');
+      expect(withDefault({ profileId: 'router-only' }, 'codex-only', custom)).toBe('codex-only');
+    });
+
+    it('prefers the profile the Session already has or had for that Agent', () => {
+      expect(withDefault({ profileId: 'everyone' }, 'codex-only')).toBe('everyone');
+      expect(withDefault({ profileIdByBackendTargetV1: { 'agent:codex': 'everyone' } }, 'codex-only')).toBe('everyone');
+    });
+
+    it('ignores one that Agent cannot use, that is gone, or that is for another Agent', () => {
+      expect(withDefault({}, 'router-only')).toBeUndefined();
+      expect(withDefault({}, 'deleted')).toBeUndefined();
+      expect(withDefault({}, 'codex-only', codex, claude)).toBeUndefined();
+    });
+  });
 });

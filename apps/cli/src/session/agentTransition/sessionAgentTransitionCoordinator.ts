@@ -959,6 +959,7 @@ export async function runSessionAgentTransition(params: Readonly<{
         source: currentIdentity.backendTarget,
         target: targetBackendTarget,
         customProfiles: readProfilesFromAccountSettings(accountSettings).customProfiles,
+        accountSettings,
       }));
     }
     // This projection is authoritative over the seed slot, not additive. An
