@@ -10,7 +10,7 @@ import { Icon, ICON_SIZE } from '@/components/ui/icons/Icon';
 import { Item } from '@/components/ui/lists/Item';
 import { ItemGroup } from '@/components/ui/lists/ItemGroup';
 import { Modal } from '@/modal';
-import { useActiveServerAccountScope, useIsDataReady, useLaunchSelectionMachines } from '@/sync/domains/state/storage';
+import { useActiveServerAccountScope, useIsDataReady, useLaunchSelectionMachines, useSetting } from '@/sync/domains/state/storage';
 import { resolvePersistedNewSessionOperationIdentity } from '@/sync/domains/actionOperations/actionOperationReentry';
 import { readAllActionOperations, useAllActionOperations } from '@/sync/domains/actionOperations/useActionOperations';
 import {
@@ -34,6 +34,7 @@ import {
     buildNewSessionDraftRowPresentation,
     buildNewSessionDraftSearchText,
     resolveNewSessionDraftAgentId,
+    resolveNewSessionDraftCustomAgentName,
     resolveNewSessionDraftLaunchState,
     type NewSessionDraftLaunchState,
     type NewSessionDraftSummaryNames,
@@ -89,6 +90,7 @@ const NewSessionDraftRow = React.memo(function NewSessionDraftRow(props: Readonl
     launchState: NewSessionDraftLaunchState | null;
     focusRef?: React.Ref<React.ElementRef<typeof Pressable>>;
     density: SessionRowDensity;
+    customAgentName: string | null;
 }>) {
     const { theme } = useUnistyles();
     const styles = stylesheet;
@@ -164,6 +166,7 @@ const NewSessionDraftRow = React.memo(function NewSessionDraftRow(props: Readonl
             leftElement={minimal ? (
                 <AgentIcon
                     agentId={agentId}
+                    customAgentName={props.customAgentName}
                     size={identityMetrics.agentLogoSize}
                     color={theme.colors.text.primary}
                     style={{ transform: [{ scale: getAgentPickerIconScale(agentId) }] }}
@@ -209,6 +212,7 @@ export const NewSessionDraftsSectionView = React.memo(function NewSessionDraftsS
     onDelete: (draftId: string) => Promise<boolean>;
     launchStateByDraftId?: ReadonlyMap<string, NewSessionDraftLaunchState>;
     density?: SessionRowDensity;
+    customAgentNameByBackendId?: ReadonlyMap<string, string>;
     /** The session list's search query; drafts that do not match it are not shown. */
     searchQuery?: string;
 }>) {
@@ -268,6 +272,7 @@ export const NewSessionDraftsSectionView = React.memo(function NewSessionDraftsS
                         onDelete={handleDelete}
                         launchState={props.launchStateByDraftId?.get(draft.draftId) ?? null}
                         density={props.density ?? 'default'}
+                        customAgentName={resolveNewSessionDraftCustomAgentName(draft, props.customAgentNameByBackendId)}
                         focusRef={(target) => {
                             if (target) rowFocusTargetsRef.current.set(draft.draftId, target);
                             else rowFocusTargetsRef.current.delete(draft.draftId);
@@ -299,6 +304,10 @@ export const NewSessionDraftsSection = React.memo(function NewSessionDraftsSecti
     const isDataReady = useIsDataReady();
     const machines = useLaunchSelectionMachines();
     const drafts = useNewSessionDraftProjections();
+    const acpCatalogSettings = useSetting('acpCatalogSettingsV1');
+    const customAgentNameByBackendId = React.useMemo(() => new Map(
+        (acpCatalogSettings?.backends ?? []).map((backend) => [backend.id, backend.title || backend.name] as const),
+    ), [acpCatalogSettings]);
     const actionOperations = useAllActionOperations(scope?.accountId ?? '');
     const attachmentDraftRevision = React.useSyncExternalStore(
         subscribeNewSessionAttachmentDrafts,
@@ -369,6 +378,7 @@ export const NewSessionDraftsSection = React.memo(function NewSessionDraftsSecti
             onDelete={handleDelete}
             launchStateByDraftId={launchStateByDraftId}
             density={props.density}
+            customAgentNameByBackendId={customAgentNameByBackendId}
             searchQuery={props.searchQuery}
         />
     );

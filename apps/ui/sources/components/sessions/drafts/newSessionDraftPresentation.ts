@@ -65,6 +65,16 @@ export function resolveNewSessionDraftAgentId(draft: NewSessionDraftProjection) 
     return resolveAgentIdFromFlavor(readNonblankString(readAuthoringValue(draft, 'agentId'))) ?? DEFAULT_AGENT_ID;
 }
 
+/** The user's name for the custom agent a draft will start, which selects its brand mark. */
+export function resolveNewSessionDraftCustomAgentName(
+    draft: NewSessionDraftProjection,
+    customAgentNameByBackendId: ReadonlyMap<string, string> | undefined,
+): string | null {
+    const target = readAuthoringValue(draft, 'backendTarget') as Readonly<{ kind?: unknown; backendId?: unknown }> | null;
+    if (target?.kind !== 'configuredAcpBackend' || typeof target.backendId !== 'string') return null;
+    return customAgentNameByBackendId?.get(target.backendId) ?? null;
+}
+
 type ResolvedDraftStatus = Readonly<{ key: TranslationKey; tone: 'danger' | null }>;
 
 function resolveStatus(

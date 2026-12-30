@@ -122,6 +122,38 @@ describe('NewSessionDraftsSection', () => {
         expect(presentation.statusKey).toBe('sessionDrafts.status.syncing');
     });
 
+    it("draws a custom agent's own logo by passing the name it has in settings", async () => {
+        const custom = draft();
+        const target = custom.document.target as Extract<typeof custom.document.target, { kind: 'newSession' }>;
+        const screen = await renderScreen(<NewSessionDraftsSectionView
+            drafts={[
+                {
+                    ...custom,
+                    document: {
+                        ...custom.document,
+                        target: {
+                            ...target,
+                            authoring: {
+                                ...target.authoring,
+                                agentId: { mutationId: 'm-agent', value: 'customAcp' },
+                                backendTarget: { mutationId: 'm-target', value: { kind: 'configuredAcpBackend', backendId: 'ds' } },
+                            },
+                        },
+                    },
+                },
+                draft({ draftId: '00000000-0000-4000-8000-000000000002' }),
+            ]}
+            customAgentNameByBackendId={new Map([['ds', 'DeepSeek']])}
+            density="minimal"
+            onContinue={() => {}}
+            onDelete={async () => true}
+        />);
+
+        const names = screen.tree.root.findAll((node) => String(node.type) === 'Item')
+            .map((row) => row.props.leftElement.props.customAgentName);
+        expect(names).toEqual(['DeepSeek', null]);
+    });
+
     it('does not infer a user-facing interrupted state from local launch-attempt metadata', () => {
         const presentation = buildNewSessionDraftRowPresentation(draft({
             status: 'clean',
