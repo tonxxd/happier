@@ -134,6 +134,7 @@ export function readSessionListRenderableMetadataFromCacheEntry(
         host: entry.host ?? null,
         machineId: entry.machineId ?? null,
         flavor: entry.flavor ?? null,
+        ...(entry.customAgentName ? { customAgentName: entry.customAgentName } : {}),
         directTranscriptPendingV1: entry.directTranscriptPendingV1,
         directSessionV1: entry.directSessionV1 ?? null,
         hiddenSystemSession: entry.hiddenSystemSession === true,
@@ -190,6 +191,7 @@ function areSessionListCacheEntriesEqual(
         && nextEntry.host === previousEntry.host
         && nextEntry.machineId === previousEntry.machineId
         && nextEntry.flavor === previousEntry.flavor
+        && nextEntry.customAgentName === previousEntry.customAgentName
         && nextEntry.directTranscriptPendingV1 === previousEntry.directTranscriptPendingV1
         && areDirectSessionCacheEntriesEqual(nextEntry.directSessionV1, previousEntry.directSessionV1)
         && nextEntry.hiddenSystemSession === previousEntry.hiddenSystemSession
@@ -353,6 +355,7 @@ export function buildSessionListCacheEntryFromRenderable(
         host: preserveMetadata ? previousEntry.host ?? null : session.metadata?.host ?? null,
         machineId: preserveMetadata ? previousEntry.machineId ?? null : session.metadata?.machineId ?? null,
         flavor: preserveMetadata ? previousEntry.flavor ?? null : session.metadata?.flavor ?? null,
+        customAgentName: preserveMetadata ? previousEntry.customAgentName : session.metadata?.customAgentName,
         directTranscriptPendingV1: preserveMetadata
             ? previousEntry.directTranscriptPendingV1
             : session.metadata?.directTranscriptPendingV1,

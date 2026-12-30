@@ -29,6 +29,22 @@ describe('warmCacheAdapters', () => {
         expect(buildSessionListCacheEntryFromRenderable(buildSessionListRenderableFromCacheEntry(persisted), persisted)).toBe(persisted);
     });
 
+    it('keeps the name of a custom agent through compact projection and JSON cache hydration', () => {
+        const renderable = buildSessionListRenderableFromSession(createSessionFixture({
+            metadata: {
+                path: '/repo',
+                host: 'host',
+                flavor: 'acp:my-agent',
+                acpConfiguredBackendV1: { v: 1, updatedAt: 1, backendId: 'my-agent', title: 'My agent' },
+            },
+        }));
+        const entry = buildSessionListCacheEntryFromRenderable(renderable);
+        const persisted = SessionListCacheEntryV1Schema.parse(JSON.parse(JSON.stringify(entry)));
+
+        expect(buildSessionListRenderableFromCacheEntry(persisted).metadata?.customAgentName).toBe('My agent');
+        expect(buildSessionListCacheEntryFromRenderable(buildSessionListRenderableFromCacheEntry(persisted), persisted)).toBe(persisted);
+    });
+
     it('preserves previous session cache metadata and agent-state flags while a replacement renderable is still stale', () => {
         const previousEntry = {
             sessionId: 's1',

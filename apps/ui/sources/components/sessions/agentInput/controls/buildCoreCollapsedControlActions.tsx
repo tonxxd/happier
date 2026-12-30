@@ -81,6 +81,7 @@ export function buildCoreCollapsedControlActions(opts: Readonly<{
                 // draws the mark the chip draws — which follows an armed Agent switch.
                 <AgentIcon
                     agentId={opts.agentId}
+                    customAgentName={opts.engineLabel}
                     size={16}
                     color={opts.tint}
                     style={{ transform: [{ scale: opts.agentId ? getAgentPickerIconScale(opts.agentId) : 1 }] }}

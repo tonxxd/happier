@@ -38,6 +38,7 @@ interface ChatHeaderViewProps {
     avatarId?: string;
     /** Resolved agent for this session, when there is one. Shown in place of the avatar on request. */
     agentId?: AgentId | null;
+    customAgentName?: string | null;
     rightElement?: React.ReactNode;
     backgroundColor?: string;
     tintColor?: string;
@@ -70,6 +71,7 @@ export const ChatHeaderView = React.memo(function ChatHeaderView({
     onBackPress,
     avatarId,
     agentId,
+    customAgentName,
     rightElement,
     isConnected = true,
     flavor,
@@ -118,12 +120,12 @@ export const ChatHeaderView = React.memo(function ChatHeaderView({
     const leadingIdentity = React.useMemo(() => {
         if (identityMode === 'none') return null;
         if (identityMode === 'agentLogo') {
-            return agentId ? <AgentIcon agentId={agentId} size={26} /> : null;
+            return agentId ? <AgentIcon agentId={agentId} customAgentName={customAgentName} size={26} /> : null;
         }
         return avatarId
-            ? <Avatar id={avatarId} size={32} monochrome={!isConnected} flavor={agentId ?? flavor} />
+            ? <Avatar id={avatarId} size={32} monochrome={!isConnected} flavor={agentId ?? flavor} customAgentName={customAgentName} />
             : null;
-    }, [agentId, avatarId, flavor, identityMode, isConnected]);
+    }, [agentId, avatarId, customAgentName, flavor, identityMode, isConnected]);
 
     const handleBackPress = () => {
         if (onBackPress) {

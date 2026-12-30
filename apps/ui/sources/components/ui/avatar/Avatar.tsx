@@ -19,6 +19,7 @@ interface AvatarProps {
     size?: number;
     monochrome?: boolean;
     flavor?: string | null;
+    customAgentName?: string | null;
     imageUrl?: string | null;
     thumbhash?: string | null;
     hasUnreadMessages?: boolean;
@@ -49,7 +50,7 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 export const Avatar = React.memo((props: AvatarProps) => {
-    const { flavor, size = 48, imageUrl, thumbhash, hasUnreadMessages, ...avatarProps } = props;
+    const { flavor, customAgentName, size = 48, imageUrl, thumbhash, hasUnreadMessages, ...avatarProps } = props;
     const avatarStyle = useSetting('avatarStyle');
     const showFlavorIcons = useSetting('showFlavorIcons');
 
@@ -91,7 +92,7 @@ export const Avatar = React.memo((props: AvatarProps) => {
                             alignItems: 'center',
                             justifyContent: 'center',
                         }]}>
-                            <AgentIcon agentId={agentId} size={iconSize} />
+                            <AgentIcon agentId={agentId} customAgentName={customAgentName} size={iconSize} />
                         </View>
                     )}
                     {unreadBadgeElement}
@@ -121,7 +122,7 @@ export const Avatar = React.memo((props: AvatarProps) => {
                         alignItems: 'center',
                         justifyContent: 'center',
                     }]}>
-                        <AgentIcon agentId={overlayAgentId} size={iconSize} />
+                        <AgentIcon agentId={overlayAgentId} customAgentName={customAgentName} size={iconSize} />
                     </View>
                 )}
                 {unreadBadgeElement}

@@ -26,6 +26,7 @@ const AGENT_CHIP_NAME_ROUND_TRIPS = 2;
 type AgentSelectionActionChipParams = Readonly<{
     anchorRef: React.RefObject<ViewInstance | null>;
     agentId: AgentId | null;
+    agentName?: string | null;
     tint: string;
     showLabel: boolean;
     label: string;
@@ -61,6 +62,7 @@ function AgentSelectionActionChip(params: AgentSelectionActionChipParams) {
                 {normalizeNodeForView(
                     <AgentIcon
                         agentId={params.agentId}
+                        customAgentName={params.agentName}
                         size={AGENT_CHIP_LOGO_SIZE}
                         color={params.tint}
                         // Composed, not replaced: the brand scale is per-agent optical correction,

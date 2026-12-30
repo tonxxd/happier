@@ -1,5 +1,5 @@
 import type { Metadata, Session } from '@/sync/domains/state/storageTypes';
-import { readSessionRepositoryV1FromMetadata, type SessionRepositoryV1 } from '@happier-dev/protocol';
+import { readAcpConfiguredBackendV1FromMetadata, readSessionRepositoryV1FromMetadata, type SessionRepositoryV1 } from '@happier-dev/protocol';
 import { resolveAgentIdFromSessionMetadata } from '@happier-dev/agents';
 import { computeHasUnreadActivity } from '@/sync/domains/messages/unread';
 import type {
@@ -55,6 +55,8 @@ export interface SessionListRenderableMetadata {
     sessionRepositoryV1?: SessionRepositoryV1 | null;
     /** Canonical Agent identity resolved before discarding full metadata evidence. */
     flavor?: string | null;
+    /** Name of the custom ACP agent the session started on; absent for built-in agents. */
+    customAgentName?: string;
     directTranscriptPendingV1?: true;
     directSessionV1?: {
         v: 1;
@@ -278,6 +280,7 @@ export function buildSessionListRenderableMetadata(metadata: Metadata | null | u
             updatedAt,
         };
     })();
+    const customAgentName = readAcpConfiguredBackendV1FromMetadata(metadata)?.title;
     return {
         name: typeof metadata.name === 'string' ? metadata.name : undefined,
         summaryText: typeof metadata.summary?.text === 'string' ? metadata.summary.text : null,
@@ -287,6 +290,7 @@ export function buildSessionListRenderableMetadata(metadata: Metadata | null | u
         machineId: typeof metadata.machineId === 'string' ? metadata.machineId : null,
         sessionRepositoryV1: readSessionRepositoryV1FromMetadata(metadata),
         flavor: resolveAgentIdFromSessionMetadata(metadata),
+        ...(customAgentName ? { customAgentName } : {}),
         ...(metadata.directTranscriptPendingV1 === true ? { directTranscriptPendingV1: true } : {}),
         directSessionV1,
         readStateV1,
@@ -565,6 +569,7 @@ function areSessionListRenderableMetadataEqual(
         && (previous.machineId ?? null) === (next.machineId ?? null)
         && areSessionRepositoriesEqual(previous.sessionRepositoryV1, next.sessionRepositoryV1)
         && (previous.flavor ?? null) === (next.flavor ?? null)
+        && previous.customAgentName === next.customAgentName
         && previous.directTranscriptPendingV1 === next.directTranscriptPendingV1
         && (previous.directSessionV1?.v ?? null) === (next.directSessionV1?.v ?? null)
         && (previous.directSessionV1?.providerId ?? null) === (next.directSessionV1?.providerId ?? null)
@@ -809,6 +814,7 @@ function areSessionListRenderableEmbeddedRowMetadataEqual(
         && (previous.machineId ?? null) === (next.machineId ?? null)
         && areSessionRepositoriesEqual(previous.sessionRepositoryV1, next.sessionRepositoryV1)
         && (previous.flavor ?? null) === (next.flavor ?? null)
+        && previous.customAgentName === next.customAgentName
         && previous.directTranscriptPendingV1 === next.directTranscriptPendingV1
         && (previous.directSessionV1?.v ?? null) === (next.directSessionV1?.v ?? null)
         && (previous.directSessionV1?.providerId ?? null) === (next.directSessionV1?.providerId ?? null)
@@ -978,6 +984,7 @@ export function didSessionListRenderableWarmCacheFieldsChange(
     if ((prevMeta?.host ?? null) !== (nextMeta?.host ?? null)) return true;
     if ((prevMeta?.machineId ?? null) !== (nextMeta?.machineId ?? null)) return true;
     if ((prevMeta?.flavor ?? null) !== (nextMeta?.flavor ?? null)) return true;
+    if (prevMeta?.customAgentName !== nextMeta?.customAgentName) return true;
     if ((prevMeta?.hiddenSystemSession === true) !== (nextMeta?.hiddenSystemSession === true)) return true;
     if (prevMeta?.directTranscriptPendingV1 !== nextMeta?.directTranscriptPendingV1) return true;
     if ((prevMeta?.directSessionV1?.v ?? null) !== (nextMeta?.directSessionV1?.v ?? null)) return true;

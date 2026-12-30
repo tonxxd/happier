@@ -163,6 +163,7 @@ function renderFavoriteModelOptionIcon(entry: ResolvedBackendCatalogEntry): Reac
     return (
         <AgentIcon
             agentId={agentId}
+            customAgentName={entry.title}
             size={20}
             style={{ transform: [{ scale: getAgentPickerIconScale(agentId) }] }}
         />

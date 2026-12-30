@@ -65,6 +65,7 @@ export function resolveSessionAgentPickerOptionIcon(entry: ResolvedBackendCatalo
     return (
         <AgentIcon
             agentId={entry.iconAgentId}
+            customAgentName={entry.title}
             size={AGENT_PICKER_ICON_SIZE}
             style={{ transform: [{ scale: getAgentPickerIconScale(entry.iconAgentId) }] }}
         />

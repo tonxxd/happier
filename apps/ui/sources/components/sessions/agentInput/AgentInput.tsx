@@ -2318,6 +2318,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                 icon: (
                     <AgentIcon
                         agentId={currentAgentMarkAgentId}
+                        customAgentName={currentAgentPickerLabel}
                         size={12}
                         style={{ transform: [{ scale: currentAgentMarkAgentId ? getAgentPickerIconScale(currentAgentMarkAgentId) : 1 }] }}
                     />

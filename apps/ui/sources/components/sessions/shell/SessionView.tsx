@@ -304,6 +304,7 @@ import { isSessionGoalEditingAvailable } from '@/components/sessions/workState/s
 import { SessionWorkStatePopover } from '@/components/sessions/workState/SessionWorkStatePopover';
 import { layout } from '@/components/ui/layout/layout';
 import { resolveSessionActionDefaultBackend } from '@/sync/domains/session/resolveSessionActionDefaultBackend';
+import { resolveSessionAgentLabel } from '@/sync/domains/session/resolveSessionAgentLabel';
 import { useAttachmentsUploadConfig } from '@/components/sessions/attachments/useAttachmentsUploadConfig';
 import { useAttachmentDraftManager } from '@/components/sessions/attachments/useAttachmentDraftManager';
 import {
@@ -1804,6 +1805,7 @@ export const SessionView = React.memo((props: SessionViewProps) => {
             avatarId: getSessionAvatarId(headerSession),
             agentId: resolveAgentIdFromSessionMetadata(headerSession.metadata)
                 ?? resolveAgentIdFromFlavor(headerSession.metadata?.flavor ?? null),
+            customAgentName: headerSession.metadata?.acpConfiguredBackendV1?.title ?? null,
 	            rightElement,
 	            badges: providerBadge ? [storageBadge, providerBadge] : [storageBadge],
 	            isConnected: isConnected,
@@ -3933,7 +3935,11 @@ function SessionViewLoaded({
     }, [capabilityServerId, controlMachineTarget?.machineId, hasWriteAccess, liveAuthoringContext.snapshot.directory,
         liveComposerState.agentId, liveComposerState.profileId, machineId, session.metadata,
         sessionActionDefaultBackend?.backendTarget, settings]);
-    const currentAgentLabel = t(getAgentCore(liveComposerState.agentId).displayNameKey);
+    const currentAgentLabel = resolveSessionAgentLabel({
+        agentId: liveComposerState.agentId,
+        metadata: session.metadata,
+        acpCatalogSettingsV1: settings.acpCatalogSettingsV1,
+    });
     // `sessions.agentSwitching` is server-represented and fails closed. The
     // canonical decision runtime reads the server bit as
     // `readServerEnabledBit(...) === true` and applies the catalog's dependency
@@ -6511,6 +6517,7 @@ function SessionViewLoaded({
                 inputComposerCaptureTransientStateRef={inputComposerCaptureTransientStateRef}
                 inputComposerRestoreTransientStateRef={inputComposerRestoreTransientStateRef}
                 agentType={liveComposerState.agentId}
+                agentLabel={currentAgentLabel}
                 armedContinuationTarget={armedContinuationTarget}
                 composeAgentPickerOptions={inSessionAgentPicker.composeAgentPickerOptions}
                 onAgentPickerIntent={inSessionAgentPicker.onAgentPickerIntent}

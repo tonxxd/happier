@@ -139,6 +139,7 @@ export function buildCoreAgentInputControlNodes(params: Readonly<{
     const agentChip = params.hasAgentSelection ? createAgentSelectionActionChip({
         anchorRef: params.agentChipAnchorRef,
         agentId: params.agentId,
+        agentName: params.agentLabel,
         tint: params.tint,
         showLabel: params.showChipLabels,
         label: params.engineLabel,

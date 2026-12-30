@@ -152,6 +152,7 @@ export function NewSessionAllModelsDetail(props: NewSessionAllModelsDetailProps)
         icon: (
             <AgentIcon
                 agentId={route.entry.iconAgentId}
+                customAgentName={route.entry.title}
                 size={20}
                 style={{ transform: [{ scale: getAgentPickerIconScale(route.entry.iconAgentId) }] }}
             />

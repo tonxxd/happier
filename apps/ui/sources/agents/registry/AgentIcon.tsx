@@ -6,6 +6,7 @@ import { SvgXml } from 'react-native-svg';
 import { useUnistyles } from 'react-native-unistyles';
 
 import type { AgentId } from './registryCore';
+import { resolveCustomAgentLogoSvgXml } from './providerLogoSvgXml';
 import { Icon, type IconName } from '@/components/ui/icons/Icon';
 import type { ViewStyle } from 'react-native';
 
@@ -18,6 +19,8 @@ import {
 
 type AgentIconProps = Readonly<{
     agentId: AgentId | null;
+    /** The user's name for a custom agent, which can select a brand mark. Ignored for built-in agents. */
+    customAgentName?: string | null;
     size: number;
     color?: string;
     style?: StyleProp<ImageStyle>;
@@ -41,7 +44,7 @@ function applySvgIconColor(svgXml: string, color: string): string {
 }
 
 export const AgentIcon = React.memo(function AgentIcon(props: AgentIconProps) {
-    const { agentId, size, color, style, testID } = props;
+    const { agentId, customAgentName, size, color, style, testID } = props;
     const { theme } = useUnistyles();
 
     if (agentId === null) {
@@ -56,7 +59,8 @@ export const AgentIcon = React.memo(function AgentIcon(props: AgentIconProps) {
         );
     }
 
-    const svgXml = getAgentIconSvgXml(agentId, theme);
+    const svgXml = (agentId === 'customAcp' ? resolveCustomAgentLogoSvgXml(customAgentName, theme) : null)
+        ?? getAgentIconSvgXml(agentId, theme);
     if (svgXml) {
         return (
             // The mark is boxed rather than dropped in bare.

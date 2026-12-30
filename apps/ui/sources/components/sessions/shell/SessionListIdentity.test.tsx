@@ -38,6 +38,23 @@ describe('SessionListIdentity', () => {
         expect(findAgentMarks(screen)[0].props.agentId).toBe('codex');
     });
 
+    it.each(['agentLogo', 'avatar'] as const)('hands the custom agent name to the mark for %s, from a full session or a list row', async (display) => {
+        const { SessionListIdentity } = await import('./SessionListIdentity');
+        const { buildSessionListRenderableFromSession } = await import('@/sync/domains/session/listing/sessionListRenderable');
+        const session = createSessionFixture({
+            metadata: {
+                path: '/repo', host: 'test.local', flavor: 'acp:my-agent',
+                acpConfiguredBackendV1: { v: 1, updatedAt: 1, backendId: 'my-agent', title: 'My agent' },
+            },
+        });
+        for (const source of [session, buildSessionListRenderableFromSession(session)]) {
+            const screen = await renderScreen(
+                <SessionListIdentity session={source} display={display} avatarSize={28} agentLogoSize={22} />,
+            );
+            expect(findAgentMarks(screen)[0].props).toMatchObject({ agentId: 'customAcp', customAgentName: 'My agent' });
+        }
+    });
+
     it('recognizes vendor-only identity without flavor', async () => {
         const { SessionListIdentity } = await import('./SessionListIdentity');
         const session = createSessionFixture({ metadata: { path: '/repo', host: 'test.local', codexSessionId: 'native-codex' } });
