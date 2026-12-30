@@ -51,6 +51,7 @@ import { requestInactiveSessionResume } from '@/session/services/requestInactive
 import { requestSessionStop } from '@/session/services/requestSessionStop';
 import { resolveSessionUserMessageRequestedAction } from '@/session/services/resolveSessionUserMessageRequestedAction';
 import { resolveSessionTransportContext } from '@/session/services/resolveSessionTransportContext';
+import { readProfilesFromAccountSettings } from '@/settings/profiles/readProfilesFromAccountSettings';
 import {
   resolveSessionAgentSpawnConnectedServicesDefaults,
 } from '@/session/services/spawn/normalizeSessionAgentSpawnActionRequest';
@@ -78,6 +79,7 @@ import {
   type LocalAgentNativeResumeRecordStore,
 } from './agentNativeReturn';
 import { buildSessionAgentTransitionActivationBrief } from './buildSessionAgentTransitionActivationBrief';
+import { resolveTargetSessionProfile } from './resolveTargetSessionProfile';
 import {
   hasCanonicalHostedTranscript,
   resolveSessionContinuationTargetAgent,
@@ -951,6 +953,14 @@ export async function runSessionAgentTransition(params: Readonly<{
         updatedAtMs: nowMs,
       },
     });
+    if (accountSettings) {
+      Object.assign(targetMetadata, resolveTargetSessionProfile({
+        metadata: sourceCurrentView,
+        source: currentIdentity.backendTarget,
+        target: targetBackendTarget,
+        customProfiles: readProfilesFromAccountSettings(accountSettings).customProfiles,
+      }));
+    }
     // This projection is authoritative over the seed slot, not additive. An
     // unconsumed `replaySeedV1` left by an earlier operation is addressed to a
     // runtime that no longer exists, and leaving it in place lets the incoming
