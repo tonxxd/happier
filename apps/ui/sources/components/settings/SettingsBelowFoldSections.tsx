@@ -181,6 +181,13 @@ const SettingsAiAndAgentsSection = React.memo(function SettingsAiAndAgentsSectio
                     onPress={() => router.push('/settings/mcp')}
                 />
             )}
+            <Item
+                testID="settings-model-routes"
+                title={t('settingsModelRoutes.title')}
+                subtitle={t('settingsModelRoutes.entrySubtitle')}
+                icon={<Icon name="shuffle" size={29} color={theme.colors.accent.indigo} />}
+                onPress={() => router.push('/settings/model-routes')}
+            />
             {promptsLibraryEnabled ? (
                 <Item
                     testID="settings-prompts"

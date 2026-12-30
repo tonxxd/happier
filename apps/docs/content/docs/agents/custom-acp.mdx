@@ -84,6 +84,36 @@ That lets different custom backends behave as distinct backend choices, even whe
 
 Custom ACP models can also be saved as favorites from the new-session engine picker. Favorites are stored per configured backend, not just per provider family.
 
+## Model routes
+
+A model route puts several OpenAI-compatible providers behind one custom
+backend. The first provider that answers serves the request. When it returns an
+error or does not start replying in time, the next one answers instead and the
+chat shows a short note.
+
+Set it up in **Settings → AI & Agents → Model routes**. Pick a backend, then add
+its providers in the order they should be tried. Each has an address, a model, a
+saved key and a wait limit. **Test** sends one short message from the computer
+you choose.
+
+The backend's CLI must be configured to read two environment variables, which
+Happier sets when it starts a chat:
+
+| Variable | Value |
+| --- | --- |
+| `HAPPIER_MODEL_ROUTE_URL` | Base address of the route, without `/chat/completions` |
+| `HAPPIER_MODEL_ROUTE_TOKEN` | API key for that address, valid for this chat only |
+
+Provider keys stay in Happier and are not passed to the CLI. The CLI can send
+any model name, because each provider uses the model set in its route.
+
+- A failing provider is skipped for a minute, then for longer if it keeps
+  failing. All chats on the same computer share this.
+- If a provider stops partway through a reply, the connection is closed. The CLI
+  decides whether to retry.
+- Changes apply to chats started afterwards.
+- Only the chat completions format is supported.
+
 ## Session resume
 
 In development source, the backend editor includes **Supports session resume**.

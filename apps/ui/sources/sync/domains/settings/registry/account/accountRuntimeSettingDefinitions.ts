@@ -1,4 +1,4 @@
-import { AcpCatalogSettingsV1Schema, BackendTargetRefSchema, LlmTaskRunnerConfigV1Schema, buildSettingArtifacts, defineSettingDefinitions } from '@happier-dev/protocol';
+import { AcpCatalogSettingsV1Schema, BackendTargetRefSchema, LlmTaskRunnerConfigV1Schema, ModelRoutesSettingsV1Schema, buildSettingArtifacts, defineSettingDefinitions } from '@happier-dev/protocol';
 import { z } from 'zod';
 import { isAgentId } from '@/agents/registry/registryCore';
 
@@ -113,6 +113,11 @@ function buildAcpCatalogSummaryProperties(value: unknown): Record<string, number
     return {
         backendCount: Array.isArray(record.backends) ? record.backends.length : 0,
     };
+}
+
+function buildModelRoutesSummaryProperties(value: unknown): Record<string, number> {
+    const parsed = ModelRoutesSettingsV1Schema.safeParse(value);
+    return { routeCount: parsed.success ? parsed.data.routes.length : 0 };
 }
 
 export const SessionTmuxMachineOverrideSchema = z.object({
@@ -263,6 +268,20 @@ export const ACCOUNT_RUNTIME_SETTING_DEFINITIONS = defineSettingDefinitions({
             privacy: 'count_only',
             identityScope: 'person',
             serializeCurrentProperties: buildAcpCatalogSummaryProperties,
+        },
+    },
+    modelRoutesV1: {
+        schema: ModelRoutesSettingsV1Schema.catch({ v: 1, routes: [] }).default({ v: 1, routes: [] }),
+        default: { v: 1, routes: [] },
+        description: 'Ordered model providers for custom agents',
+        storageScope: 'account',
+        analytics: {
+            trackCurrentState: true,
+            trackChanges: true,
+            valueKind: 'count',
+            privacy: 'count_only',
+            identityScope: 'person',
+            serializeCurrentProperties: buildModelRoutesSummaryProperties,
         },
     },
 });
