@@ -514,6 +514,26 @@ export {
 } from './acpCatalog/settingsV1.js';
 
 export {
+  DEFAULT_MODEL_ROUTE_REPLY_TIMEOUT_MS,
+  MODEL_ROUTE_TOKEN_ENV_KEY,
+  MODEL_ROUTE_URL_ENV_KEY,
+  ModelRouteProviderV1Schema,
+  ModelRouteV1Schema,
+  ModelRoutesSettingsV1Schema,
+  type ModelRouteProviderV1,
+  type ModelRouteV1,
+  type ModelRoutesSettingsV1,
+} from './modelRoutes/settingsV1.js';
+export {
+  DaemonModelRoutesTestProviderRequestSchema,
+  DaemonModelRoutesTestProviderResponseSchema,
+  ModelRouteFailureReasonV1Schema,
+  type DaemonModelRoutesTestProviderRequest,
+  type DaemonModelRoutesTestProviderResponse,
+  type ModelRouteFailureReasonV1,
+} from './modelRoutes/daemonRpcV1.js';
+
+export {
   deriveAccountMachineKeyFromRecoverySecret,
   openAccountScopedBlobCiphertext,
   sealAccountScopedBlobCiphertext,

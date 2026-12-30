@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { ActionsSettingsV1Schema, type ActionsSettingsV1 } from '../../actions/actionSettings.js';
 import { AcpCatalogSettingsV1Schema } from '../../acpCatalog/settingsV1.js';
+import { ModelRoutesSettingsV1Schema } from '../../modelRoutes/settingsV1.js';
 import {
   CodingPromptBehaviorV1Schema,
   DEFAULT_CODING_PROMPT_BEHAVIOR_V1,
@@ -414,6 +415,7 @@ export const AccountSettingsSchema = lazySchema(() => z.preprocess(
       ]),
       codingPromptBehaviorV1: CodingPromptBehaviorV1Schema.default(DEFAULT_CODING_PROMPT_BEHAVIOR_V1),
       acpCatalogSettingsV1: AcpCatalogSettingsV1Schema.catch({ v: 2, backends: [] }).default({ v: 2, backends: [] }),
+      modelRoutesV1: ModelRoutesSettingsV1Schema.catch({ v: 1, routes: [] }).default({ v: 1, routes: [] }),
     })
     .passthrough(),
 ));
