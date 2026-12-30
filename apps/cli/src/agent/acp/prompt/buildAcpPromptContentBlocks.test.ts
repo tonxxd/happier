@@ -14,7 +14,7 @@ describe('buildAcpPromptContentBlocks', () => {
       await mkdir(`${cwd}/.happier/uploads/messages/message-1`, { recursive: true });
       await writeFile(`${cwd}/${uploadPath}`, bytes);
 
-      const blocks = await buildAcpPromptContentBlocks({
+      const input = {
         cwd,
         text: 'inspect this',
         metadata: {
@@ -39,12 +39,17 @@ describe('buildAcpPromptContentBlocks', () => {
             }],
           },
         },
-      });
+      };
 
-      expect(blocks).toEqual([
+      expect(await buildAcpPromptContentBlocks(input)).toEqual([
         { type: 'text', text: 'inspect this' },
         { type: 'image', data: bytes.toString('base64'), mimeType: 'image/png' },
       ]);
+
+      // A text-only agent rejects the whole prompt when it carries an image.
+      const textOnly = await buildAcpPromptContentBlocks({ ...input, supportsImages: false });
+      expect(textOnly.map((block) => block.type)).toEqual(['text', 'text']);
+      expect(textOnly[1]).toMatchObject({ text: expect.stringContaining(uploadPath) });
     });
   });
 

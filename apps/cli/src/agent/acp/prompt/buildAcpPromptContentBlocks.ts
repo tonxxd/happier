@@ -24,6 +24,8 @@ export async function buildAcpPromptContentBlocks(params: Readonly<{
   cwd: string;
   text: string;
   metadata?: unknown;
+  /** False when the agent did not advertise image prompts; it rejects the whole prompt if one is sent. */
+  supportsImages?: boolean;
 }>): Promise<ContentBlock[]> {
   const blocks: ContentBlock[] = [{ type: 'text', text: params.text }];
   const metadata = asRecord(params.metadata);
@@ -44,6 +46,7 @@ export async function buildAcpPromptContentBlocks(params: Readonly<{
     ? structured.imageInputs
     : Array.isArray(structured?.attachments) ? structured.attachments : [];
 
+  const supportsImages = params.supportsImages !== false;
   const emitted = new Set<string>();
   for (const input of inputs) {
     const record = asRecord(input);
@@ -53,9 +56,16 @@ export async function buildAcpPromptContentBlocks(params: Readonly<{
     if (!localPath || !trustedPaths.has(localPath) || !mimeType?.toLowerCase().startsWith('image/')) continue;
     if (emitted.has(localPath)) continue;
     emitted.add(localPath);
+    if (!supportsImages) continue;
     const data = trustedImages.get(localPath)?.toString('base64');
     if (!data) continue;
     blocks.push({ type: 'image', data, mimeType });
+  }
+  if (!supportsImages && emitted.size > 0) {
+    blocks.push({
+      type: 'text',
+      text: `[Attached images you cannot see directly, because this agent accepts text only: ${[...emitted].join(', ')}]`,
+    });
   }
   return blocks;
 }
