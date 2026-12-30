@@ -6387,7 +6387,12 @@ localTailscale: {
 	    },
 	    rollback: {
 	      latestTurnA11y: '最新のターンをロールバック',
-	      beforeUserMessageA11y: 'このメッセージの前までロールバック',
+	      beforeUserMessageA11y: 'メッセージを編集',
+	      confirmTitle: 'このメッセージを編集しますか？',
+	      confirmBody: 'チャットはこのメッセージの前に戻り、本文は入力欄に戻ります。以降の内容はチャットから削除されます。エージェントが変更したファイルはそのまま残ります。',
+	      confirmAction: '編集',
+	      computerOffline: 'このチャットを実行しているコンピューターが接続されていません。',
+	      computerOutdated: 'メッセージを編集するには、このチャットを実行しているコンピューターの Happier を更新してください。',
 	    },
 	    resuming: "再開中...",
 	    resumeFailed: "セッションの再開に失敗しました",

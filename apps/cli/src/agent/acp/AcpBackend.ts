@@ -901,6 +901,8 @@ export interface AcpBackendOptions {
 
   /** Configured-catalog policy for session/load. Undefined retains built-in provider behavior. */
   declaredSessionLoadSupport?: boolean;
+  /** Reopen with session/resume when the agent advertises only that, whatever the catalog declares. */
+  reopenWithNegotiatedResume?: boolean;
 }
 
 export type AcpSteerDeliveryIdentity = InFlightSteerDeliveryIdentity;
@@ -1022,6 +1024,7 @@ export class AcpBackend implements AgentBackend {
   private negotiatedSessionCapabilities: NegotiatedAcpSessionCapabilities = NO_NEGOTIATED_ACP_SESSION_CAPABILITIES;
   private negotiatedSessionLoadSupport: boolean | null = null;
   private negotiatedAgentVersion: string | undefined;
+  private negotiatedAgentName: string | null = null;
   private negotiatedMcpCapabilities: AcpMcpCapabilities | null = null;
   private disposed = false;
   private disposePromise: Promise<void> | null = null;
@@ -1063,6 +1066,16 @@ export class AcpBackend implements AgentBackend {
 
   getNegotiatedSessionLoadSupport(): boolean | null {
     return this.negotiatedSessionLoadSupport;
+  }
+
+  /** The agent advertised session/resume in this handshake. */
+  getNegotiatedSessionResumeSupport(): boolean {
+    return this.negotiatedSessionCapabilities.resume;
+  }
+
+  /** What the running agent calls itself, which can differ from the name the user gave the backend. */
+  getNegotiatedAgentName(): string | null {
+    return this.negotiatedAgentName;
   }
 
   getLastTurnOutcome(): AcpTurnOutcome | null {
@@ -1606,6 +1619,7 @@ export class AcpBackend implements AgentBackend {
     this.negotiatedSessionCapabilities = NO_NEGOTIATED_ACP_SESSION_CAPABILITIES;
     this.negotiatedSessionLoadSupport = null;
     this.negotiatedAgentVersion = undefined;
+    this.negotiatedAgentName = null;
     this.negotiatedMcpCapabilities = null;
 
     connection?.close();
@@ -2427,6 +2441,7 @@ export class AcpBackend implements AgentBackend {
     const initResponseRecord = asRecord(initResponse);
     const agentInfo = asRecord(initResponseRecord?.agentInfo);
     this.negotiatedAgentVersion = agentInfo ? getString(agentInfo, 'version') ?? undefined : undefined;
+    this.negotiatedAgentName = agentInfo ? getString(agentInfo, 'name') ?? null : null;
     this.admitInitializedAgent?.({ version: this.negotiatedAgentVersion ?? null });
     const agentCapabilities = asRecord(initResponseRecord?.agentCapabilities);
     const negotiatedSessionLoadSupport = agentCapabilities?.loadSession === true;
@@ -2609,7 +2624,7 @@ export class AcpBackend implements AgentBackend {
     if (!normalized) {
       throw new Error('Session ID is required');
     }
-    if (this.options.declaredSessionLoadSupport === false) {
+    if (this.options.declaredSessionLoadSupport === false && !this.options.reopenWithNegotiatedResume) {
       throw new Error(`Configured ACP backend '${this.options.agentName}' does not support session/load.`);
     }
 
@@ -2624,7 +2639,11 @@ export class AcpBackend implements AgentBackend {
         operationId: randomUUID(),
         loadSessionId: normalized,
       });
-      if (this.options.declaredSessionLoadSupport === true && !negotiatedSessionLoadSupport) {
+      const canResume = this.canReopenWithNegotiatedResume();
+      if (this.options.declaredSessionLoadSupport === false && !canResume) {
+        throw new Error(`Configured ACP backend '${this.options.agentName}' did not negotiate session/resume during ACP initialize.`);
+      }
+      if (this.options.declaredSessionLoadSupport === true && !negotiatedSessionLoadSupport && !canResume) {
         throw new Error(
           `Configured ACP backend '${this.options.agentName}' advertises session/load in its catalog but did not negotiate loadSession during ACP initialize.`,
         );
@@ -2678,6 +2697,10 @@ export class AcpBackend implements AgentBackend {
     }
   }
 
+  private canReopenWithNegotiatedResume(): boolean {
+    return this.options.reopenWithNegotiatedResume === true && this.negotiatedSessionCapabilities.resume;
+  }
+
   private async assertSessionIsListed(sessionId: string, timeoutMs: number): Promise<void> {
     const connection = this.connection;
     const scan = async () => {
@@ -2718,7 +2741,9 @@ export class AcpBackend implements AgentBackend {
   private async reopenSessionOnCurrentConnection(request: LoadSessionRequest, timeoutMs: number) {
     const connection = this.connection;
     if (!connection) throw new Error('ACP session/load requires an initialized provider connection');
-    const resume = this.preferSessionResume && this.negotiatedSessionCapabilities.resume && !this.historyReplayRequested;
+    const canLoad = this.negotiatedSessionLoadSupport === true && this.options.declaredSessionLoadSupport !== false;
+    const resume = (this.preferSessionResume && this.negotiatedSessionCapabilities.resume && !this.historyReplayRequested)
+      || (!canLoad && this.canReopenWithNegotiatedResume());
     let timeoutHandle: NodeJS.Timeout | undefined;
     try {
       return await Promise.race([

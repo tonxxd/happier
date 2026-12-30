@@ -416,6 +416,14 @@ export {
   type VendorResumeEligibilityReasonCode,
 } from './sessionControls/vendorResumePolicy.js';
 export {
+  CUSTOM_ACP_SESSION_CONTROL_METADATA_KEY,
+  buildCustomAcpSessionControlV1,
+  readCustomAcpSessionControlV1,
+  resolveCustomAcpNativeForkKind,
+  type CustomAcpNativeForkKind,
+  type CustomAcpSessionControlV1,
+} from './sessionControls/customAcpSessionControl.js';
+export {
   evaluateExistingSessionAutomationEligibility,
   resolveConfiguredAcpSessionResume,
   type ConfiguredAcpSessionResumeResolution,

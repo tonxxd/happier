@@ -79,6 +79,8 @@ export type ProviderNativeForkParams = Readonly<{
   targetSeqInclusive: number;
   /** Who wrote the message a `seq` fork point names. A user's own message is left out of the child. */
   targetRole?: 'user' | 'agent' | null;
+  /** The copy takes the parent's place in the same chat, so it keeps the parent's message ids. */
+  replacesParent?: boolean;
   /** The child's Happier title, for providers that keep a title of their own. */
   childTitle?: string;
   /**

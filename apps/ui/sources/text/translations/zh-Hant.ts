@@ -5472,7 +5472,12 @@ const zhHantOverrides: DeepPartial<TranslationStructure> = {
             },
             rollback: {
                 latestTurnA11y: '回退最新一輪',
-                beforeUserMessageA11y: '回退到這則訊息之前',
+                beforeUserMessageA11y: '編輯訊息',
+                confirmTitle: '編輯這則訊息？',
+                confirmBody: '聊天會回到這則訊息之前，訊息文字會回到輸入框。之後的所有內容都會從聊天中移除。代理變更過的檔案保持不變。',
+                confirmAction: '編輯',
+                computerOffline: '執行此聊天的電腦未連線。',
+                computerOutdated: '請更新執行此聊天的電腦上的 Happier，才能編輯訊息。',
             },
             resuming: '正在恢復...',
             resumeFailed: '無法恢復工作階段',

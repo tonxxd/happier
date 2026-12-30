@@ -49,6 +49,7 @@ export const claudeProviderNativeForkHandler: ProviderNativeForkHandler = async 
       targetProjectDir: await resolveClaudeForkProjectDir(source),
       ...(upToMessageId ? { upToMessageId } : {}),
       ...(params.childTitle ? { title: params.childTitle } : {}),
+      ...(params.replacesParent ? { keepRowIds: true } : {}),
     });
     const machineId = typeof params.parentMetadata.machineId === 'string' ? params.parentMetadata.machineId.trim() : '';
     logger.debug('[ClaudeNativeFork] native fork succeeded', {

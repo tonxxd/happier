@@ -6226,7 +6226,12 @@ export const pt: TranslationStructure = {
 	    },
 	    rollback: {
 	      latestTurnA11y: 'Reverter o ultimo turno',
-	      beforeUserMessageA11y: 'Reverter para antes desta mensagem',
+	      beforeUserMessageA11y: 'Editar mensagem',
+	      confirmTitle: 'Editar esta mensagem?',
+	      confirmBody: 'A conversa volta para antes desta mensagem e o texto dela retorna à caixa de mensagem. Tudo o que vem depois é removido da conversa. Os arquivos alterados pelo agente ficam como estão.',
+	      confirmAction: 'Editar',
+	      computerOffline: 'O computador que executa esta conversa não está conectado.',
+	      computerOutdated: 'Atualize o Happier no computador que executa esta conversa para editar mensagens.',
 	    },
 	    resuming: "Retomando...",
 	    resumeFailed: "Falha ao retomar a sessão",

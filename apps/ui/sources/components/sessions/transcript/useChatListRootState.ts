@@ -22,6 +22,7 @@ import { preloadEnrichedMarkdownRuntime } from '@/components/markdown/enriched/p
 import { useTranscriptRootDerivedItems } from '@/components/sessions/transcript/items/useTranscriptRootDerivedItems';
 import { useTranscriptRootNavigationState } from '@/components/sessions/transcript/navigation/useTranscriptRootNavigationState';
 import { useTranscriptRootPendingRequests } from '@/components/sessions/transcript/items/useTranscriptRootPendingRequests';
+import { useMessageIdsWithoutRolledBack } from '@/components/sessions/transcript/items/useMessageIdsWithoutRolledBack';
 import { useTranscriptRootRollbackActions } from '@/components/sessions/transcript/items/useTranscriptRootRollbackActions';
 import { useTranscriptRootThinkingState } from '@/components/sessions/transcript/thinking/useTranscriptRootThinkingState';
 import { useTranscriptRootMessages } from '@/components/sessions/transcript/items/useTranscriptRootMessages';
@@ -51,9 +52,19 @@ export function useChatListRootState(props: ChatListProps) {
         forkAwareMessageDescriptors,
         forkedTranscriptEnabled,
         isLoaded,
-        messageIdsOldestFirst,
+        messageIdsOldestFirst: allMessageIdsOldestFirst,
         messagesById,
     } = useTranscriptRootMessages(props.session.id);
+    const messageIdsOldestFirst = useMessageIdsWithoutRolledBack({
+        forkMetadataByMessageId: forkAwareMessageDescriptors?.metadataByMessageId ?? null,
+        messageIdsOldestFirst: allMessageIdsOldestFirst,
+        messagesById,
+        session: props.session,
+    });
+    const forkMetadataByMessageId = forkAwareMessageDescriptors?.metadataByMessageId;
+    const isInheritedMessage = React.useMemo(() => forkMetadataByMessageId
+        ? (messageId: string) => forkMetadataByMessageId[messageId]?.isReadOnlyContext === true
+        : undefined, [forkMetadataByMessageId]);
     const { messages: pendingMessages, discarded: discardedPendingMessages } = useSessionPendingMessages(props.session.id);
     const actionDrafts = useSessionActionDrafts(props.session.id);
     const transcriptGroupingMode = useSetting('transcriptGroupingMode');
@@ -113,6 +124,7 @@ export function useChatListRootState(props: ChatListProps) {
         messagesById,
     });
     const { rollbackActionsByMessageId, rollbackRanges } = useTranscriptRootRollbackActions({
+        isInheritedMessage,
         messageIdsOldestFirst,
         messagesById,
         session: props.session,

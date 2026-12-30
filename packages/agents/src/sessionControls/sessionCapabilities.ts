@@ -1,5 +1,6 @@
 import type { AgentId, AgentSessionCapabilitySupportLevel, AgentSessionCapabilities } from '../types.js';
 import { AGENTS_CORE } from '../manifest.js';
+import { readCustomAcpSessionControlV1 } from './customAcpSessionControl.js';
 import { resolveAgentRuntimeControlSurfaceForSession } from './providerSessionBackends.js';
 
 export type AgentSessionCapabilityKey =
@@ -58,8 +59,13 @@ export function evaluateAgentSessionCapabilitySupport(params: Readonly<{
   const baseSupport = effectiveRuntimeControlSurface
     ? readCapabilityFromSurface(effectiveRuntimeControlSurface.sessionCapabilities, params.capability)
     : getAgentSessionCapability(params.agentId, params.capability);
-  if (baseSupport === 'unsupported') {
-    return baseSupport;
+  // Which agent a custom ACP backend runs is only known per Session, so forking is too.
+  if (
+    params.agentId === 'customAcp'
+    && (params.capability === 'sessionFork.conversation' || params.capability === 'sessionFork.fromMessage')
+    && readCustomAcpSessionControlV1(params.metadata)?.nativeFork
+  ) {
+    return 'supported';
   }
 
   return baseSupport;

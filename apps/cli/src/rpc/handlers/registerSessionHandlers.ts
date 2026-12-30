@@ -101,6 +101,8 @@ export interface SpawnSessionOptions {
      * delivered once without replaying older turns.
      */
     initialTranscriptAfterSeq?: number;
+    /** The daemon just created the `resume` conversation from one this configured agent could reopen. */
+    resumeProvenByFork?: boolean;
     executionAuthorization?: import('@happier-dev/protocol').SpawnSessionExecutionAuthorization;
     /**
      * Optional native goal to apply immediately after provider attach/resume and before

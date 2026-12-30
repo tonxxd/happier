@@ -1,3 +1,5 @@
+import { readSessionRollbackRangesV1FromMetadata } from '@happier-dev/protocol';
+
 import {
   ProviderNativeForkPointUnavailableError,
   type ProviderNativeForkParams,
@@ -63,7 +65,7 @@ const startsTurn = (row: unknown): boolean =>
  * which goes back into the child's composer instead.
  */
 export async function resolveClaudeForkMessageId(params: Readonly<{
-  fork: Pick<ProviderNativeForkParams, 'credentials' | 'parentSessionId' | 'parentRawSession' | 'targetSeqInclusive' | 'targetRole' | 'signal'>;
+  fork: Pick<ProviderNativeForkParams, 'credentials' | 'parentSessionId' | 'parentRawSession' | 'targetSeqInclusive' | 'targetRole' | 'signal'> & Partial<Pick<ProviderNativeForkParams, 'parentMetadata'>>;
   /** Claude's transcript, in file order. */
   rows: readonly unknown[];
 }>): Promise<string> {
@@ -85,7 +87,10 @@ export async function resolveClaudeForkMessageId(params: Readonly<{
   };
   const [upToTarget, after] = await Promise.all([page({ beforeSeq: target + 1 }), page({ afterSeq: target })]);
   const chosen = upToTarget.find((row) => row.seq === target);
-  const before = upToTarget.filter((row) => row.seq < target).sort((a, b) => b.seq - a.seq);
+  // Claude's transcript no longer holds what the user took back.
+  const removed = readSessionRollbackRangesV1FromMetadata(fork.parentMetadata)?.ranges ?? [];
+  const before = upToTarget.filter((row) => row.seq < target
+    && !removed.some((range) => row.seq >= range.startSeqInclusive && row.seq <= range.endSeqInclusive)).sort((a, b) => b.seq - a.seq);
   after.sort((a, b) => a.seq - b.seq);
   /** Rows of the same stretch of conversation, which a message of the user ends. */
   const untilUserMessage = (list: readonly HappierRow[]): readonly HappierRow[] => {

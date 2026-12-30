@@ -61,7 +61,7 @@ export const AGENTS_CORE = {
             sessionListing: 'supported',
             // Claude forks its own transcript, at the latest completed turn or at a chosen message, without a prompt.
             sessionFork: { conversation: 'supported', fromMessage: 'supported' },
-            sessionRollback: { conversation: 'unsupported' },
+            sessionRollback: { conversation: 'supported' },
             usageLimitRecovery: { checkNow: 'supported' },
         },
         handoff: {
@@ -432,7 +432,7 @@ export const AGENTS_CORE = {
         sessionCapabilities: {
             sessionListing: 'unsupported',
             sessionFork: { conversation: 'unsupported', fromMessage: 'unsupported' },
-            sessionRollback: { conversation: 'unsupported' },
+            sessionRollback: { conversation: 'supported' },
         },
         handoff: { vendorStateTransfer: 'unsupported' },
         tools: { delivery: 'native_mcp', support: 'supported' },

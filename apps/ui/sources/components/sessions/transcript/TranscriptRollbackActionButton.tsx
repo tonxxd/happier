@@ -7,7 +7,7 @@ import { Modal } from '@/modal';
 import { createDefaultActionExecutor } from '@/sync/ops/actions/defaultActionExecutor';
 import { useActiveServerAccountScope } from '@/sync/domains/state/storage';
 import { createServerAccountScope } from '@/sync/domains/scope/serverAccountScope';
-import { flushSessionDraft, writeExistingSessionDraft } from '@/sync/ops/sessionDrafts/sessionDraftRepository';
+import { flushSessionDraft, getSessionDraftSnapshot, writeExistingSessionDraft } from '@/sync/ops/sessionDrafts/sessionDraftRepository';
 import { fireAndForget } from '@/utils/system/fireAndForget';
 import { resolveServerIdForSessionIdFromLocalCache } from '@/sync/runtime/orchestration/serverScopedRpc/resolveServerIdForSessionIdFromLocalCache';
 import { t } from '@/text';
@@ -61,9 +61,16 @@ export const TranscriptRollbackActionButton = React.memo((props: {
 
     const handlePress = React.useCallback(async () => {
         if (isRollingBack) return;
+        const target = props.target ?? { type: 'latest_turn' };
+        if (target.type === 'before_user_message') {
+            const confirmed = await Modal.confirm(t('session.rollback.confirmTitle'), t('session.rollback.confirmBody'), {
+                confirmText: t('session.rollback.confirmAction'),
+                destructive: true,
+            });
+            if (!confirmed) return;
+        }
         setIsRollingBack(true);
         try {
-            const target = props.target ?? { type: 'latest_turn' };
             const result = await executor.execute('session.rollback', {
                 sessionId: props.sessionId,
                 target,
@@ -93,10 +100,12 @@ export const TranscriptRollbackActionButton = React.memo((props: {
 
             const restoredDraftText = typeof props.restoredDraftText === 'string' ? props.restoredDraftText : null;
             if (draftScope && restoredDraftText && restoredDraftText.trim().length > 0) {
+                const unsentText = getSessionDraftSnapshot(draftScope, { kind: 'session', sessionId: props.sessionId })?.document.composer.text.value ?? '';
                 writeExistingSessionDraft({
                     scope: draftScope,
                     sessionId: props.sessionId,
-                    patch: { text: restoredDraftText },
+                    // What the user was already typing stays, below the message they want to change.
+                    patch: { text: unsentText.trim() ? `${restoredDraftText}\n\n${unsentText}` : restoredDraftText },
                     materializationIntent: 'seeded',
                 });
                 fireAndForget(flushSessionDraft({
@@ -133,7 +142,7 @@ export const TranscriptRollbackActionButton = React.memo((props: {
                 <ActivitySpinner size="small" color={theme.colors.text.secondary} />
             ) : (
                 <RowActionDeferredIcon size={14}>
-                    <Icon name="arrow-arc-left" size={14} color={theme.colors.text.secondary} />
+                    <Icon name={props.target?.type === 'before_user_message' ? 'pencil-simple' : 'arrow-arc-left'} size={14} color={theme.colors.text.secondary} />
                 </RowActionDeferredIcon>
             )}
         </Pressable>

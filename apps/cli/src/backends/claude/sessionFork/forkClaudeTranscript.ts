@@ -17,6 +17,35 @@ export async function readClaudeTranscriptRows(path: string): Promise<unknown[]>
   return rows;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+/**
+ * Gives copied rows their original identity back. The new conversation then continues the same
+ * chat: rows that Happier already stored are recognised, and later messages can be found again.
+ */
+export function restoreClaudeRowIds(entries: readonly unknown[]): unknown[] {
+  const originals = new Map<string, string>();
+  for (const entry of entries) {
+    const row = asRecord(entry);
+    const original = asRecord(row?.forkedFrom)?.messageUuid;
+    if (typeof row?.uuid === 'string' && typeof original === 'string') originals.set(row.uuid, original);
+  }
+  const restore = (value: unknown): unknown => typeof value === 'string' ? originals.get(value) ?? value : value;
+  return entries.map((entry) => {
+    const row = asRecord(entry);
+    if (!row || !row.forkedFrom) return entry;
+    const { forkedFrom: _forkedFrom, ...rest } = row;
+    return {
+      ...rest,
+      uuid: restore(row.uuid),
+      parentUuid: restore(row.parentUuid),
+      ...('logicalParentUuid' in row ? { logicalParentUuid: restore(row.logicalParentUuid) } : {}),
+    };
+  });
+}
+
 /**
  * Forks a Claude conversation with Claude's own fork, which gives every copied row
  * a new identity under a new session id. No prompt is sent and no model is called.
@@ -31,6 +60,8 @@ export async function forkClaudeTranscript(params: Readonly<{
   targetProjectDir: string;
   upToMessageId?: string;
   title?: string;
+  /** The copy replaces the original in the same chat instead of living beside it. */
+  keepRowIds?: boolean;
 }>): Promise<Readonly<{ claudeSessionId: string; transcriptPath: string }>> {
   const { forkSession } = await import('@anthropic-ai/claude-agent-sdk');
   let transcriptPath: string | null = null;
@@ -46,7 +77,7 @@ export async function forkClaudeTranscript(params: Readonly<{
       const target = join(params.targetProjectDir, `${key.sessionId}.jsonl`);
       const partial = join(params.targetProjectDir, `.${key.sessionId}.${randomUUID()}.partial`);
       try {
-        await writeFile(partial, entries.map((entry) => `${JSON.stringify(entry)}\n`).join(''), { flag: 'wx', mode: 0o600 });
+        await writeFile(partial, (params.keepRowIds ? restoreClaudeRowIds(entries) : entries).map((entry) => `${JSON.stringify(entry)}\n`).join(''), { flag: 'wx', mode: 0o600 });
         // Appears whole or not at all, and never replaces an existing conversation.
         await link(partial, target);
       } finally {
