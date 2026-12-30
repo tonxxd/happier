@@ -97,3 +97,30 @@ describe('createConfiguredAcpRuntime session identity', () => {
     20_000,
   );
 });
+
+describe('createConfiguredAcpRuntime pending queue', () => {
+  it('claims pending messages while a turn is in flight so send-now can interrupt it', async () => {
+    await withTempDir('happier-configured-acp-pending-', async (dir) => {
+      const providerInputConsumer = createSessionProviderInputConsumerFixture();
+      const runtime = createConfiguredAcpRuntime({
+        backend: configuredBackend(process.execPath, false),
+        loggerLabel: 'ConfiguredAcpTest',
+        directory: dir,
+        session: createMutableApiSessionClientFixture<Record<string, unknown>>({ metadata: {} }),
+        messageBuffer: createMessageBufferFixture(),
+        mcpServers: {},
+        permissionHandler: createApprovedPermissionHandler(),
+        launchEnv: {},
+        onThinkingChange: () => {},
+        providerInputConsumer,
+      });
+
+      try {
+        runtime.beginTurn();
+        expect(providerInputConsumer.pumpPendingWhileActive).toHaveBeenCalledTimes(1);
+      } finally {
+        await runtime.reset();
+      }
+    });
+  });
+});

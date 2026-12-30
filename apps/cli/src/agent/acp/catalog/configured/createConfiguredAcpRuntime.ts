@@ -66,6 +66,9 @@ export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimePar
     memoryRecallGuidance: params.memoryRecallGuidance,
     pendingQueue: {
       drainAfterStartOrLoad: true,
+      // Exact pending actions such as send-now/interrupt must be claimable while a turn is in
+      // flight. The server keeps ordinary queued messages waiting until the turn ends.
+      drainDuringTurn: true,
       inputConsumer: params.providerInputConsumer,
     },
     ensureBackend: async () => {
