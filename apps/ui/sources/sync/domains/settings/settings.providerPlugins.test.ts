@@ -34,6 +34,7 @@ describe('settingsParse provider plugin defaults', () => {
         const settings = settingsParse({});
 
         expect((settings as any).claudeDynamicModelProbeEnabled).toBe(true);
+        expect((settings as any).claudeCodeSystemPromptPatchEnabled).toBe(true);
         expect((settings as any).claudeRemoteAgentSdkEnabled).toBe(true);
         expect((settings as any).claudeRemoteSettingSources).toBe('user_project');
         expect((settings as any).claudeRemoteSettingSourcesV2).toEqual(['user', 'project', 'local']);

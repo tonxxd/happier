@@ -4845,6 +4845,10 @@ localTailscale: {
                         title: "統合ターミナルランタイム",
                         footer: "有効にすると、Happier は別の Agent SDK ランナーを起動せず、同じ Claude Code ターミナルセッションにプロンプトを送信します。"
                     },
+                    claudeCodeSystemPrompt: {
+                        title: 'Claude Code プロンプトパッチ',
+                        footer: 'Happier はインストール済みのネイティブ Claude Code バイナリをパッチしてこの制限を取り除きます。Claude の今後の更新も、Happier が設定を適用するときに自動でパッチされます。'
+                    },
                     claudeCodeExperiments: {
                         title: "Claude Code の実験機能",
                         footer: "これらの設定は、Happier から開始する Claude のローカル（ターミナル）およびリモート（Agent SDK）セッションの両方に適用されます。"
@@ -4859,6 +4863,10 @@ localTailscale: {
                     }
                 },
                 fields: {
+                    claudeCodeSystemPromptPatchEnabled: {
+                        title: 'Claude Code システムプロンプトをパッチ',
+                        subtitle: 'インストール済み CLI から Claude Code の性的ビジュアルコンテンツに対する組み込み制限を削除します。インストールまたは更新後、ネイティブ環境に適用されます。'
+                    },
                     claudeDynamicModelProbeEnabled: {
                         title: "利用可能なモデルを検出",
                         subtitle: "選択した Claude アカウントを使って Happier が Anthropic に問い合わせることを許可します。オフにすると、Claude Code のネイティブ認証情報を読み取らずに Happier の組み込みモデルカタログを使用します。"

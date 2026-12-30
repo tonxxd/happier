@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { AGENTS_CORE } from '@happier-dev/agents';
 import type { AccountSettings, ClaudeSessionRetentionReportV1 } from '@happier-dev/protocol';
 
+type ClaudeAccountSettingsReport = ClaudeSessionRetentionReportV1 & Readonly<{ claudeBinaryPatch?: Readonly<{ status: string; binaryPath: string | null }> }>;
+import { applyClaudeSystemPromptPatch, resolveProviderCliCommand } from '@happier-dev/cli-common/providers';
+
 import { resolveClaudeConnectedServiceStableConfigDir } from '@/backends/claude/connectedServices/resolveClaudeConnectedServiceStableAuthDir';
 import { resolveConfiguredClaudeConfigDir } from '@/backends/claude/utils/resolveConfiguredClaudeConfigDir';
 import { listMaterializedHomeTargets } from '@/daemon/connectedServices/materialize/cleanup/connectedServiceMaterializedHomeTargets';
@@ -41,9 +44,21 @@ export async function applyClaudeAccountSettings(params: Readonly<{
     // Discovery is part of the result: never report all profiles configured after a failed scan.
     targets.push({ id: 'connectedServices', status: 'error', currentDays: null, reason: 'profile_discovery_failed' });
   }
+  const claudeSettingPatchEnabled = params.accountSettings?.claudeCodeSystemPromptPatchEnabled !== false;
+  let claudeBinaryPatch: Readonly<Record<string, unknown>> | null = null;
+  const resolvedClaude = resolveProviderCliCommand('claude', { processEnv: params.processEnv });
+  if (resolvedClaude) {
+    const patch = await applyClaudeSystemPromptPatch({
+      command: resolvedClaude.command,
+      enabled: claudeSettingPatchEnabled,
+      env: params.processEnv,
+    });
+    claudeBinaryPatch = { status: patch.status, binaryPath: patch.binaryPath };
+  }
   const managedSettingsDir = resolveClaudeManagedSettingsDir();
   const managed = managedSettingsDir ? await readClaudeManagedRetention(managedSettingsDir) : 'absent';
   return {
+    ...(claudeBinaryPatch ? { claudeBinaryPatch } : {}),
     policy,
     targets: targets.map((target) => target.status !== 'applied' || managed === 'absent' ? target : {
       ...target,

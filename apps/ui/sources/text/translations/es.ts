@@ -4545,6 +4545,10 @@ export const es: TranslationStructure = {
                         title: "Runtime de terminal unificado",
                         footer: "Cuando está activado, Happier envía los prompts a la misma sesión de terminal de Claude Code en lugar de iniciar un ejecutor Agent SDK separado."
                     },
+                    claudeCodeSystemPrompt: {
+                        title: 'Parche del prompt de Claude Code',
+                        footer: 'Happier modifica los binarios nativos instalados de Claude Code para quitar esta restricción. Las futuras actualizaciones de Claude se parchean automáticamente cuando Happier aplica la configuración.'
+                    },
                     claudeCodeExperiments: {
                         title: "Experimentos de Claude Code",
                         footer: "Estos ajustes se aplican tanto a Claude local (terminal) como a Claude remoto (Agent SDK) iniciados por Happier."
@@ -4559,6 +4563,10 @@ export const es: TranslationStructure = {
                     }
                 },
                 fields: {
+                    claudeCodeSystemPromptPatchEnabled: {
+                        title: 'Parchear el system prompt de Claude Code',
+                        subtitle: 'Elimina la restricción integrada de Claude Code sobre contenido visual sexual de la CLI instalada. Se aplica a instalaciones nativas después de instalar o actualizar.'
+                    },
                     claudeDynamicModelProbeEnabled: {
                         title: "Detectar modelos disponibles",
                         subtitle: "Permite que Happier consulte a Anthropic con la cuenta de Claude seleccionada. Desactívalo para usar el catálogo integrado de Happier sin leer las credenciales nativas de Claude Code."

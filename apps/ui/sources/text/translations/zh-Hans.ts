@@ -4436,6 +4436,10 @@ export const zhHans: TranslationStructure = {
                         title: "统一终端运行时",
                         footer: "启用后，Happier 会把提示发送到同一个 Claude Code 终端会话，而不是启动单独的 Agent SDK runner。"
                     },
+                    claudeCodeSystemPrompt: {
+                        title: 'Claude Code 提示词补丁',
+                        footer: 'Happier 会修补已安装的原生 Claude Code 二进制文件以移除此限制。当 Happier 应用设置时，未来的 Claude 更新也会自动修补。'
+                    },
                     claudeCodeExperiments: {
                         title: "Claude Code 实验功能",
                         footer: "这些设置同时适用于由 Happier 启动的 Claude 本地会话（终端）和远程会话（Agent SDK）。"
@@ -4450,6 +4454,10 @@ export const zhHans: TranslationStructure = {
                     }
                 },
                 fields: {
+                    claudeCodeSystemPromptPatchEnabled: {
+                        title: '修补 Claude Code 系统提示词',
+                        subtitle: '从已安装的 CLI 中移除 Claude Code 对性视觉内容的內建限制。安装或更新后应用于原生安装。'
+                    },
                     claudeDynamicModelProbeEnabled: {
                         title: "发现可用模型",
                         subtitle: "允许 Happier 使用所选 Claude 账户查询 Anthropic。关闭后将使用 Happier 内置模型目录，且不会读取 Claude Code 原生凭据。"

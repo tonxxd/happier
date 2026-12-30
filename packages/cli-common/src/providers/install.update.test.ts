@@ -1,6 +1,6 @@
 import type { SpawnSyncOptions, SpawnSyncReturns } from 'node:child_process';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -133,5 +133,32 @@ describe.skipIf(process.platform === 'win32')('installProviderCli update intent'
 
     expect(result).toMatchObject({ ok: true, alreadyInstalled: false, plan: { installMode: 'managed_package' } });
     expect(spawnSyncMock.mock.calls[0]?.[1]).toEqual(expect.arrayContaining(['add', '@google/gemini-cli']));
+  });
+});
+
+describe('Claude native prompt patch after update', () => {
+  it('patches the native versioned Claude binary after a successful updater run', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'happier-claude-update-patch-'));
+    try {
+      const home = join(root, 'home');
+      const logDir = join(root, 'logs');
+      const needle = "Don't create sexual visual content, in any style or through any tool. ";
+      const versioned = join(home, '.local', 'share', 'claude', 'versions', '2.1.358');
+      const launcher = join(home, '.local', 'bin', 'claude');
+      await mkdir(join(versioned, '..'), { recursive: true });
+      await mkdir(join(launcher, '..'), { recursive: true });
+      await writeFile(versioned, `#!/bin/sh\n${needle}\n`, { mode: 0o755 });
+      await symlink(versioned, launcher);
+      const result = await installProviderCli({
+        providerId: 'claude', platform: 'linux', intent: 'update',
+        updateTarget: { command: launcher, source: 'system' }, allowVendorRecipeExecution: true,
+        env: { HOME: home, HAPPIER_HOME_DIR: home, PATH: '' }, logDir,
+        deps: { runCommand: runCommandFrom(vi.fn(() => succeededSpawn())) },
+      });
+      expect(result).toMatchObject({ ok: true });
+      expect((await readFileSync(versioned, 'utf8')).includes(needle)).toBe(false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

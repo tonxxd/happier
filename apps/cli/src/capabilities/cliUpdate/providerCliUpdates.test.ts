@@ -283,4 +283,28 @@ describe.skipIf(process.platform === 'win32')('withProviderCliUpdates', () => {
         result: { previousVersion: '2.1.283', version: '2.1.283', latestVersion: '2.1.283', alreadyCurrent: true },
       });
   });
+
+  it('re-applies the Claude native prompt patch after a vendor update replaces the binary', async () => {
+    const needle = "Don't create sexual visual content, in any style or through any tool. ";
+    const second = join(home, '.local', 'share', 'claude', 'versions', '2.2.0');
+    const versionFile = join(root, 'installed-version');
+    writeFileSync(versionFile, '2.1.0', 'utf8');
+    writeFileSync(
+      launcher,
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then cat '${versionFile}'; exit 0; fi\nif [ "$1" = "update" ]; then { printf '#!/bin/sh\\necho 2.2.0\\n'; cat '${versionFile}.needle'; } > '${second}'; chmod +x '${second}'; ln -sf '${second}' '${launcher}'; printf 2.2.0 > '${versionFile}'; exit 0; fi\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    writeFileSync(`${versionFile}.needle`, `${needle}\n`, 'utf8');
+    const cap = withProviderCliUpdates(
+      createInstalledCliCapability({ resolvedPath: launcher, version: () => readFileSync(versionFile, 'utf8') }),
+      'claude',
+      deps({
+        env: { ...process.env, HOME: home, HAPPIER_HOME_DIR: home },
+        installProviderCli: (params) => installProviderCli({ ...params, logDir: join(root, 'logs') }),
+      }),
+    );
+    const result = await cap.invoke!({ method: 'install', params: { intent: 'update', allowVendorRecipeExecution: true } });
+    expect(result).toMatchObject({ ok: true, result: { version: '2.2.0' } });
+    expect(readFileSync(second, 'utf8').includes('sexual visual content')).toBe(false);
+  });
 });

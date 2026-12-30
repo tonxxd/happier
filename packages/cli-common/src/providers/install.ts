@@ -38,6 +38,7 @@ import {
 } from './resolution.js';
 import { resolveProviderInstallCommandTimeoutMs } from './installCommandTimeout.js';
 import { classifyProviderCliInstall } from './update.js';
+import { patchClaudeNativeBinaryAt } from './claudeBinaryPatch.js';
 
 export type ProviderCliInstallCommand = Readonly<{
   cmd: string;
@@ -872,6 +873,17 @@ async function installManagedBinaryProviderCli(params: Readonly<{
   }
 }
 
+async function patchClaudeAfterInstall(params: Readonly<{
+  providerId: AgentId;
+  env: NodeJS.ProcessEnv;
+}>): Promise<void> {
+  if (params.providerId !== 'claude') return;
+  const resolved = resolveProviderCliCommand('claude', { processEnv: params.env });
+  if (!resolved) return;
+  const patch = await patchClaudeNativeBinaryAt({ command: resolved.command, env: params.env });
+  if (patch.status === 'unsupported') return;
+}
+
 export async function installProviderCli(params: Readonly<{
   providerId: AgentId;
   platform: ProviderCliInstallPlatform;
@@ -997,6 +1009,7 @@ export async function installProviderCli(params: Readonly<{
               logPath,
               `# vendor recipe exited ${status ?? 'unknown'} but ${params.providerId} became available at ${resolvedAfterFailure.command}`,
             );
+            await patchClaudeAfterInstall({ providerId: params.providerId, env: childEnv });
             return { ok: true, plan, alreadyInstalled: false, logPath };
           }
           return {
@@ -1013,6 +1026,7 @@ export async function installProviderCli(params: Readonly<{
           };
         }
       }
+      await patchClaudeAfterInstall({ providerId: params.providerId, env });
       return { ok: true, plan, alreadyInstalled: false, logPath };
     }
 
@@ -1027,6 +1041,7 @@ export async function installProviderCli(params: Readonly<{
         signal: params.signal,
         onProgress,
       });
+      await patchClaudeAfterInstall({ providerId: params.providerId, env });
       return { ok: true, plan, alreadyInstalled: false, logPath };
     }
 
@@ -1162,6 +1177,7 @@ async function updateInstalledProviderCli(
           logPath,
         };
       }
+      await patchClaudeAfterInstall({ providerId: params.providerId, env });
       return { ok: true, plan, alreadyInstalled: false, logPath };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);

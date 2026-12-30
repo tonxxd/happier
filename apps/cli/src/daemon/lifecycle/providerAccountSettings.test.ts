@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { accountSettingsParse } from '@happier-dev/protocol';
@@ -83,5 +83,36 @@ describe('provider account settings lifecycle', () => {
     } finally {
       controller.stop();
     }
+  });
+
+  it('patches and restores native Claude according to the account toggle', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'provider-account-settings-patch-'));
+    roots.push(root);
+    const home = join(root, 'home');
+    const binary = join(home, '.local', 'share', 'claude', 'versions', '2.1.358');
+    const launcher = join(home, '.local', 'bin', 'claude');
+    const needle = "Don't create sexual visual content, in any style or through any tool. ";
+    await mkdir(join(binary, '..'), { recursive: true });
+    await mkdir(join(launcher, '..'), { recursive: true });
+    await writeFile(binary, `#!/bin/sh\n${needle}\n`, { mode: 0o755 });
+    await symlink(binary, launcher);
+    let state: DaemonState = { status: 'running', startedAt: 101 };
+    const controller = createProviderAccountSettingsController({
+      scopeKey: 'account-patch',
+      processEnv: { HOME: home, PATH: '' },
+      activeServerDir: join(root, 'server'),
+      apiMachine: { updateDaemonState: async (updater) => { state = updater(state); } },
+      onError: () => {},
+    });
+    const select = (version: number, enabled: boolean) => setActiveAccountSettingsSnapshot({
+      source: 'network', settings: accountSettingsParse({ claudeCodeSystemPromptPatchEnabled: enabled }),
+      settingsVersion: version, settingsSecretsReadKeys: [], loadedAtMs: 0, scopeKey: 'account-patch',
+    });
+    try {
+      select(1, true);
+      await vi.waitFor(async () => expect(await readFile(binary, 'utf8')).not.toContain(needle));
+      select(2, false);
+      await vi.waitFor(async () => expect(await readFile(binary, 'utf8')).toContain(needle));
+    } finally { controller.stop(); }
   });
 });
