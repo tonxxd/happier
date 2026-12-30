@@ -13,6 +13,7 @@ import {
   getFirstPartyComponentCatalogEntry,
   resolveFirstPartyComponentPublicReleaseVariant,
 } from './componentCatalog.js';
+import { LITE_CLI_RELEASE, readLiteCliBaseVersion } from './liteCliRelease.js';
 import { extractReleasePayloadRootFromArchive } from './extractReleasePayloadRootFromArchive.js';
 import { FirstPartyAcquisitionError, readAcquisitionFailureCause, type FirstPartyAcquisitionOptions } from './acquisitionProgress.js';
 import type { CliAcquisitionProgress } from '@happier-dev/protocol';
@@ -25,6 +26,8 @@ export interface PreparedFirstPartyComponentPayload {
   source: string | null;
   cleanup: () => Promise<void>;
 }
+
+const OFFICIAL_RELEASE_REPO = 'happier-dev/happier';
 
 export type FirstPartyReleaseArtifactSource = Readonly<{
   kind: 'github-release';
@@ -64,7 +67,7 @@ type FirstPartyReleaseLookupParams = Readonly<{
 export type ResolvedFirstPartyComponentRelease = Readonly<{
   versionId: string;
   bundle: ReturnType<typeof resolveReleaseAssetBundle>;
-  source: Readonly<{ githubRepo: string; githubToken: string; userAgent: string; releaseTag: string }>;
+  source: Readonly<{ githubRepo: string; githubToken: string; userAgent: string; releaseTag: string; minisignPublicKey: string }>;
 }>;
 
 /**
@@ -83,10 +86,19 @@ export async function resolveFirstPartyComponentRelease(params: FirstPartyReleas
   if (params.versionId !== undefined && (!versionId || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(versionId))) {
     throw new Error('[first-party-release] versionId must be an exact release version');
   }
-  const releaseTag = versionId ? `${component.rollingReleasePrefix}-v${versionId}` : variant.releaseTag;
   const os = normalizeReleaseAssetOs(params.os);
   const arch = normalizeReleaseAssetArch(params.arch);
-  const { githubRepo, githubToken, userAgent, apiBaseUrl } = resolveFirstPartyReleaseArtifactSource(params);
+  const { githubRepo: requestedRepo, githubToken, userAgent, apiBaseUrl } = resolveFirstPartyReleaseArtifactSource(params);
+  // A named repository or an exact official version is an explicit choice and keeps its own release.
+  const usesLiteRelease = !requestedRepo
+    && params.channel === 'stable'
+    && component.releaseProductName === 'happier'
+    && (!versionId || readLiteCliBaseVersion(versionId) !== null);
+  const githubRepo = requestedRepo || (usesLiteRelease ? LITE_CLI_RELEASE.githubRepo : OFFICIAL_RELEASE_REPO);
+  const releaseTag = usesLiteRelease
+    ? LITE_CLI_RELEASE.releaseTag
+    : versionId ? `${component.rollingReleasePrefix}-v${versionId}` : variant.releaseTag;
+  const minisignPublicKey = usesLiteRelease ? LITE_CLI_RELEASE.minisignPublicKey : DEFAULT_MINISIGN_PUBLIC_KEY;
   params.signal?.throwIfAborted();
 
   const release = await fetchGitHubReleaseByTag({
@@ -127,7 +139,7 @@ export async function resolveFirstPartyComponentRelease(params: FirstPartyReleas
   if (versionId && bundle.version !== versionId) {
     throw new Error(`[first-party-release] Expected version ${versionId} for ${params.componentId}, received ${bundle.version}`);
   }
-  return { versionId: bundle.version, bundle, source: { githubRepo, githubToken, userAgent, releaseTag } };
+  return { versionId: bundle.version, bundle, source: { githubRepo, githubToken, userAgent, releaseTag, minisignPublicKey } };
 }
 
 export async function prepareFirstPartyComponentPayloadFromGitHubRelease(params: FirstPartyAcquisitionOptions & FirstPartyReleaseLookupParams & Readonly<{
@@ -144,11 +156,11 @@ export async function prepareFirstPartyComponentPayloadFromGitHubRelease(params:
 
   try {
     const { bundle, source } = await resolveFirstPartyComponentRelease(params);
-    const { githubRepo, githubToken, userAgent, releaseTag } = source;
+    const { githubRepo, githubToken, userAgent, releaseTag, minisignPublicKey } = source;
     const downloaded = await downloadVerifiedReleaseAssetBundle({
       bundle,
       destDir: join(scratchRoot, 'download'),
-      pubkeyFile: String(params.minisignPubkeyFile ?? '').trim() || DEFAULT_MINISIGN_PUBLIC_KEY,
+      pubkeyFile: String(params.minisignPubkeyFile ?? '').trim() || minisignPublicKey,
       userAgent,
       signal: params.signal,
       onProgress: report,
@@ -204,6 +216,7 @@ function resolveFirstPartyReleaseArtifactSource(params: Readonly<{
   githubToken?: string;
   userAgent?: string;
 }>): Readonly<{
+  /** Empty when nobody named one. */
   githubRepo: string;
   githubToken: string;
   userAgent: string;
@@ -236,8 +249,8 @@ function resolveFirstPartyReleaseArtifactSource(params: Readonly<{
         ?? params.githubRepo
         ?? process.env.HAPPIER_FIRST_PARTY_RELEASE_REPO
         ?? process.env.HAPPIER_GITHUB_REPO
-        ?? 'happier-dev/happier',
-      'happier-dev/happier',
+        ?? '',
+      '',
     ),
     // A local QA mirror must never receive credentials intended for GitHub.
     githubToken: apiBaseUrl ? '' : normalizeFirstPartyReleaseValue(

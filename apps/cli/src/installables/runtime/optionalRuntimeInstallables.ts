@@ -7,6 +7,7 @@ import {
   installVersionedPayload,
   prepareFirstPartyComponentPayloadFromGitHubRelease,
   resolveFirstPartyVersionInstallPath,
+  resolveOfficialCliVersion,
   type FirstPartyComponentId,
 } from '@happier-dev/cli-common/firstPartyRuntime';
 import { INSTALLABLE_KEYS } from '@happier-dev/protocol';
@@ -29,7 +30,7 @@ const components = {
 function installParameters(key: OptionalRuntimeKey) {
   return {
     componentId: components[key],
-    versionId: configuration.currentCliVersion,
+    versionId: resolveOfficialCliVersion(configuration.currentCliVersion),
     channel: configuration.publicReleaseRing,
     processEnv: { ...process.env, HAPPIER_HOME_DIR: configuration.happyHomeDir },
   };
