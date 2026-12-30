@@ -11,7 +11,11 @@ import { MERMAID_WEBVIEW_BUNDLE_JS } from './mermaidWebViewBundle.generated';
 
 const MAX_MERMAID_WEBVIEW_MESSAGE_BYTES = 1_024;
 const MAX_MERMAID_WEBVIEW_HEIGHT_PX = 100_000;
-const MERMAID_WEBVIEW_INJECTED_JAVASCRIPT = `${MERMAID_WEBVIEW_BUNDLE_JS}\ntrue;`;
+/**
+ * Runs once the page has loaded, then starts the drawing itself. "Before content loaded" is no
+ * promise on Android: there the script is only sent when the page starts, and the page can win.
+ */
+const MERMAID_WEBVIEW_INJECTED_JAVASCRIPT = `${MERMAID_WEBVIEW_BUNDLE_JS}\nglobalThis.HAPPIER_DRAW_DIAGRAM();\ntrue;`;
 
 type MermaidWebViewMessage =
     | Readonly<{ type: 'dimensions'; height: number }>
@@ -97,7 +101,8 @@ const MermaidDiagramWebView = React.memo(function MermaidDiagramWebView(props: R
         <body>
             <div id="mermaid-container"></div>
             <script>
-                (async function() {
+                globalThis.HAPPIER_DRAW_DIAGRAM = async function() {
+                    globalThis.HAPPIER_DRAW_DIAGRAM = function() {};
                     const content = ${mermaidContentLiteral};
                     const container = document.getElementById('mermaid-container');
 
@@ -134,7 +139,7 @@ const MermaidDiagramWebView = React.memo(function MermaidDiagramWebView(props: R
                             window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'error' }));
                         }
                     }
-                })();
+                };
             </script>
         </body>
         </html>
@@ -149,7 +154,7 @@ const MermaidDiagramWebView = React.memo(function MermaidDiagramWebView(props: R
             setDisplayZoomControls={false}
             originWhitelist={['*']}
             onShouldStartLoadWithRequest={(request) => shouldAllowMermaidWebViewNavigation(request.url)}
-            injectedJavaScriptBeforeContentLoaded={MERMAID_WEBVIEW_INJECTED_JAVASCRIPT}
+            injectedJavaScript={MERMAID_WEBVIEW_INJECTED_JAVASCRIPT}
             injectedJavaScriptForMainFrameOnly
             javaScriptCanOpenWindowsAutomatically={false}
             setSupportMultipleWindows={false}

@@ -60,7 +60,7 @@ vi.mock('react-native-safe-area-context', () => ({
 
 vi.mock('./mermaidWebViewBundle.generated', () => ({
   MERMAID_WEBVIEW_BUNDLE_JS: [
-    'globalThis.HAPPIER_MERMAID = {};',
+    'globalThis.HAPPIER_MERMAID = { initialize() {}, render: async () => ({ svg: "<svg/>" }) };',
     'globalThis.HAPPIER_MERMAID_REMOVE_NAVIGATION = () => {};',
   ].join('\n'),
 }));
@@ -143,6 +143,28 @@ describe('MermaidRenderer', () => {
     } finally {
       await screen?.unmount();
     }
+  });
+
+  it('draws once the runtime is there, although Android delivers it after the page script ran', async () => {
+    const { MermaidRenderer } = await import('./MermaidRenderer');
+    const screen = await renderScreen(<MermaidRenderer content={'graph TD\\nA-->B'} />);
+    const pageScript = /<script>([\s\S]*?)<\/script>/.exec(lastWebViewHtml ?? '')?.[1] ?? '';
+    const runtimeScript = String(lastWebViewProps?.injectedJavaScript ?? '');
+
+    const container = { innerHTML: '', scrollHeight: 120, replaceChildren: vi.fn() };
+    const page: Record<string, unknown> = {};
+    const run = (script: string) => new Function('globalThis', 'window', 'document', script)(page, page, {
+      body: { scrollHeight: 100 },
+      getElementById: () => container,
+      createElement: () => ({ innerHTML: '', content: 'drawing' }),
+    });
+    run(pageScript);
+    await Promise.resolve();
+    expect(container.innerHTML).toBe('');
+    run(runtimeScript);
+    await vi.waitFor(() => expect(container.replaceChildren).toHaveBeenCalledExactlyOnceWith('drawing'));
+    expect(container.innerHTML).toBe('');
+    await screen.unmount();
   });
 
   it('routes every native navigation through the deny policy without invoking OS Linking', async () => {
