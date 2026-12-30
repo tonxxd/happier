@@ -13,6 +13,7 @@ import {
 
 import { getAgentCore } from '@/agents/catalog/catalog';
 import type { ResolvedBackendCatalogEntry } from '@/agents/backendCatalog/getResolvedBackendCatalogEntries';
+import { isProfileCompatibleWithBackendTarget } from '@/sync/domains/profiles/profileCompatibility';
 import { resolveNewSessionConnectedServicesBindingsForAgent } from '@/components/sessions/new/modules/connectedServicesNewSessionBindings';
 import {
     APPLIED_RUNTIME_MARKER_ICON,
@@ -802,6 +803,35 @@ export function useInSessionAgentPickerControls(
         selection: SessionAgentPickerSelection;
     }> | null>(null);
 
+    const resolveTargetConnectedServices = React.useCallback((entry: ResolvedBackendCatalogEntry) => {
+        const sessionProfile = params.detail.settings.profiles.find((profile) => profile.id === params.detail.profileId);
+        return resolveNewSessionConnectedServicesBindingsForAgent({
+            agentId: entry.providerAgentId,
+            agentCore: getAgentCore(entry.providerAgentId),
+            agentOptionState: null,
+            accountProfileConnectedServicesV2: params.detail.accountProfileConnectedServicesV2 ?? [],
+            settings: params.detail.settings,
+            connectedServicesFeatureEnabled: params.detail.connectedServicesFeatureEnabled === true,
+            accountGroupsFeatureEnabled: params.detail.accountGroupsFeatureEnabled === true,
+            launchProfileId: sessionProfile && isProfileCompatibleWithBackendTarget(sessionProfile, entry.target)
+                ? sessionProfile.id
+                : null,
+        }).connectedServicesBindingsPayload;
+    }, [params.detail]);
+
+    // The machine only knows the saved account defaults. An Agent whose account nobody chose runs
+    // on its only pool, as in a new session, so that pool has to be named in the switch itself.
+    const withUnchosenPool = React.useCallback((
+        entry: ResolvedBackendCatalogEntry,
+        selection: SessionAgentPickerSelection,
+    ): SessionAgentPickerSelection => {
+        if (selection.connectedServices) return selection;
+        const connectedServices = resolveTargetConnectedServices(entry);
+        const usesPool = Object.values(connectedServices?.bindingsByServiceId ?? {})
+            .some((binding) => binding.source === 'connected' && binding.selection === 'group');
+        return connectedServices && usesPool ? { ...selection, connectedServices } : selection;
+    }, [resolveTargetConnectedServices]);
+
     const armExactSelection = React.useCallback((
         entry: ResolvedBackendCatalogEntry,
         sourceAgentId: string,
@@ -814,7 +844,7 @@ export function useInSessionAgentPickerControls(
         });
         if (eligibility.status === 'eligible') {
             pendingArmRef.current = null;
-            persistArmedContinuation(buildArmedContinuation(entry, sourceAgentId, selection, source.currentBackendTargetKey));
+            persistArmedContinuation(buildArmedContinuation(entry, sourceAgentId, withUnchosenPool(entry, selection), source.currentBackendTargetKey));
             return;
         }
         // A changed target selection must not leave an arm for the prior one.
@@ -824,7 +854,7 @@ export function useInSessionAgentPickerControls(
         pendingArmRef.current = eligibility.status === 'checking'
             ? { targetKey: entry.targetKey, sourceAgentId, sourceBackendTargetKey: source.currentBackendTargetKey, selection }
             : null;
-    }, [persistArmedContinuation, readInspection, source]);
+    }, [persistArmedContinuation, readInspection, source, withUnchosenPool]);
 
     // The owner's pre-Continue choice of which connected account the armed Agent continues under.
     // It rides the same armed intent (and so the same draft) as the model. The account is not part
@@ -871,9 +901,9 @@ export function useInSessionAgentPickerControls(
         if (eligibility.status === 'checking') return;
         pendingArmRef.current = null;
         if (eligibility.status === 'eligible') {
-            persistArmedContinuation(buildArmedContinuation(entry, pending.sourceAgentId, pending.selection, pending.sourceBackendTargetKey));
+            persistArmedContinuation(buildArmedContinuation(entry, pending.sourceAgentId, withUnchosenPool(entry, pending.selection), pending.sourceBackendTargetKey));
         }
-    }, [currentAgentId, featureEnabled, persistArmedContinuation, readInspection, readTargetSelection, source, targetEntries]);
+    }, [currentAgentId, featureEnabled, persistArmedContinuation, readInspection, readTargetSelection, source, targetEntries, withUnchosenPool]);
 
     const targetOptions = React.useMemo(() => {
         // A retained submitted snapshot is already in custody reconciliation. It
@@ -946,15 +976,7 @@ export function useInSessionAgentPickerControls(
                         capabilityServerId: params.detail.capabilityServerId,
                         cwd: params.detail.cwd,
                         profileId: params.detail.profileId ?? null,
-                        connectedServices: resolveNewSessionConnectedServicesBindingsForAgent({
-                            agentId: entry.providerAgentId,
-                            agentCore: getAgentCore(entry.providerAgentId),
-                            agentOptionState: null,
-                            accountProfileConnectedServicesV2: params.detail.accountProfileConnectedServicesV2 ?? [],
-                            settings: params.detail.settings,
-                            connectedServicesFeatureEnabled: params.detail.connectedServicesFeatureEnabled === true,
-                            accountGroupsFeatureEnabled: params.detail.accountGroupsFeatureEnabled === true,
-                        }).connectedServicesBindingsPayload,
+                        connectedServices: resolveTargetConnectedServices(entry),
                         settings: params.detail.settings,
                         // The same disclosure, told truthfully for this Session:
                         // an empty transcript has no conversation to carry, so the
@@ -1002,6 +1024,7 @@ export function useInSessionAgentPickerControls(
         armExactSelection,
         railOffersRows,
         readTargetSelection,
+        resolveTargetConnectedServices,
         retainedSubmissionArm,
         targetEntries,
         targetRows,

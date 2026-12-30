@@ -7,6 +7,7 @@ import type { AgentInputChipPickerOption } from '@/components/sessions/agentInpu
 import type { ResolvedBackendCatalogEntry } from '@/agents/backendCatalog/getResolvedBackendCatalogEntries';
 import { existingSessionDraftSemanticValues } from '@/sync/domains/input/drafts/existingSessionDraftSemanticValues';
 import type { ServerAccountScope } from '@/sync/domains/scope/serverAccountScope';
+import { settingsDefaults } from '@/sync/domains/settings/settings';
 import { t } from '@/text';
 
 import { APPLIED_RUNTIME_MARKER_ICON } from '@/components/sessions/agentInput/appliedRuntimeMarker';
@@ -93,7 +94,7 @@ const supportedSource: SessionAgentContinuationSourceState = {
 };
 
 const detailContext = {
-    settings: {} as never,
+    settings: settingsDefaults,
     capabilityServerId: 'server-1',
     machineId: 'machine-1',
     cwd: '/repo',

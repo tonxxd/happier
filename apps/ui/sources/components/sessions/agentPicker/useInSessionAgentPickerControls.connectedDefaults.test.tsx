@@ -95,4 +95,46 @@ describe('continuation target account discovery', () => {
             await hook.unmount();
         }
     });
+
+    it.each([
+        { pools: ['pool-a'], expected: { v: 1, bindingsByServiceId: expect.objectContaining({ 'claude-subscription': { source: 'connected', selection: 'group', groupId: 'pool-a' } }) } },
+        { pools: ['pool-a', 'pool-b'], expected: undefined },
+    ])('continues on the only account pool when nobody chose an account ($pools)', async ({ pools, expected }) => {
+        const settings = settingsDefaults;
+        const connectedServicesV2 = AccountProfileSchema.parse({ id: 'account-1', connectedServicesV2: [{
+            serviceId: 'claude-subscription',
+            profiles: [{
+                profileId: 'work', status: 'connected', kind: 'oauth', providerEmail: 'work@example.com',
+                providerAccountId: null, expiresAt: null, lastUsedAt: null, health: null,
+            }],
+            groups: pools.map((groupId) => ({
+                groupId, displayName: groupId, activeProfileId: 'work', generation: 1, memberProfileIds: ['work'],
+            })),
+        }] }).connectedServicesV2;
+        const hook = await renderHook(() => useInSessionAgentPickerControls({
+            sessionId: `only-pool-${pools.length}`,
+            accountScope: null,
+            currentAgentId: 'codex',
+            currentAgentLabel: 'Codex',
+            entries: getResolvedBackendCatalogEntries({ enabledAgentIds: ['claude', 'codex'], acpCatalogSettingsV1: settings.acpCatalogSettingsV1 }),
+            featureDecision: { state: 'enabled' },
+            source: { currentBackendTargetKey: 'builtInAgent:codex', storageKind: 'persisted', canEditSession: true, machinePresence: 'online', hasConversationToCarry: true },
+            machine: { machineId: 'machine-1', serverId: 'server-1', connectionGeneration: 1, daemonGeneration: 1 },
+            detail: {
+                settings, capabilityServerId: 'server-1', machineId: 'machine-1', cwd: '/repo',
+                accountProfileConnectedServicesV2: connectedServicesV2, connectedServicesFeatureEnabled: true, accountGroupsFeatureEnabled: true,
+            },
+        }));
+        try {
+            await act(async () => { hook.getCurrent().onAgentPickerVisibilityChange(true); });
+            await flushHookEffects();
+            const option = hook.getCurrent().composeAgentPickerOptions([]).find((row) => row.id.includes('claude'));
+            await act(async () => { option!.onSelectImmediate!(); });
+            await flushHookEffects();
+            expect(hook.getCurrent().armedContinuation?.selection.agentId).toBe('claude');
+            expect(hook.getCurrent().armedContinuation?.selection.connectedServices).toEqual(expected);
+        } finally {
+            await hook.unmount();
+        }
+    });
 });
