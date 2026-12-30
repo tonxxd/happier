@@ -1055,4 +1055,134 @@ describe('OptionPickerOverlay', () => {
         const hovered = flattenStyleFromCallback(customCard.props.style, { pressed: false, hovered: true });
         expect(hovered.backgroundColor).not.toBe(base.backgroundColor);
     });
+
+    describe('search focus', () => {
+        const manyOptions = Array.from({ length: 6 }, (_, index) => ({ value: `m${index}`, label: `Model ${index}` }));
+
+        async function renderPicker(options: ReadonlyArray<{ value: string; label: string }>, focus: () => void) {
+            const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
+            const build = (next: typeof options) => (
+                <OptionPickerOverlay
+                    title="Model"
+                    options={next}
+                    selectedValue=""
+                    emptyText="empty"
+                    canEnterCustomValue={false}
+                    onSelect={() => {}}
+                />
+            );
+            const screen = await renderScreen(build(options), {
+                createNodeMock: (element) => (
+                    (element.props as { testID?: string }).testID === 'model-picker-overlay-search' ? { focus } : null
+                ),
+            });
+            return { update: (next: typeof options) => screen.update(build(next)) };
+        }
+
+        it('puts the cursor in the search field when the picker opens', async () => {
+            const focus = vi.fn();
+            await renderPicker(manyOptions, focus);
+            expect(focus).toHaveBeenCalledTimes(1);
+        });
+
+        it('waits for a list that is still loading, and takes the focus only once', async () => {
+            const focus = vi.fn();
+            const picker = await renderPicker([], focus);
+            expect(focus).not.toHaveBeenCalled();
+            await picker.update(manyOptions);
+            expect(focus).toHaveBeenCalledTimes(1);
+            await picker.update(manyOptions.slice(0, 2));
+            await picker.update(manyOptions);
+            expect(focus).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves the keyboard closed on a phone', async () => {
+            const { Platform } = await import('react-native');
+            const os = Platform.OS;
+            Platform.OS = 'android';
+            try {
+                const focus = vi.fn();
+                await renderPicker(manyOptions, focus);
+                expect(focus).not.toHaveBeenCalled();
+            } finally {
+                Platform.OS = os;
+            }
+        });
+    });
+
+    describe('closing the panel it is shown in', () => {
+        const effort: SessionConfigOptionControl = {
+            option: {
+                id: 'effort',
+                name: 'Effort',
+                type: 'select',
+                currentValue: 'low',
+                options: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }],
+            },
+            effectiveValue: 'low',
+            isPending: false,
+        };
+
+        async function renderInPanel() {
+            const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
+            const { AgentInputChipPickerDetailPane } = await import('@/components/sessions/agentInput/components/AgentInputChipPickerDetailPane');
+            const calls: string[] = [];
+            const screen = await renderScreen(<AgentInputChipPickerDetailPane
+                option={{
+                    id: 'models',
+                    label: 'Models',
+                    renderDetailContent: () => (
+                        <OptionPickerOverlay
+                            title="Model"
+                            options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]}
+                            selectedValue="a"
+                            emptyText="empty"
+                            canEnterCustomValue
+                            onSelect={(value) => calls.push(`select:${value}`)}
+                            selectedOptionControls={[effort]}
+                            onSelectOptionControlValue={(id, value) => calls.push(`${id}:${value}`)}
+                            favoriteOptions={{ values: new Set(), onToggle: (option) => calls.push(`favorite:${option.value}`) }}
+                        />
+                    ),
+                }}
+                onApply={() => {}}
+                applyLabel="Use"
+                onSelectDetailOption={() => {}}
+                onRequestClose={() => calls.push('close')}
+            />);
+            const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
+            return { screen, calls, settle };
+        }
+
+        it('closes after a model is chosen', async () => {
+            const { screen, calls, settle } = await renderInPanel();
+            await screen.pressByTestIdAsync('model-picker-overlay-option:b');
+            await settle();
+            expect(calls).toEqual(['select:b', 'close']);
+        });
+
+        it('closes after a typed model is submitted, but not when the field only loses focus', async () => {
+            const { screen, calls, settle } = await renderInPanel();
+            await screen.pressByTestIdAsync('model-picker-overlay-custom');
+            const type = async (value: string) => {
+                await act(async () => { screen.findByTestId('model-picker-overlay-custom-input')!.props.onChangeText(value); });
+            };
+            await type('mine');
+            await act(async () => { screen.findByTestId('model-picker-overlay-custom-input')!.props.onBlur(); });
+            await settle();
+            expect(calls).toEqual(['select:mine']);
+            await type('other');
+            await act(async () => { screen.findByTestId('model-picker-overlay-custom-input')!.props.onSubmitEditing(); });
+            await settle();
+            expect(calls).toEqual(['select:mine', 'select:other', 'close']);
+        });
+
+        it("stays open while the chosen model's settings change", async () => {
+            const { SelectedOptionPanel } = await import('./SelectedOptionPanel');
+            const { screen, calls, settle } = await renderInPanel();
+            await act(async () => { screen.tree.root.findByType(SelectedOptionPanel).props.onSelectValue('effort', 'high'); });
+            await settle();
+            expect(calls).toEqual(['effort:high']);
+        });
+    });
 });

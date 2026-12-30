@@ -14,6 +14,7 @@ import { readNonBlankSessionControlIdentifier } from '@/sync/domains/sessionCont
 import { Typography } from '@/constants/Typography';
 import { Icon } from '@/components/ui/icons/Icon';
 
+import { OptionPickerCloseContext } from './OptionPickerCloseContext';
 import { SelectedOptionPanel } from './SelectedOptionPanel';
 
 type WebHoverablePressableState = Readonly<{
@@ -110,6 +111,16 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
     const probe = props.probe;
     const shouldRenderProbeControl = probe ? typeof probe.onRefresh === 'function' || probe.phase !== 'idle' : false;
     const showSearch = props.options.length >= SEARCH_MIN_OPTIONS;
+    const searchInputRef = React.useRef<React.ElementRef<typeof TextInput> | null>(null);
+    const searchFocusedRef = React.useRef(false);
+    // The field appears once enough options have loaded. It takes the focus only that first time, so a
+    // later refresh never pulls the cursor out of another field, and never on phones, where the
+    // software keyboard would cover half of the list.
+    React.useEffect(() => {
+        if (Platform.OS !== 'web' || !showSearch || searchFocusedRef.current) return;
+        searchFocusedRef.current = true;
+        searchInputRef.current?.focus?.();
+    }, [showSearch]);
     const normalizedQuery = query.trim().toLowerCase();
     const queryTerms = React.useMemo(() => normalizedQuery.split(/\s+/).filter(Boolean), [normalizedQuery]);
     const notes = props.notes ?? [];
@@ -210,6 +221,7 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
     const wholeListHeightRef = React.useRef<number | null>(null);
     const searching = showSearch && queryTerms.length > 0;
 
+    const requestClose = React.useContext(OptionPickerCloseContext);
     const handleSelectOption = React.useCallback((nextValue: string) => {
         customEditorOpenReasonRef.current = null;
         // Synchronously, before `onSelect`: a host that unmounts inside it never runs the passive
@@ -217,7 +229,8 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
         abandonCustomDraft();
         setCustomEditorVisible(false);
         props.onSelect(nextValue);
-    }, [abandonCustomDraft, props]);
+        requestClose?.();
+    }, [abandonCustomDraft, props, requestClose]);
 
     const commitCustomValue = React.useCallback((raw: string) => {
         const normalized = readNonBlankSessionControlIdentifier(raw);
@@ -359,6 +372,7 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
                         <View style={styles.searchField}>
                             <Icon name="magnifying-glass" size={16} color={theme.colors.text.secondary} />
                             <TextInput
+                                ref={searchInputRef}
                                 testID="model-picker-overlay-search"
                                 value={query}
                                 onChangeText={setQuery}
@@ -469,7 +483,10 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
                                     placeholderTextColor={theme.colors.input?.placeholder ?? theme.colors.text.secondary}
                                     autoCorrect={false}
                                     autoCapitalize="none"
-                                    onSubmitEditing={() => commitCustomValue(customValue)}
+                                    onSubmitEditing={() => {
+                                        commitCustomValue(customValue);
+                                        if (readNonBlankSessionControlIdentifier(customValue)) requestClose?.();
+                                    }}
                                     onBlur={() => {
                                         if (selectionPressPendingRef.current) {
                                             // Consume the flag: this blur belongs to a listed-option press,

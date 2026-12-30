@@ -131,18 +131,14 @@ describe('the model picker of the composer on a phone', () => {
         await screen.unmount();
     });
 
-    it('stays open after a model is picked and shows what the composer now has', async () => {
+    it('closes after a model is picked', async () => {
         const onSelect = vi.fn();
         const onClose = vi.fn();
         const screen = await openPicker({ onClose, picker: { onSelect } });
 
         await screen.pressByTestIdAsync('model-picker-overlay-option:m3');
         expect(onSelect).toHaveBeenCalledExactlyOnceWith('m3');
-        await screen.update(composer({ onClose, picker: { onSelect, selectedValue: 'm3' } }));
-
-        expect(screen.findByTestId('model-picker-overlay-option-selected-indicator:m3')).toBeTruthy();
-        expect(screen.findByTestId(EFFORT)).toBeTruthy();
-        expect(onClose).not.toHaveBeenCalled();
+        expect(onClose).toHaveBeenCalledTimes(1);
         await screen.unmount();
     });
 

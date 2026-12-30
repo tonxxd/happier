@@ -13,6 +13,7 @@ import {
   type AgentInputChipPickerOption,
 } from "./AgentInputChipPickerTypes";
 import { deferAgentInputPopoverClose } from "@/components/sessions/agentInput/selection/deferAgentInputPopoverClose";
+import { OptionPickerCloseContext } from "@/components/sessions/pickers/OptionPickerCloseContext";
 import { runAfterInteractionsWithFallback } from "@/utils/timing/runAfterInteractionsWithFallback";
 
 export type AgentInputChipPickerDetailPaneProps = Readonly<{
@@ -82,6 +83,11 @@ export function AgentInputChipPickerDetailPane(
     ? props.option.renderDetailContent()
     : props.option.detailContent;
   const detailSelectOptions = props.option.detailSelectOptions ?? [];
+  const onRequestClose = props.onRequestClose;
+  const closeAfterChoice = React.useCallback(
+    () => deferAgentInputPopoverClose(onRequestClose),
+    [onRequestClose],
+  );
 
   return (
     <View style={[styles.detailPane, props.style]}>
@@ -99,7 +105,9 @@ export function AgentInputChipPickerDetailPane(
       ) : null}
 
       {detailContent ? (
-        <View style={styles.detailCustomContent}>{detailContent}</View>
+        <OptionPickerCloseContext.Provider value={closeAfterChoice}>
+          <View style={styles.detailCustomContent}>{detailContent}</View>
+        </OptionPickerCloseContext.Provider>
       ) : null}
 
       {detailSelectOptions.length > 0 ? (
