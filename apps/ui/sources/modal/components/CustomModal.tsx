@@ -2,6 +2,7 @@ import React from 'react';
 import { BaseModal } from './BaseModal';
 import { CustomModalConfig, type CustomModalChromeConfig } from '../types';
 import { ModalCardFrame } from './card/ModalCardFrame';
+import { ModalBottomSheet } from './ModalBottomSheet';
 
 interface CustomModalProps {
     config: CustomModalConfig;
@@ -64,7 +65,7 @@ function areChromeConfigsEqual(
             );
     }
 
-    return a.kind === 'fullScreen' && b.kind === 'fullScreen' && a.title === b.title;
+    return a.title === b.title;
 }
 
 function mergeChromeConfig(
@@ -112,6 +113,7 @@ export function CustomModal({ config, onClose, showBackdrop = true, visible, zIn
     const effectiveChrome = chromeOverride === undefined ? config.chrome : chromeOverride;
     const chrome = effectiveChrome?.kind === 'card' ? effectiveChrome : null;
     const fullScreen = effectiveChrome?.kind === 'fullScreen';
+    const sheet = effectiveChrome?.kind === 'sheet' ? effectiveChrome : null;
 
     const setChrome = React.useCallback((nextChrome: CustomModalChromeConfig | null) => {
         setChromeOverride((prevOverride) => {
@@ -139,6 +141,7 @@ export function CustomModal({ config, onClose, showBackdrop = true, visible, zIn
             onClose={onClose}
             accessibilityLabel={typeof effectiveChrome?.title === 'string' ? effectiveChrome.title : undefined}
             fullScreen={fullScreen}
+            placement={sheet ? 'bottom' : 'center'}
             closeOnBackdrop={config.closeOnBackdrop ?? true}
             showBackdrop={showBackdrop && !fullScreen && config.backdrop !== 'none'}
             zIndexBase={zIndexBase}
@@ -163,6 +166,8 @@ export function CustomModal({ config, onClose, showBackdrop = true, visible, zIn
                 >
                     {content}
                 </ModalCardFrame>
+            ) : sheet ? (
+                <ModalBottomSheet title={sheet.title} onClose={onClose}>{content}</ModalBottomSheet>
             ) : (
                 content
             )}

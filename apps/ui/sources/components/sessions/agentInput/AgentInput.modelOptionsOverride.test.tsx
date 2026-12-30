@@ -1479,8 +1479,8 @@ describe('AgentInput (modelOptionsOverride)', () => {
         expect(logo?.props.style.transform).toContainEqual({ scale: 0.9 });
     });
 
-    it('caps the engine popover at 570px when the rail is hidden in stacked layout', async () => {
-        mockWindowWidth = 520;
+    it('caps the engine popover at 570px when the one engine leaves no rail', async () => {
+        mockWindowWidth = 800;
         lastModelPickerOverlayProps = null;
         lastPopoverProps = null;
 
@@ -1501,11 +1501,6 @@ describe('AgentInput (modelOptionsOverride)', () => {
                             id: 'agent:codex',
                             label: 'Codex',
                             detailDescription: 'Frontier agentic coding model.',
-                        },
-                        {
-                            id: 'agent:claude',
-                            label: 'Claude',
-                            detailDescription: 'General-purpose assistant.',
                         },
                     ],
                     agentPickerSelectedOptionId: 'agent:codex',

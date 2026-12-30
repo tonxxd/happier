@@ -2410,6 +2410,7 @@ const zhHantOverrides: DeepPartial<TranslationStructure> = {
       },
 
       modelPickerOverlay: {
+          selectTitle: '選擇模型',
           refreshModelsA11y: '重新整理模型',
           loadingModelsA11y: '正在載入模型…',
           refreshingModelsA11y: '正在重新整理模型…',

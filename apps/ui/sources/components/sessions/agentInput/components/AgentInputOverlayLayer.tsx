@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { View } from 'react-native';
 
 import { t } from '@/text';
+import { useDeviceType } from '@/utils/platform/responsive';
 import {
     getPermissionModeTitleForAgentType,
 } from '@/sync/domains/permissions/permissionModeOptions';
@@ -9,6 +10,7 @@ import type { PermissionMode } from '@/sync/domains/permissions/permissionTypes'
 import type { EffectivePermissionModeDescription } from '@/sync/domains/permissions/describeEffectivePermissionMode';
 import { AgentInputContentPopover, type AgentInputContentPopoverConfig } from './AgentInputContentPopover';
 import { AgentInputActionMenuPopoverContent } from './AgentInputActionMenuPopoverContent';
+import { AgentInputChipPickerDrawer } from './AgentInputChipPickerDrawer';
 import { AgentInputChipPickerPopover } from './AgentInputChipPickerPopover';
 import { shouldShowAgentInputChipPickerRail } from './AgentInputChipPickerLayout';
 import { AgentInputSelectionListPopover } from './AgentInputSelectionListPopover';
@@ -241,6 +243,7 @@ export function AgentInputOverlayLayer(props: Readonly<{
     envVarsPopover?: SharedContentPopoverLike;
     onEnvVarsPopoverRequestClose: () => void;
 }>): React.ReactNode {
+    const isPhone = useDeviceType() === 'phone';
     const agentPickerOptions = useOpenStableAgentPickerOptions(
         props.agentPickerOptions,
         props.showAgentPicker && props.hasAgentPickerOptions,
@@ -363,7 +366,19 @@ export function AgentInputOverlayLayer(props: Readonly<{
         <>
             {sharedContentPopovers.map(renderContentPopover)}
 
-            {props.showAgentPicker && props.hasAgentPickerOptions ? (
+            {props.showAgentPicker && props.hasAgentPickerOptions ? (isPhone ? (
+                <AgentInputChipPickerDrawer
+                    title={t('modelPickerOverlay.selectTitle')}
+                    options={agentPickerOptions}
+                    selectedOptionId={props.effectiveAgentPickerSelectedOptionId}
+                    onSelect={(selectedId) => {
+                        props.onAgentPickerSelect?.(selectedId);
+                    }}
+                    onRequestClose={props.onAgentPickerRequestClose}
+                    applyLabel={props.agentPickerApplyLabel}
+                    detailPaneHeaderAccessory={props.agentPickerDetailPaneHeaderAccessory}
+                />
+            ) : (
                 <AgentInputChipPickerPopover
                     open={props.showAgentPicker}
                     anchorRef={props.agentPickerAnchor === 'chip' ? props.agentChipAnchorRef : props.actionMenuAnchorRef}
@@ -381,7 +396,7 @@ export function AgentInputOverlayLayer(props: Readonly<{
                     maxWidthCap={shouldShowAgentInputChipPickerRail(agentPickerOptions, props.screenWidth) ? 720 : 570}
                     maxHeightCap={560}
                 />
-            ) : null}
+            )) : null}
 
             {props.showSessionModePicker && props.shouldRenderSessionModeChip ? (() => {
                 const sessionModeRootStep: SelectionListStep = {

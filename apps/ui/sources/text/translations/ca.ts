@@ -6324,6 +6324,7 @@ deps: {
         },
 
         modelPickerOverlay: {
+            selectTitle: 'Selecciona un model',
             refreshModelsA11y: 'Actualitza els models',
             loadingModelsA11y: 'Carregant models…',
             refreshingModelsA11y: 'Actualitzant models…',

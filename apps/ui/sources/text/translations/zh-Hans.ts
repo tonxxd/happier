@@ -6483,6 +6483,7 @@ export const zhHans: TranslationStructure = {
   },
 
   modelPickerOverlay: {
+    selectTitle: '选择模型',
     refreshModelsA11y: "刷新模型",
     loadingModelsA11y: "正在加载模型…",
     refreshingModelsA11y: "正在刷新模型…",

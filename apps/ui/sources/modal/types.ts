@@ -92,7 +92,17 @@ export type CustomModalChromeFullScreenConfig = Readonly<{
     footer?: undefined;
 }>;
 
-export type CustomModalChromeConfig = CustomModalChromeCardConfig | CustomModalChromeFullScreenConfig;
+/** A drawer that slides up from the bottom edge, for a longer choice on a phone. */
+export type CustomModalChromeSheetConfig = Readonly<{
+    kind: 'sheet';
+    title: string;
+    footer?: undefined;
+}>;
+
+export type CustomModalChromeConfig =
+    | CustomModalChromeCardConfig
+    | CustomModalChromeFullScreenConfig
+    | CustomModalChromeSheetConfig;
 
 export interface CustomModalConfig<P extends CustomModalInjectedProps = any> extends BaseModalConfig {
     type: 'custom';

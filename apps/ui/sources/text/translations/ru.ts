@@ -7241,6 +7241,7 @@ export const ru: TranslationStructure = {
   },
 
   modelPickerOverlay: {
+    selectTitle: 'Выбрать модель',
     refreshModelsA11y: "Обновить модели",
     loadingModelsA11y: "Загрузка моделей…",
     refreshingModelsA11y: "Обновление моделей…",

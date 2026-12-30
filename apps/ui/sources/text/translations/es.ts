@@ -6676,6 +6676,7 @@ export const es: TranslationStructure = {
   },
 
   modelPickerOverlay: {
+    selectTitle: 'Seleccionar modelo',
     refreshModelsA11y: "Actualizar modelos",
     loadingModelsA11y: "Cargando modelos…",
     refreshingModelsA11y: "Actualizando modelos…",

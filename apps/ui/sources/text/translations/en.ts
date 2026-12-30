@@ -6345,6 +6345,7 @@ export const en = {
     },
 
     modelPickerOverlay: {
+        selectTitle: 'Select model',
         refreshModelsA11y: 'Refresh models',
         loadingModelsA11y: 'Loading models…',
         refreshingModelsA11y: 'Refreshing models…',

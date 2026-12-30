@@ -153,6 +153,30 @@ describe('OptionPickerOverlay', () => {
         expect(onSelect).toHaveBeenCalledWith('model-7');
     });
 
+    it('keeps room for the whole list while searching, even when the search began over a keyboard', async () => {
+        const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
+        const screen = await renderScreen(<OptionPickerOverlay
+            title="Model"
+            options={Array.from({ length: 20 }).map((_, idx) => ({ value: `model-${idx}`, label: `Model ${idx}` }))}
+            selectedValue="model-0"
+            emptyText="empty"
+            canEnterCustomValue={false}
+            onSelect={() => {}}
+        />);
+        const list = () => screen.findByTestId('model-picker-overlay-list')!;
+        await act(async () => {
+            list().props.onContentSizeChange?.(300, 880);
+            // The keyboard is up by the time the first letter is typed.
+            list().props.onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 210 } } });
+        });
+        await act(async () => { screen.changeTextByTestId('model-picker-overlay-search', '19'); });
+        await act(async () => { list().props.onContentSizeChange?.(300, 44); });
+        await act(async () => { screen.changeTextByTestId('model-picker-overlay-search', '18'); });
+
+        expect(Object.assign({}, ...[list().props.style].flat(5).filter(Boolean))).toMatchObject({ height: 880, flexShrink: 1 });
+        await screen.unmount();
+    });
+
     it('matches every search word across label and description, and keeps the search field when nothing matches', async () => {
         const { OptionPickerOverlay } = await import('./OptionPickerOverlay');
         const options = Array.from({ length: 12 }).map((_, idx) => ({

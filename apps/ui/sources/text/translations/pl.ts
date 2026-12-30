@@ -6703,6 +6703,7 @@ export const pl: TranslationStructure = {
   },
 
   modelPickerOverlay: {
+    selectTitle: 'Wybierz model',
     refreshModelsA11y: "Odśwież modele",
     loadingModelsA11y: "Wczytywanie modeli…",
     refreshingModelsA11y: "Odświeżanie modeli…",

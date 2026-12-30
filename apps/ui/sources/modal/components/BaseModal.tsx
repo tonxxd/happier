@@ -3,7 +3,8 @@ import {
     View,
     TouchableWithoutFeedback,
     Animated,
-    Platform
+    Platform,
+    useWindowDimensions,
 } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { KeyboardAwareModalFrame } from '@/components/ui/keyboardAvoidance';
@@ -139,6 +140,8 @@ interface BaseModalProps {
     showBackdrop?: boolean;
     /** Edge-to-edge content: it fills the screen and handles safe areas itself. */
     fullScreen?: boolean;
+    /** `bottom`: the content sits on the bottom edge, slides up from it, and pads the bottom safe area itself. */
+    placement?: 'center' | 'bottom';
     zIndexBase?: number;
     webPortalTarget?: ModalPortalTarget;
 }
@@ -169,22 +172,26 @@ export function BaseModal({
     closeOnBackdrop = true,
     showBackdrop = true,
     fullScreen = false,
+    placement = 'center',
     zIndexBase,
     webPortalTarget = null,
 }: BaseModalProps) {
     const { theme } = useUnistyles();
     const uiBackdropBlurEnabled = useLocalSetting('uiBackdropBlurEnabled') !== false;
     const insets = useChromeSafeAreaInsets();
+    const { height: windowHeight } = useWindowDimensions();
+    const atBottom = placement === 'bottom';
+    const fillsScreen = fullScreen || atBottom;
     const modalSafeAreaPaddingStyle = React.useMemo(() => ({
         paddingTop: insets.top,
         paddingRight: insets.right,
-        paddingBottom: insets.bottom,
+        paddingBottom: atBottom ? 0 : insets.bottom,
         paddingLeft: insets.left,
-    }), [insets.bottom, insets.left, insets.right, insets.top]);
+    }), [atBottom, insets.bottom, insets.left, insets.right, insets.top]);
     const baseZ = zIndexBase ?? 100000;
     const modalMotionPreset = React.useMemo(
-        () => resolveOverlayMotionPreset({ kind: 'modal' }),
-        [],
+        () => resolveOverlayMotionPreset({ kind: atBottom ? 'sheet' : 'modal', sheetTravel: windowHeight }),
+        [atBottom, windowHeight],
     );
     const modalMotion = useOverlayMotionAnimation({
         visible,
@@ -354,13 +361,18 @@ export function BaseModal({
                                 <ModalBoundaryProvider>
                                     <KeyboardAwareModalFrame
                                         pointerEvents="auto"
-                                        style={[styles.container, fullScreen ? styles.fullScreenContainer : modalSafeAreaPaddingStyle]}
+                                        style={[
+                                            styles.container,
+                                            fillsScreen ? styles.fullScreenContainer : null,
+                                            fullScreen ? null : modalSafeAreaPaddingStyle,
+                                        ]}
                                     >
                                         <Animated.View
                                             pointerEvents="auto"
                                             style={[
                                                 styles.content,
-                                                fullScreen ? styles.fullScreenContent : null,
+                                                fillsScreen ? styles.fullScreenContent : null,
+                                                atBottom ? styles.bottomContent : null,
                                                 modalMotion.style,
                                             ]}
                                         >
@@ -391,7 +403,11 @@ export function BaseModal({
           <View style={[styles.portalRoot, { zIndex: baseZ, elevation: baseZ }]} pointerEvents={visible ? 'auto' : 'none'}>
               <OverlayPortalProvider>
                   <KeyboardAwareModalFrame
-                      style={[styles.container, fullScreen ? styles.fullScreenContainer : modalSafeAreaPaddingStyle]}
+                      style={[
+                          styles.container,
+                          fillsScreen ? styles.fullScreenContainer : null,
+                          fullScreen ? null : modalSafeAreaPaddingStyle,
+                      ]}
                       {...webEventHandlers}
                   >
                       {showBackdrop ? (
@@ -412,17 +428,23 @@ export function BaseModal({
 
                       <OverlayMotionFrame
                           visible={visible}
-                          kind="modal"
+                          kind={atBottom ? 'sheet' : 'modal'}
+                          sheetTravel={windowHeight}
                           pointerEvents="box-none"
                           style={[
                               styles.content,
-                              fullScreen ? styles.fullScreenContent : null,
+                              fillsScreen ? styles.fullScreenContent : null,
                           ]}
                       >
                           <ModalBoundaryProvider>
                               <View
-                                  pointerEvents="auto"
-                                  style={[{ width: '100%', alignItems: 'center' }, fullScreen ? styles.fullScreenContent : null]}
+                                  // The empty space above a bottom sheet belongs to the backdrop.
+                                  pointerEvents={atBottom ? 'box-none' : 'auto'}
+                                  style={[
+                                      { width: '100%', alignItems: 'center' },
+                                      fillsScreen ? styles.fullScreenContent : null,
+                                      atBottom ? styles.bottomContent : null,
+                                  ]}
                               >
                                   {children}
                               </View>
@@ -463,5 +485,8 @@ const styles = StyleSheet.create(() => ({
     },
     fullScreenContent: {
         flex: 1,
+    },
+    bottomContent: {
+        justifyContent: 'flex-end',
     },
 }));

@@ -36,6 +36,10 @@ export const motionTokens = {
             fromTranslateY: 10,
             backdropMaxOpacity: 0.5,
         },
+        /** Enters over its own height, so it takes longer than a card; it leaves with the modal exit. */
+        sheet: {
+            enterMs: 280,
+        },
     },
     easing: {
         standard: Easing.bezier(...MOTION_STANDARD_BEZIER),

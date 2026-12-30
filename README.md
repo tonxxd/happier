@@ -25,7 +25,7 @@ Happier Lite keeps Happier's engine and trims the screens around it.
 | | |
 | --- | --- |
 | **One simple message box** | Just **+**, the model, the microphone and send. Attachments and goals live under **+**. |
-| **One list of all models** | Search every model from every agent and account in one place. Picking a model also picks the agent and account it belongs to. Set the effort with a slider and turn on Fast mode where the model has it. |
+| **One list of all models** | Search every model from every agent and account in one place. Picking a model also picks the agent and account it belongs to. Set the effort with a slider and turn on Fast mode where the model has it. On a phone it opens as a drawer, with the list on top and the effort slider at the bottom. |
 | **Chats are the home screen** | No bottom tabs and no separate inbox. Status, settings and new chat sit at the top. |
 | **Questions above the message box** | When an agent asks something, answer it there and step between questions with the arrows, or use the keyboard. |
 | **Send now** | Send a queued message right away instead of waiting for the agent to finish, even if the message is still being sent. |

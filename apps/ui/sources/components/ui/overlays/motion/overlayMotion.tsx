@@ -4,7 +4,7 @@ import { Animated, Platform, type StyleProp, type ViewStyle } from 'react-native
 import { useReducedMotionPreference } from '@/hooks/ui/useReducedMotionPreference';
 import { motionTokens } from '@/components/ui/motion/motionTokens';
 
-export type OverlayMotionKind = 'popover' | 'modal';
+export type OverlayMotionKind = 'popover' | 'modal' | 'sheet';
 export type OverlayMotionDirection = 'top' | 'bottom' | 'left' | 'right' | 'center';
 
 export type OverlayMotionPreset = Readonly<{
@@ -31,8 +31,21 @@ export function resolveOverlayMotionDirectionFromPlacement(placement: string): O
 export function resolveOverlayMotionPreset(params: Readonly<{
     kind: OverlayMotionKind;
     direction?: OverlayMotionDirection;
+    /** How far below its resting place a sheet starts. */
+    sheetTravel?: number;
 }>): OverlayMotionPreset {
     const direction = params.direction ?? 'center';
+
+    if (params.kind === 'sheet') {
+        return {
+            enterMs: motionTokens.overlay.sheet.enterMs,
+            exitMs: motionTokens.overlay.modal.exitMs,
+            fromOpacity: 1,
+            fromScale: 1,
+            fromTranslateX: 0,
+            fromTranslateY: params.sheetTravel ?? 0,
+        };
+    }
 
     if (params.kind === 'modal') {
         return {
@@ -208,6 +221,7 @@ export function OverlayMotionFrame(props: Readonly<{
     visible: boolean;
     kind: OverlayMotionKind;
     direction?: OverlayMotionDirection;
+    sheetTravel?: number;
     style?: StyleProp<ViewStyle>;
     pointerEvents?: 'box-none' | 'none' | 'auto' | 'box-only';
     disableTransformOnWeb?: boolean;
@@ -216,7 +230,8 @@ export function OverlayMotionFrame(props: Readonly<{
     const preset = React.useMemo(() => resolveOverlayMotionPreset({
         kind: props.kind,
         direction: props.direction,
-    }), [props.direction, props.kind]);
+        sheetTravel: props.sheetTravel,
+    }), [props.direction, props.kind, props.sheetTravel]);
     const motion = useOverlayMotionAnimation({
         visible: props.visible,
         preset,

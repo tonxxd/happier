@@ -6953,6 +6953,7 @@ localTailscale: {
   },
 
   modelPickerOverlay: {
+    selectTitle: 'モデルを選択',
     refreshModelsA11y: "モデルを更新",
     loadingModelsA11y: "モデルを読み込み中…",
     refreshingModelsA11y: "モデルを更新中…",

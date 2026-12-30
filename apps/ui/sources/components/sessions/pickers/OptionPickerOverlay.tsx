@@ -205,8 +205,9 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
     const repeatedLabels = React.useMemo(() => findRepeatedLabels(props.options), [props.options]);
 
     // The picker hangs above the composer, so a list that shrinks with its matches would slide the
-    // search field away from the finger. While searching it keeps the height it had before.
-    const restingListHeightRef = React.useRef<number | null>(null);
+    // search field away from the finger. While searching it asks for the height of the whole list, and
+    // shrinks to the room there is, which changes as the keyboard comes and goes.
+    const wholeListHeightRef = React.useRef<number | null>(null);
     const searching = showSearch && queryTerms.length > 0;
 
     const handleSelectOption = React.useCallback((nextValue: string) => {
@@ -401,13 +402,13 @@ export function OptionPickerOverlay(props: OptionPickerOverlayProps) {
             {(props.options.length > 0 || props.canEnterCustomValue) ? (
                 <ScrollView
                     testID="model-picker-overlay-list"
-                    style={[styles.list, searching && restingListHeightRef.current !== null
-                        ? { height: restingListHeightRef.current }
+                    style={[styles.list, searching && wholeListHeightRef.current !== null
+                        ? { height: wholeListHeightRef.current }
                         : null]}
                     keyboardShouldPersistTaps="handled"
                     nestedScrollEnabled
-                    onLayout={(event) => {
-                        if (!searching) restingListHeightRef.current = event.nativeEvent.layout.height;
+                    onContentSizeChange={(_width, height) => {
+                        if (!searching) wholeListHeightRef.current = height;
                     }}
                 >
                     {filteredOptions.map(renderRow)}
