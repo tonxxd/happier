@@ -46,6 +46,7 @@ import {
   type DirectSpawnedSessionTransport,
 } from '@/session/services/createSpawnedSession';
 import { buildReplaySeededSpawnRecipe } from '@/session/replay/buildReplaySeededSpawnRecipe';
+import { resolveReplaySeededChildIdentity } from '@/session/replay/resolveReplaySeededChildIdentity';
 import { resolveReplaySourceContextAuthority } from '@/session/replay/resolveReplaySourceContextAuthority';
 import {
   normalizeSessionAgentSpawnActionRequest,
@@ -1516,17 +1517,7 @@ export function createCliActionDeps(params: Readonly<{
                 errorMessage: 'source_context_unavailable',
               };
           }
-          const spawnAgentId = normalized.createParams.backendTarget.kind === 'builtInAgent'
-            ? normalized.createParams.backendTarget.agentId
-            : null;
-          if (!spawnAgentId) {
-            releaseUnsubmittedSpawnAttempt();
-            return {
-              type: 'error',
-              errorCode: 'invalid_parameters',
-              errorMessage: 'invalid_parameters',
-            };
-          }
+          const childIdentity = resolveReplaySeededChildIdentity(normalized.createParams.backendTarget);
           const recipe = await buildReplaySeededSpawnRecipe({
             credentials: params.credentials,
             cwd: normalized.createParams.directory,
@@ -1534,7 +1525,8 @@ export function createCliActionDeps(params: Readonly<{
               sourceSessionId: sourceContext.sourceSessionId,
               forkPoint: sourceContext.forkPoint,
             },
-            providerHintAgentId: spawnAgentId,
+            providerHintAgentId: childIdentity.providerHintAgentId,
+            extraMetadata: childIdentity.metadata,
             strategy: 'recent_messages',
           });
           if (!recipe.ok) {
@@ -1552,7 +1544,7 @@ export function createCliActionDeps(params: Readonly<{
             tag: normalized.createParams.tag
               ?? spawnNonce
               ?? `sourceContext:${sourceContext.sourceSessionId}:${recipe.recipe.cutoffSeqInclusive}:${randomUUID()}`,
-            agentId: spawnAgentId,
+            agentId: childIdentity.flavor,
             metadata: recipe.recipe.metadata,
             sourceRecipe: {
               sourceSessionId: sourceContext.sourceSessionId,

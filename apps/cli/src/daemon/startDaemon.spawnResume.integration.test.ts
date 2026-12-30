@@ -7638,6 +7638,59 @@ describe('startDaemon spawn resume wiring (integration)', () => {
     }
   });
 
+  it.each([
+    { name: 'starts a new configured ACP session from context no agent has taken yet', seed: { seedText: 'Earlier chat' }, starts: true },
+    { name: 'refuses to start over once that context was taken', seed: { seedText: '', appliedToLocalId: 'local-1' }, starts: false },
+    { name: 'refuses to start over a session without carried context', seed: null, starts: false },
+    { name: 'refuses context addressed to another backend', seed: { seedText: 'Earlier chat' }, backendId: 'other', starts: false },
+  ])('$name', async ({ seed, starts, backendId = 'custom-kiro' }) => {
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    const refreshEnvOriginal = process.env.HAPPIER_CONNECTED_SERVICES_REFRESH_ENABLED;
+    process.env.HAPPIER_CONNECTED_SERVICES_REFRESH_ENABLED = 'false';
+    vi.mocked(fetchSessionByIdCompat).mockResolvedValueOnce(createSessionRecordFixture({
+      id: 'sess_plain',
+      encryptionMode: 'plain',
+      metadata: JSON.stringify({
+        flavor: `acp:${backendId}`,
+        acpConfiguredBackendV1: { v: 1, updatedAt: 1, backendId, title: 'Custom' },
+        ...(seed ? { replaySeedV1: { v: 1, sourceSessionId: 'sess_source', sourceCutoffSeqInclusive: 4, createdAtMs: 1, ...seed } } : {}),
+        path: '/tmp',
+      }),
+      dataEncryptionKey: null,
+    }));
+    try {
+      const { startDaemon } = await import('./startDaemon');
+      const run = startDaemon();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const spawnSession = await waitForSpawnSessionRegistration();
+      // Nothing is resumed here, so the backend need not support loading a session.
+      setConfiguredAcpCatalogForTest(!starts);
+
+      const result = await spawnSession({
+        directory: '/tmp',
+        backendTarget: { kind: 'configuredAcpBackend', backendId: 'custom-kiro' },
+        existingSessionId: 'sess_plain',
+        token: 't',
+      });
+
+      if (starts) {
+        const argv = spawnHappyCLI.mock.calls[0]?.[0];
+        expect(argv).toEqual(expect.arrayContaining(['acp-catalog', '--backend', 'custom-kiro', '--existing-session', 'sess_plain']));
+        expect(argv).not.toContain('--resume');
+      } else {
+        expect(result).toMatchObject({ type: 'error', errorCode: SPAWN_SESSION_ERROR_CODES.RESUME_NOT_SUPPORTED });
+        expect(spawnHappyCLI).not.toHaveBeenCalled();
+      }
+      harness.requestShutdown('happier-cli');
+      await run;
+    } finally {
+      spawnHappyCLI.mockClear();
+      if (refreshEnvOriginal === undefined) delete process.env.HAPPIER_CONNECTED_SERVICES_REFRESH_ENABLED;
+      else process.env.HAPPIER_CONNECTED_SERVICES_REFRESH_ENABLED = refreshEnvOriginal;
+      await restoreDaemonExitBoundary(exitSpy);
+    }
+  });
+
   it('routes an explicit load-capable configured ACP resume through the acp-catalog command', async () => {
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
     const refreshEnvOriginal = process.env.HAPPIER_CONNECTED_SERVICES_REFRESH_ENABLED;

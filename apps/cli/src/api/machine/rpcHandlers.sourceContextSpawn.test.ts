@@ -78,6 +78,7 @@ vi.mock('@/session/services/setSessionArchivedState', async (importOriginal) => 
 }));
 
 import { registerMachineRpcHandlers } from './rpcHandlers';
+import { resolveSessionPersistedRuntimeIdentity } from '@/daemon/sessions/runtimeSnapshot/buildInactiveSessionResumeSpawnOptions';
 
 const SOURCE_HEAD_SEQ = 7;
 const REQUESTED_CUTOFF = 4;
@@ -237,6 +238,30 @@ describe('SPAWN_HAPPY_SESSION sourceContext ingress', () => {
     )).toEqual(persistedIdentity);
     expect(spawnSession).not.toHaveBeenCalledWith(expect.objectContaining({ sessionId: undefined, existingSessionId: undefined }));
     expect(spawnDaemonSession).not.toHaveBeenCalled();
+  });
+
+  it('creates a configured custom agent child that carries its own identity and the source context', async () => {
+    const spawnSession = vi.fn(async (_options: Record<string, unknown>) => ({ type: 'success', sessionId: 'sess_child' } as const));
+    const handler = registerSpawnHandler(spawnSession);
+    const backendTarget = { kind: 'configuredAcpBackend', backendId: 'deepseek' };
+
+    const result = await handler(spawnRequest({ backendTarget }));
+
+    expect(result).toMatchObject({ type: 'success', sessionId: 'sess_child' });
+    const creation = getOrCreateSessionByTag.mock.calls[0]![0] as { metadata: Record<string, unknown> };
+    // Every reader of the row resolves the same configured backend, or the child could
+    // never be reopened from its own metadata.
+    expect(resolveSessionPersistedRuntimeIdentity(creation.metadata)).toEqual({ backendTarget });
+    expect(creation.metadata).toMatchObject({
+      flavor: 'acp:deepseek',
+      forkV1: { parentSessionId: 'sess_source', providerHint: { providerId: 'customAcp' } },
+    });
+    expect(String((creation.metadata.replaySeedV1 as { seedText?: unknown }).seedText ?? ''))
+      .toContain('source question');
+    expect(spawnSession).toHaveBeenCalledWith(expect.objectContaining({
+      existingSessionId: 'sess_child',
+      backendTarget,
+    }));
   });
 
   it('refuses a shared sourceContext before it creates a child Session', async () => {

@@ -59,6 +59,7 @@ import {
 import { buildReplaySeededSpawnRecipe } from '@/session/replay/buildReplaySeededSpawnRecipe';
 import { resolveReplaySourceContextAuthority } from '@/session/replay/resolveReplaySourceContextAuthority';
 import { readReplaySeededCreationFailure } from '@/session/replay/replaySeededCreationFailure';
+import { resolveReplaySeededChildIdentity } from '@/session/replay/resolveReplaySeededChildIdentity';
 import {
   createSpawnedSession,
   readPersistedReplaySeedSourceRecipe,
@@ -508,17 +509,14 @@ export function registerMachineRpcHandlers(params: Readonly<{
     approvedNewDirectoryCreation: unknown;
     spawnNonce: string | undefined;
   }>): Promise<SpawnSessionResult> => {
-    // Predecessor Replay creation metadata (`flavor`, `forkV1.providerHint`) has
-    // only built-in Agent vocabulary, matching the other two Replay ingresses.
-    // Fail closed rather than persist a lineage this tree cannot express.
-    if (args.backendTarget?.kind !== 'builtInAgent') {
+    if (!args.backendTarget) {
       return {
         type: 'error',
         errorCode: SPAWN_SESSION_ERROR_CODES.INVALID_REQUEST,
-        errorMessage: 'Continuing from an existing session requires a built-in agent target',
+        errorMessage: 'Continuing from an existing session requires an agent target',
       };
     }
-    const agentId = args.backendTarget.agentId;
+    const childIdentity = resolveReplaySeededChildIdentity(args.backendTarget);
 
     const credentials = await readCredentials().catch(() => null);
     if (!credentials) {
@@ -628,7 +626,8 @@ export function registerMachineRpcHandlers(params: Readonly<{
         sourceSessionId: args.sourceContext.sourceSessionId,
         forkPoint: args.sourceContext.forkPoint,
       },
-      providerHintAgentId: agentId,
+      providerHintAgentId: childIdentity.providerHintAgentId,
+      extraMetadata: childIdentity.metadata,
       strategy: 'recent_messages',
       ...(params.deps?.runReplaySummaryForDialog
         ? { deps: { runReplaySummaryForDialog: params.deps.runReplaySummaryForDialog } }
@@ -667,7 +666,7 @@ export function registerMachineRpcHandlers(params: Readonly<{
         sourceContext: args.sourceContext,
         replaySeededCreation: {
           tag: creationTag,
-          agentId,
+          agentId: childIdentity.flavor,
           metadata: recipe.recipe.metadata,
           sourceRecipe: {
             sourceSessionId: args.sourceContext.sourceSessionId,

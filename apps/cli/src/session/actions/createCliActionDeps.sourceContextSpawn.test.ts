@@ -145,6 +145,27 @@ describe('createCliActionDeps session.spawn_new sourceContext', () => {
     expect(creation.metadata).not.toHaveProperty('sessionMediaContinuityV1');
   });
 
+  it('names a configured custom agent as the child it creates', async () => {
+    const deps = createDeps();
+
+    const result = await deps.sessionSpawnNew({
+      directory: '/repo',
+      backendTargetKey: 'acpBackend:deepseek',
+      sourceContext: SOURCE_CONTEXT,
+    } as any);
+
+    expect(result).toMatchObject({ type: 'success', sessionId: 'sess_child' });
+    const createParams = mocks.createSpawnedSession.mock.calls[0]![0];
+    expect(createParams.replaySeededCreation).toMatchObject({
+      agentId: 'acp:deepseek',
+      metadata: {
+        acpConfiguredBackendV1: { backendId: 'deepseek' },
+        forkV1: { providerHint: { providerId: 'customAcp' } },
+        replaySeedV1: { seedText: 'replayed dialog' },
+      },
+    });
+  });
+
   it('creates no child when the source recipe cannot be resolved', async () => {
     mocks.resolveReplaySeedDraft.mockResolvedValue({ status: 'unavailable' });
     const deps = createDeps();

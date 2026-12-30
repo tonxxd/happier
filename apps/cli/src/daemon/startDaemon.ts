@@ -469,7 +469,7 @@ import { startConnectedServiceQuotasLoop, type ConnectedServiceQuotasLoopHandle 
 import { readConnectedServiceRuntimeIdentityForQuotaFanout } from './connectedServices/quotas/identity/readConnectedServiceRuntimeIdentityForQuotaFanout';
 import type { RuntimeAccountIdentitySelectionInput } from './connectedServices/quotas/identity/runtimeAccountIdentityTypes';
 import { decodeJwtPayload } from '@/cloud/decodeJwtPayload';
-import { parseBooleanEnv, resolveConnectedServicesProviderStateSharingPolicyV1, type AccountSettings, type BackendTargetRefV1, type ConnectedServiceId } from '@happier-dev/protocol';
+import { parseBooleanEnv, readAcpConfiguredBackendV1FromMetadata, resolveConnectedServicesProviderStateSharingPolicyV1, type AccountSettings, type BackendTargetRefV1, type ConnectedServiceId } from '@happier-dev/protocol';
 import type { CatalogAgentId, ConnectedServiceSwitchEffectiveBinding } from '@/backends/types';
 import {
   createTerminalAttachmentId,
@@ -492,6 +492,7 @@ import { resolveAccountSettingsScopeKey } from '@/settings/accountSettings/accou
 import { createProviderAccountSettingsController } from './lifecycle/providerAccountSettings';
 import { resolveBackendDisabledSpawnError } from '@/settings/backendEnabled';
 import { resolveConfiguredAcpBackendFromAccountSettings } from '@/agent/acp/catalog/configured/resolveConfiguredAcpBackendFromAccountSettings';
+import { isReplaySeedV1PendingProviderAcceptance, readReplaySeedV1FromMetadata } from '@/agent/runtime/replaySeed/replaySeedV1';
 import { fetchSessionByIdCompat, type RawSessionRecord } from '@/session/transport/http/sessionsHttp';
 import { listRetainedConnectedServiceMaterializationIdentityIds } from './connectedServices/materialize/cleanup/listRetainedConnectedServiceMaterializationIdentityIds';
 import { updateSessionMetadataWithRetry } from '@/session/metadata/updateSessionMetadataWithRetry';
@@ -3665,15 +3666,22 @@ export async function startDaemon(options: Readonly<{ takeover?: boolean }> = {}
                 const configuredBackend = launchAccountSettings
                   ? resolveConfiguredAcpBackendFromAccountSettings(launchAccountSettings, backendTarget.backendId)
                   : null;
+                // A row whose carried-over context no Agent has accepted yet is a first launch,
+                // not a resume: a fork's new Session, or one just switched to this backend. There
+                // is no provider session to load, and the pending seed delivers the conversation.
+                const isFirstLaunchFromCarriedContext = Boolean(configuredBackend)
+                  && !effectiveResume
+                  && readAcpConfiguredBackendV1FromMetadata(existingSessionPersistedMetadata)?.backendId === backendTarget.backendId
+                  && isReplaySeedV1PendingProviderAcceptance(readReplaySeedV1FromMetadata(existingSessionPersistedMetadata));
                 const supportsConfiguredResume = Boolean(configuredBackend?.capabilities.supportsLoadSession);
-                if (!supportsConfiguredResume) {
+                if (!isFirstLaunchFromCarriedContext && !supportsConfiguredResume) {
                   return {
                     type: 'error',
                     errorCode: SPAWN_SESSION_ERROR_CODES.RESUME_NOT_SUPPORTED,
                     errorMessage: `Resume is not supported for configured ACP backend '${backendTarget.backendId}'.`,
                   };
                 }
-                if (normalizedExistingSessionId && !effectiveResume) {
+                if (!isFirstLaunchFromCarriedContext && normalizedExistingSessionId && !effectiveResume) {
                   return {
                     type: 'error',
                     errorCode: SPAWN_SESSION_ERROR_CODES.RESUME_NOT_SUPPORTED,

@@ -78,7 +78,7 @@ export type ReplaySeededSessionCreationV1 = Readonly<{
    * replay branch. This owner never invents or rewrites one.
    */
   tag: string;
-  /** Legacy creation-metadata `flavor` recorded for the child. */
+  /** Creation-metadata `flavor` recorded for the child; `acp:<backendId>` for a configured backend. */
   agentId: string;
   /** Canonical creation metadata from `buildReplaySeededSpawnRecipe`. */
   metadata: Record<string, unknown>;
