@@ -1026,6 +1026,7 @@ export class AcpBackend implements AgentBackend {
   private negotiatedAgentVersion: string | undefined;
   private negotiatedAgentName: string | null = null;
   private negotiatedMcpCapabilities: AcpMcpCapabilities | null = null;
+  private negotiatedImagePrompts = true;
   private disposed = false;
   private disposePromise: Promise<void> | null = null;
   private replayCapture: AcpReplayCapture | null = null;
@@ -2449,6 +2450,9 @@ export class AcpBackend implements AgentBackend {
     this.negotiatedSessionCapabilities = negotiatedSessionCapabilities;
     this.negotiatedSessionLoadSupport = negotiatedSessionLoadSupport;
     this.negotiatedMcpCapabilities = normalizeAcpMcpCapabilities(agentCapabilities?.mcpCapabilities);
+    // An agent that says nothing about its prompts is still sent images; one that says no rejects the whole prompt.
+    const promptCapabilities = asRecord(agentCapabilities?.promptCapabilities);
+    this.negotiatedImagePrompts = !promptCapabilities || promptCapabilities.image === true;
 
     if (this.options.authentication) {
       const advertisedMethodIds = new Set<string>();
@@ -4142,6 +4146,7 @@ export class AcpBackend implements AgentBackend {
           cwd: this.options.cwd,
           text: prompt,
           metadata: options?.metadata,
+          supportsImages: this.negotiatedImagePrompts,
         }),
         ...(promptCompletionMeta && Object.keys(promptCompletionMeta).length > 0
           ? { _meta: { ...promptCompletionMeta } }
@@ -4438,6 +4443,7 @@ export class AcpBackend implements AgentBackend {
       cwd: this.options.cwd,
       text: prompt,
       metadata,
+      supportsImages: this.negotiatedImagePrompts,
     });
     if (
       this.disposed

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { MODEL_ROUTE_TOKEN_ENV_KEY, MODEL_ROUTE_URL_ENV_KEY } from '@happier-dev/protocol';
 import spawn from 'cross-spawn';
 
 import { logger } from '@/ui/logger';
@@ -17,6 +18,15 @@ import {
 } from './deepseekHarnessForkPlugin';
 
 const FORK_TIMEOUT_MS = 60_000;
+
+/**
+ * An agent behind a model route refuses to start without an address. Copying a conversation calls no
+ * model, so no route is opened for it: the address leads nowhere and the token opens nothing.
+ */
+const UNUSED_MODEL_ROUTE_ENV = {
+  [MODEL_ROUTE_URL_ENV_KEY]: 'http://127.0.0.1:9/v1',
+  [MODEL_ROUTE_TOKEN_ENV_KEY]: 'unused',
+};
 
 async function runToExit(params: Readonly<{
   command: string;
@@ -77,7 +87,7 @@ export async function runDeepSeekHarnessFork(params: Readonly<{
       command: params.command,
       args: [...params.args, '--patch', patchPath],
       cwd: params.cwd,
-      env: { ...params.env, [DEEPSEEK_HARNESS_FORK_REQUEST_ENV_KEY]: requestPath },
+      env: { ...UNUSED_MODEL_ROUTE_ENV, ...params.env, [DEEPSEEK_HARNESS_FORK_REQUEST_ENV_KEY]: requestPath },
       ...(params.signal ? { signal: params.signal } : {}),
     });
     params.signal?.throwIfAborted();
