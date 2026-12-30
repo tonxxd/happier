@@ -60,6 +60,8 @@ export function useRenderedAgentInputControlRows(params: Readonly<{
     agentChipAnchorRef: React.RefObject<View | null>;
     agentLabel: string;
     engineLabel: string;
+    /** The name of the agent whose mark the engine control draws. */
+    markAgentName?: string | null;
     onAgentPress: () => void;
     onAgentIntent?: () => void;
     machineChipAnchorRef: React.RefObject<View | null>;
@@ -142,6 +144,7 @@ export function useRenderedAgentInputControlRows(params: Readonly<{
             agentChipAnchorRef: params.agentChipAnchorRef,
             agentLabel: params.agentLabel,
             engineLabel: params.engineLabel,
+            markAgentName: params.markAgentName,
             onAgentPress: params.onAgentPress,
             onAgentIntent: params.onAgentIntent,
             machineChipAnchorRef: params.machineChipAnchorRef,
@@ -195,6 +198,7 @@ export function useRenderedAgentInputControlRows(params: Readonly<{
         params.agentChipAnchorRef,
         params.agentLabel,
         params.engineLabel,
+        params.markAgentName,
         params.chipStyle,
         params.chipStyleAutoHide,
         params.chips,

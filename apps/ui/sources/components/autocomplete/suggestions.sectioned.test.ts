@@ -365,6 +365,16 @@ describe('sectioned composer suggestions (EU-3)', () => {
             )).toEqual(['codex', 'claude']);
         });
 
+        it("hands the logo a custom agent's own name, which selects its brand mark", async () => {
+            const { getSuggestions } = await importSuggestions();
+
+            const suggestions = await getSuggestions('s1', '@session:', {
+                catalogs: { sessions: [{ ...PEER_SESSION, agentLabel: 'customAcp', agentId: 'customAcp', customAgentName: 'DeepSeek' }] },
+            });
+
+            expect((suggestions[0]?.icon as ReactElement<{ customAgentName?: string }> | undefined)?.props.customAgentName).toBe('DeepSeek');
+        });
+
         it('leaves the row to the kind glyph when the provider is not one this build knows', async () => {
             const { getSuggestions } = await importSuggestions();
 

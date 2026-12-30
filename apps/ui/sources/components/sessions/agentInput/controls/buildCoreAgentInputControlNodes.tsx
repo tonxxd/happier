@@ -52,6 +52,8 @@ export function buildCoreAgentInputControlNodes(params: Readonly<{
     hasAgentSelection: boolean;
     agentChipAnchorRef: React.RefObject<View | null>;
     agentLabel: string;
+    /** The name of the agent whose mark the engine chip draws; an armed switch makes it another agent's. */
+    markAgentName?: string | null;
     engineLabel: string;
     onAgentPress: () => void;
     onAgentIntent?: () => void;
@@ -139,7 +141,7 @@ export function buildCoreAgentInputControlNodes(params: Readonly<{
     const agentChip = params.hasAgentSelection ? createAgentSelectionActionChip({
         anchorRef: params.agentChipAnchorRef,
         agentId: params.agentId,
-        agentName: params.agentLabel,
+        agentName: params.markAgentName ?? params.agentLabel,
         tint: params.tint,
         showLabel: params.showChipLabels,
         label: params.engineLabel,

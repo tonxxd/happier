@@ -42,6 +42,7 @@ export const FileMentionSuggestion = React.memo(({ fileName, filePath, fileType 
 
 interface SessionMentionAgentLogoProps {
     agentId: AgentId;
+    customAgentName?: string | null;
     testID?: string;
 }
 
@@ -56,9 +57,10 @@ interface SessionMentionAgentLogoProps {
  * cannot be loaded at all, which turned the whole session kind into a failed kind
  * and emptied the section.
  */
-export const SessionMentionAgentLogo = React.memo(({ agentId, testID }: SessionMentionAgentLogoProps) => (
+export const SessionMentionAgentLogo = React.memo(({ agentId, customAgentName, testID }: SessionMentionAgentLogoProps) => (
     <AgentIcon
         agentId={agentId}
+        customAgentName={customAgentName}
         size={16}
         style={{ transform: [{ scale: getAgentPickerIconScale(agentId) }] }}
         testID={testID}

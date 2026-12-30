@@ -172,7 +172,7 @@ const SessionCockpitLateralPickerRow = React.memo(function SessionCockpitLateral
 
     return (
         <Animated.View style={[styles.row, rowStyle]} testID={SESSION_LATERAL_PICKER_ROW_TEST_ID}>
-            <AgentIcon agentId={props.target.agentId} size={18} />
+            <AgentIcon agentId={props.target.agentId} customAgentName={props.target.customAgentName} size={18} />
             {/* Glyph and title only. The capsule owns the position readout, so a row
                 gaining "5 of 18" is what tells you it has arrived. */}
             <Text style={styles.title} numberOfLines={1}>

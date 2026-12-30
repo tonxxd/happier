@@ -28,6 +28,7 @@ import { resolveAgentIdFromSessionMetadata } from '@happier-dev/agents';
 import { resolveProfileById } from '@/sync/domains/profiles/profileUtils';
 import { getProfileDisplayName } from '@/components/profiles/profileDisplay';
 import { DEFAULT_AGENT_ID, getAgentCore, resolveAgentIdFromFlavor } from '@/agents/catalog/catalog';
+import { readSessionCustomAgentName } from '@/sync/domains/session/readSessionCustomAgentName';
 import { AgentIcon } from '@/agents/registry/AgentIcon';
 import { getAgentVendorResumeId } from '@/agents/runtime/resumeCapabilities';
 import { useSessionSharingSupport } from '@/hooks/session/useSessionSharingSupport';
@@ -524,6 +525,7 @@ function SessionInfoContent({ session, sessionServerId, sourceMachineIdForHandof
     const isCliOutdated = session.metadata?.version && !isVersionSupported(session.metadata.version, MINIMUM_CLI_VERSION);
     const canManageSharing = !session.accessLevel || session.accessLevel === 'admin';
     const agentId = resolveAgentIdFromSessionMetadata(session.metadata) ?? resolveAgentIdFromFlavor(session.metadata?.flavor) ?? DEFAULT_AGENT_ID;
+    const customAgentName = readSessionCustomAgentName(session.metadata);
     const core = getAgentCore(agentId);
     const executor = React.useMemo(
         () => createDefaultActionExecutor({
@@ -976,7 +978,7 @@ function SessionInfoContent({ session, sessionServerId, sourceMachineIdForHandof
                 {/* Session Header */}
                 <View style={{ maxWidth: layout.maxWidth, alignSelf: 'center', width: '100%' }}>
                     <View style={{ alignItems: 'center', paddingVertical: 24, backgroundColor: theme.colors.surface.base, marginBottom: 8, borderRadius: 12, marginHorizontal: 16, marginTop: 16 }}>
-                        <Avatar id={getSessionAvatarId(session)} size={80} monochrome={!sessionStatus.isConnected} flavor={agentId} />
+                        <Avatar id={getSessionAvatarId(session)} size={80} monochrome={!sessionStatus.isConnected} flavor={agentId} customAgentName={customAgentName} />
                         <Text style={{
                             fontSize: 20,
                             fontWeight: '600',
@@ -1033,7 +1035,7 @@ function SessionInfoContent({ session, sessionServerId, sourceMachineIdForHandof
                         <Item
                             title={t(vendorResumeLabelKey)}
                             subtitle={`${vendorResumeId.substring(0, 8)}...${vendorResumeId.substring(vendorResumeId.length - 8)}`}
-                            icon={<AgentIcon agentId={agentId} size={29} color={theme.colors.accent.blue} />}
+                            icon={<AgentIcon agentId={agentId} customAgentName={customAgentName} size={29} color={theme.colors.accent.blue} />}
                             copy={vendorResumeId}
                         />
                     )}

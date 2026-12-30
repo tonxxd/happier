@@ -2,6 +2,7 @@ import { AgentIcon } from '@/agents/registry/AgentIcon';
 import { getAgentCore } from '@/agents/catalog/catalog';
 import { t } from '@/text';
 import { useSessionMetadata, useSessionProjectScmStatus, useSetting } from '@/sync/domains/state/storage';
+import { readSessionCustomAgentName } from '@/sync/domains/session/readSessionCustomAgentName';
 import { resolveGitTabBadge } from '@/components/ui/navigation/tabBadge/tabBadgeModel';
 import type { SessionMobileSurface } from '@/components/workspaceCockpit/session/sessionCockpitState';
 import { resolveAgentIdFromSessionMetadata } from '@happier-dev/agents';
@@ -27,7 +28,7 @@ export function useSessionCockpitTabDefinitions(props: Readonly<{
             sfSymbol: 'bubble.left',
             icon: {
                 render: ({ size, active }) => (
-                    <AgentIcon agentId={chatAgentId} size={size} style={{ opacity: active ? 1 : 0.68 }} testID="session-cockpit-tab-chat-agent-icon" />
+                    <AgentIcon agentId={chatAgentId} customAgentName={readSessionCustomAgentName(sessionMetadata)} size={size} style={{ opacity: active ? 1 : 0.68 }} testID="session-cockpit-tab-chat-agent-icon" />
                 ),
             },
         },

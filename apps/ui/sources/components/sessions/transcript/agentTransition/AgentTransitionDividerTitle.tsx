@@ -148,6 +148,7 @@ export function AgentTransitionDividerTitle(props: Readonly<{
                             <View style={styles.markBox}>
                                 <AgentIcon
                                     agentId={part.agent.markAgentId}
+                                    customAgentName={part.agent.label}
                                     size={MARK_BOX_SIZE}
                                     style={{
                                         transform: [

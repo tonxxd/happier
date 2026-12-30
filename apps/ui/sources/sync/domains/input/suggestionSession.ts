@@ -3,6 +3,7 @@ import { resolveServerIdForSessionIdFromLocalState } from '@/sync/runtime/orches
 import type { SessionListRenderableSession } from '@/sync/domains/session/listing/sessionListRenderable';
 import type { SessionListViewItem } from '@/sync/domains/session/listing/sessionListViewData';
 import { isUserFacingSession } from '@/sync/domains/session/listing/isUserFacingSession';
+import { readSessionCustomAgentName } from '@/sync/domains/session/readSessionCustomAgentName';
 import { storage } from '@/sync/domains/state/storage';
 import { getSessionName } from '@/utils/sessions/sessionUtils';
 import { formatPathRelativeToHome } from '@/utils/sessions/formatPathRelativeToHome';
@@ -11,7 +12,7 @@ import { getMachineDisplayName } from '@/utils/sessions/machineUtils';
 /**
  * The `@session` picker's candidate source (D-7).
  *
- * It is a narrow projection over the session-listing store: eight declared fields, read
+ * It is a narrow projection over the session-listing store: nine declared fields, read
  * imperatively at query time exactly like the vendor-plugin and skill catalogs. It never
  * touches a whole `Session` record, and it reads no turn, thinking, presence, runtime-activity
  * or seq field — so the churn those produce cannot reach the composer.
@@ -46,6 +47,8 @@ export type ComposerSessionSuggestionItem = Readonly<{
      * the row keeps the kind's generic glyph.
      */
     agentId: AgentId | null;
+    /** The user's name for a custom agent, which selects its brand mark; null for built-in agents. */
+    customAgentName?: string | null;
     updatedAt: number;
     active: boolean;
 }>;
@@ -86,6 +89,7 @@ function projectSession(
         machineLabel: getMachineDisplayName(machineId ? machines?.[machineId] : null) ?? normalizeTrimmed(metadata?.host),
         agentLabel: flavor,
         agentId: resolveAgentIdFromFlavor(flavor),
+        customAgentName: readSessionCustomAgentName(metadata),
         updatedAt: typeof session.updatedAt === 'number' ? session.updatedAt : 0,
         active: session.active === true,
     };

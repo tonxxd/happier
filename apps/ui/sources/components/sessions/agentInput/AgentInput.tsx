@@ -2537,6 +2537,8 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         closeSelectionOverlay,
         toggleSelectionOverlay,
     });
+    // The mark belongs to the agent that runs NEXT, so its name follows the armed target too.
+    const engineChipMarkAgentName = armedComposerTarget?.label ?? resolvedAgentLabel;
     const engineChipLabel = React.useMemo(() => {
         // Selection IS the selection. An armed target with a model chosen names
         // that model; an armed target still on the Agent's own defaults names the
@@ -2846,6 +2848,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         agentChipAnchorRef,
         agentLabel: resolvedAgentLabel,
         engineLabel: engineChipLabel,
+        markAgentName: engineChipMarkAgentName,
         onAgentPress: handleAgentPress,
         onAgentIntent: props.onAgentPickerIntent,
         machineChipAnchorRef,

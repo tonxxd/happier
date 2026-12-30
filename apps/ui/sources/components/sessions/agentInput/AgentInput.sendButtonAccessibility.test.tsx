@@ -486,6 +486,30 @@ describe('AgentInput (send button accessibility)', () => {
         await screen.unmount();
     });
 
+    it("draws a custom agent's own mark on the button and the chip beside it, by the name the user gave it", async () => {
+        const { AgentInput } = await import('./AgentInput');
+
+        const screen = await renderScreen(<AgentInput
+                    sessionId="session-1"
+                    value="ship it"
+                    placeholder="Type"
+                    onChangeText={() => {}}
+                    onSend={() => {}}
+                    agentType="codex"
+                    agentLabel="Codex"
+                    onAgentClick={() => {}}
+                    armedContinuationTarget={{ agentId: 'customAcp', label: 'DeepSeek', modelLabel: 'Flash' }}
+                    autocompleteKinds={[]}
+                    autocompleteSuggestions={async () => []}
+                />);
+
+        const marks = screen.tree.root.findAll((node) => String(node.type) === 'AgentIcon' && node.props.agentId === 'customAcp');
+        expect(marks.length).toBeGreaterThan(1);
+        expect(marks.map((node) => node.props.customAgentName)).toEqual(marks.map(() => 'DeepSeek'));
+
+        await screen.unmount();
+    });
+
     it('becomes a button that names the switch, not a circle with a glyph in it', async () => {
         // The armed control is the app's standard rounded button growing around its
         // logo and label, not a bespoke pill: it renders the words as well as the

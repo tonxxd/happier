@@ -28,6 +28,7 @@ import {
     type SessionNavigationDirection,
     type VisibleSessionNavigationEntry,
 } from '@/sync/domains/session/navigation/sessionNavigationOrder';
+import { readSessionCustomAgentName } from '@/sync/domains/session/readSessionCustomAgentName';
 import { storage } from '@/sync/domains/state/storage';
 import { getSessionName } from '@/utils/sessions/sessionUtils';
 import { fireAndForget } from '@/utils/system/fireAndForget';
@@ -37,6 +38,7 @@ export type SessionLateralNavigationTarget = Readonly<{
     sessionId: string;
     serverId?: string;
     agentId: AgentId | null;
+    customAgentName?: string | null;
     title: string;
     /** 1-based position inside the captured order, for the readout and its announcement. */
     position: number;
@@ -131,6 +133,7 @@ function buildTarget(
         sessionId: entry.sessionId,
         ...(entry.serverId ? { serverId: entry.serverId } : null),
         agentId: resolveAgentIdFromSessionMetadata(metadata),
+        customAgentName: readSessionCustomAgentName(metadata),
         title: getSessionName({ id: entry.sessionId, metadata: metadata ?? null }),
         position,
         total: cursor.entries.length,

@@ -85,7 +85,7 @@ export const SessionCockpitLateralReadout = React.memo(function SessionCockpitLa
 
     return (
         <Animated.View pointerEvents="none" style={[styles.root, readoutStyle]} testID="session-cockpit-lateral-readout">
-            <AgentIcon agentId={target.agentId} size={18} />
+            <AgentIcon agentId={target.agentId} customAgentName={target.customAgentName} size={18} />
             <Text style={styles.title} numberOfLines={1} testID="session-cockpit-lateral-readout-title">
                 {target.title}
             </Text>

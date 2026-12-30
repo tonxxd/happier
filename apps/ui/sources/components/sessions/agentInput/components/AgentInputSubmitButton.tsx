@@ -190,6 +190,7 @@ export const AgentInputSubmitButton = React.memo(function AgentInputSubmitButton
             // it reads at the weight the reader just saw.
             <AgentIcon
                 agentId={armedContinuation.markAgentId}
+                customAgentName={armedTarget?.label}
                 size={armedContinuation.markSize}
                 color={theme.colors.button.primary.tint}
             />

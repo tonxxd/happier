@@ -275,6 +275,23 @@ describe('the provider a row draws a logo for', () => {
     });
 });
 
+describe("a custom agent's own name", () => {
+    it('comes along for the logo, from a list row or a full session', () => {
+        const items = projectComposerSessionSuggestionItems(
+            state({
+                byServer: {
+                    'server-a': [
+                        renderable('row', { metadata: { name: 'Row', path: '/repo', flavor: 'customAcp', customAgentName: 'DeepSeek' } }),
+                        renderable('built-in', { metadata: { name: 'Built in', path: '/repo', flavor: 'codex' } }),
+                    ],
+                },
+            }),
+            inSession('current'),
+        );
+        expect(Object.fromEntries(items.map((item) => [item.id, item.customAgentName]))).toEqual({ row: 'DeepSeek', 'built-in': null });
+    });
+});
+
 describe('composer session token slug (INV-3)', () => {
     it('disambiguates identical titles with the session id tail', () => {
         const left = buildComposerSessionTokenSlug({

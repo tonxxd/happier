@@ -322,6 +322,7 @@ async function resolveSessionSuggestions(
                 ? {
                     icon: React.createElement(SessionMentionAgentLogo, {
                         agentId: item.agentId,
+                        customAgentName: item.customAgentName,
                         testID: `composer-session-agent-logo-${item.id}`,
                     }),
                 }
