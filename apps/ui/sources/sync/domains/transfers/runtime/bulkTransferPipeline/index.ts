@@ -10,7 +10,15 @@ export {
 export * from './uploadBulkJsonPayload';
 export * from './downloadBulkJsonPayload';
 export * from './shouldPreferScopedMachineRpcForBulkTransfer';
-export * from './daemonSessionFiles';
+export {
+    callDaemonSessionWriteFileRpc,
+    downloadDaemonSessionFileToBase64,
+    downloadDaemonSessionFileToDestination,
+    uploadDaemonSessionFileFromReader,
+    type SessionWriteFileRpcRequest,
+    type SessionWriteFileRpcResponse,
+} from './daemonSessionFiles';
+export { openDaemonSessionFileRangeReader, type SessionFileRangeReader } from './openDaemonSessionFileRangeReader';
 export * from './daemonSessionAttachments';
 export * from './daemonPromptAssets';
 export * from './daemonPromptRegistries';

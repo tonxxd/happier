@@ -6995,6 +6995,10 @@ const zhHantOverrides: DeepPartial<TranslationStructure> = {
         androidFileActionsUnavailable: "此應用版本不支援 Android 檔案操作。請更新 Happier 後重試。",
         fileSharingUnavailable: "此裝置不支援檔案分享。",
         fileCleanupFailed: "無法刪除暫存檔案",
+        largeDownloadTitle: '大型檔案',
+        largeDownloadBody: ({ name, size }: { name: string; size: string }) => `${name} 大小為 ${size}。要下載嗎？`,
+        downloadSavedTitle: '已儲存到「下載項目」',
+        downloadShowInFolder: '在檔案夾中顯示',
         fileTooLargeToPreview: '檔案過大，無法預覽',
         fileWriteFailed: '寫入檔案失敗',
         fileEditor: {

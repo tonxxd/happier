@@ -7974,6 +7974,10 @@ export const zhHans: TranslationStructure = {
       androidFileActionsUnavailable: "此应用版本不支持 Android 文件操作。请更新 Happier 后重试。",
       fileSharingUnavailable: "此设备不支持文件分享。",
       fileCleanupFailed: "无法删除临时文件",
+      largeDownloadTitle: '大文件',
+      largeDownloadBody: ({ name, size }: { name: string; size: string }) => `${name} 大小为 ${size}。要下载吗？`,
+      downloadSavedTitle: '已保存到“下载”',
+      downloadShowInFolder: '在文件夹中显示',
       fileTooLargeToPreview: "文件过大，无法预览",
       fileWriteFailed: "写入文件失败",
       fileEditor: {

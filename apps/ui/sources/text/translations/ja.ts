@@ -8471,6 +8471,10 @@ localTailscale: {
       androidFileActionsUnavailable: "このアプリのバージョンではAndroidのファイル操作を利用できません。Happierを更新して再試行してください。",
       fileSharingUnavailable: "このデバイスではファイルを共有できません。",
       fileCleanupFailed: "一時ファイルを削除できませんでした",
+      largeDownloadTitle: '大きなファイル',
+      largeDownloadBody: ({ name, size }: { name: string; size: string }) => `${name} は ${size} です。ダウンロードしますか？`,
+      downloadSavedTitle: 'ダウンロードに保存しました',
+      downloadShowInFolder: 'フォルダーに表示',
       fileTooLargeToPreview: "ファイルが大きすぎてプレビューできません",
       fileWriteFailed: "ファイルを書き込めませんでした",
       fileEditor: {

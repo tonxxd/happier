@@ -8201,6 +8201,10 @@ export const ru: TranslationStructure = {
 	      androidFileActionsUnavailable: "Действия с файлами Android недоступны в этой версии приложения. Обновите Happier и повторите попытку.",
 	      fileSharingUnavailable: "Обмен файлами недоступен на этом устройстве.",
 	      fileCleanupFailed: "Не удалось удалить временный файл",
+	      largeDownloadTitle: 'Большой файл',
+	      largeDownloadBody: ({ name, size }: { name: string; size: string }) => `Размер ${name}: ${size}. Скачать?`,
+	      downloadSavedTitle: 'Сохранено в «Загрузки»',
+	      downloadShowInFolder: 'Показать в папке',
 	      fileTooLargeToPreview: "Файл слишком большой для предварительного просмотра",
 	      fileWriteFailed: "Не удалось записать файл",
 	      fileEditor: {

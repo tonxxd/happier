@@ -515,19 +515,19 @@ class Configuration {
       min: 1, default: 50 * 1024 * 1024,
     });
 
-    // Default: 50MB. Defensive minimum: 1 byte.
+    // Default: unlimited. Downloads are read from disk in chunks, so size costs no memory here.
     this.filesDownloadMaxFileBytes = resolveIntEnvWithBounds('HAPPIER_FILES_DOWNLOAD_MAX_FILE_BYTES', {
-      min: 1, default: 50 * 1024 * 1024,
+      min: 1, default: Number.MAX_SAFE_INTEGER,
     });
 
-    // Default: 100MB. Defensive minimum: 1 byte.
+    // Default: unlimited. Defensive minimum: 1 byte.
     this.filesZipMaxTotalBytes = resolveIntEnvWithBounds('HAPPIER_FILES_ZIP_MAX_TOTAL_BYTES', {
-      min: 1, default: 100 * 1024 * 1024,
+      min: 1, default: Number.MAX_SAFE_INTEGER,
     });
 
-    // Default: 10k. Defensive minimum: 1 entry; max: 100k.
+    // Default and max: 100k. Defensive minimum: 1 entry.
     this.filesZipMaxEntryCount = resolveIntEnvWithBounds('HAPPIER_FILES_ZIP_MAX_ENTRY_COUNT', {
-      min: 1, max: 100_000, default: 10_000,
+      min: 1, max: 100_000, default: 100_000,
     });
 
     const defaultZipExcludedTopLevelDirs = '.git,.sl,node_modules,.happier';

@@ -2,10 +2,13 @@ import { Platform } from 'react-native';
 
 import {
     downloadDaemonSessionFileToDestination,
+    openDaemonSessionFileRangeReader,
     type BulkTransferFileDestination,
 } from '@/sync/domains/transfers/runtime/bulkTransferPipeline';
 import { createNativeCacheFileSink } from '@/sync/runtime/files/nativeCacheFileSink';
 import { resolveWebFileBufferMaxBytes } from '@/sync/runtime/files/webFileBufferBudget';
+import { openDesktopMediaStream } from '@/utils/platform/desktopMediaStream';
+import { isTauriDesktop } from '@/utils/platform/tauri';
 
 const PREVIEW_CACHE_DIRECTORY_NAME = 'happier-previews';
 const PREVIEW_SIZE_LIMIT_ERROR = 'File exceeds preview size limit';
@@ -159,6 +162,36 @@ export function createDefaultSessionFilePreviewDestination(input: Readonly<{
     return createNativeFilePreviewDestination(input);
 }
 
+/** Plays audio and video while it loads. Null when this app or the computer's service cannot. */
+async function createDesktopStreamPreviewSource(input: Readonly<{
+    sessionId: string;
+    filePath: string;
+    mimeType: string;
+}>): Promise<CreateSessionFilePreviewSourceResult | null> {
+    if (Platform.OS !== 'web' || !isTauriDesktop() || !/^(audio|video)\//.test(input.mimeType)) return null;
+    const opened = await openDaemonSessionFileRangeReader({ sessionId: input.sessionId, path: input.filePath });
+    if (!opened.ok) return opened.reason === 'unsupported' ? null : { ok: false, error: opened.error };
+    const { reader } = opened;
+    try {
+        const stream = await openDesktopMediaStream({
+            sizeBytes: reader.sizeBytes, mimeType: input.mimeType, readRange: reader.readRange,
+        });
+        return {
+            ok: true,
+            source: {
+                uri: stream.uri,
+                sizeBytes: reader.sizeBytes,
+                cacheSizeBytes: 0,
+                svgXml: null,
+                cleanup: async () => { await Promise.allSettled([stream.close(), reader.close()]); },
+            },
+        };
+    } catch {
+        await reader.close();
+        return null;
+    }
+}
+
 export async function createSessionFilePreviewSource(input: Readonly<{
     sessionId: string;
     filePath: string;
@@ -167,6 +200,10 @@ export async function createSessionFilePreviewSource(input: Readonly<{
     signal?: AbortSignal | null;
     createDestination?: CreateSessionFilePreviewDestination;
 }>): Promise<CreateSessionFilePreviewSourceResult> {
+    if (!input.createDestination) {
+        const streamed = await createDesktopStreamPreviewSource(input);
+        if (streamed) return streamed;
+    }
     const requestedMaxBytes = normalizeMaxBytes(input.maxBytes);
     const maxBytes = Platform.OS === 'web'
         ? Math.min(requestedMaxBytes ?? Infinity, resolveWebFileBufferMaxBytes())

@@ -10,6 +10,14 @@ import { isSafeWorkspaceRelativePath } from '@/utils/path/isSafeWorkspaceRelativ
 import { resolveLocalUploadSourceSizeBytes } from '@/sync/runtime/files/localUploadSourceReader';
 import { createNativeCacheFileSink, shareNativeCacheFile, type NativeCacheFileSink } from '@/sync/runtime/files/nativeCacheFileSink';
 import { resolveWebFileBufferMaxBytes } from '@/sync/runtime/files/webFileBufferBudget';
+import { Modal } from '@/modal';
+import { announceDesktopSave } from '@/sync/runtime/files/announceDesktopSave';
+import { beginDesktopFileSave, type DesktopFileSave } from '@/utils/platform/desktopFileSave';
+import { formatByteSize } from '@/utils/files/formatByteSize';
+import { isTauriDesktop } from '@/utils/platform/tauri';
+
+/** Above this, a download asks first. It is never refused for its size. */
+const LARGE_DOWNLOAD_BYTES = 200 * 1024 * 1024;
 
 export type WorkspaceUploadEntry =
     | Readonly<{ kind: 'web'; file: File; relativePath: string }>
@@ -370,6 +378,8 @@ export function useWorkspaceFileTransfers(params: Readonly<{
 
         const nativeSinkRef: { current: NativeCacheFileSink | null } = { current: null };
         let keepNativeSink = false;
+        const savesToDesktop = Platform.OS === 'web' && isTauriDesktop();
+        const desktopSaveRef: { current: DesktopFileSave | null } = { current: null };
         let failureMessage: string | null = null;
         const downloadedChunks: Uint8Array[] = [];
         let webBufferedBytes = 0;
@@ -389,6 +399,11 @@ export function useWorkspaceFileTransfers(params: Readonly<{
                     request: { path: input.path, asZip: input.asZip },
                     destination: {
                         writeBytes: async (bytes) => {
+                            if (savesToDesktop) {
+                                if (!desktopSaveRef.current) throw new Error('Download sink unavailable');
+                                await desktopSaveRef.current.writeBytes(bytes);
+                                return;
+                            }
                             if (Platform.OS === 'web') {
                                 if (webExceededLimit) {
                                     return;
@@ -434,12 +449,28 @@ export function useWorkspaceFileTransfers(params: Readonly<{
                         },
                     },
                     onInit: async (init) => {
+                        if (init.sizeBytes >= LARGE_DOWNLOAD_BYTES) {
+                            const accepted = await Modal.confirm(
+                                t('files.largeDownloadTitle'),
+                                t('files.largeDownloadBody', { name: init.name, size: formatByteSize(init.sizeBytes) }),
+                                { confirmText: t('files.repositoryTree.actions.download'), cancelText: t('common.cancel') },
+                            );
+                            if (!accepted) {
+                                controller.abort();
+                                return { success: false, error: 'Download canceled' };
+                            }
+                        }
                         setDownloadState({
                             status: 'downloading',
                             name: init.name,
                             downloadedBytes: 0,
                             totalBytes: init.sizeBytes,
                         });
+
+                        if (savesToDesktop) {
+                            desktopSaveRef.current = await beginDesktopFileSave(init.name || 'download');
+                            return;
+                        }
 
                         if (Platform.OS === 'web') {
                             if (init.sizeBytes > webDownloadMaxBytes) {
@@ -479,6 +510,19 @@ export function useWorkspaceFileTransfers(params: Readonly<{
                     const canceled = controller.signal.aborted && operation.cancelable;
                     setDownloadState(canceled ? { status: 'canceled' } : { status: 'error', error: res.error });
                     return { ok: false, error: res.error, ...(canceled ? { canceled: true } : {}) };
+                }
+
+                if (desktopSaveRef.current) {
+                    if (controller.signal.aborted) {
+                        setDownloadState({ status: 'canceled' });
+                        return { ok: false, error: 'Download canceled', canceled: true };
+                    }
+                    const save = desktopSaveRef.current;
+                    const path = await save.finish();
+                    desktopSaveRef.current = null;
+                    setDownloadState({ status: 'done', name: res.name, totalBytes: res.sizeBytes });
+                    void announceDesktopSave(path);
+                    return { ok: true };
                 }
 
                 if (Platform.OS === 'web') {
@@ -558,6 +602,7 @@ export function useWorkspaceFileTransfers(params: Readonly<{
             let cleanupResult: TransferResult | null = null;
             try {
                 if (nativeSinkRef.current && !keepNativeSink) await nativeSinkRef.current.cleanup();
+                await desktopSaveRef.current?.abort();
             } catch (error) {
                 const cleanupMessage = error instanceof Error ? error.message : t('files.fileCleanupFailed');
                 const message = failureMessage ? `${failureMessage}; ${t('files.fileCleanupFailed')}: ${cleanupMessage}` : cleanupMessage;

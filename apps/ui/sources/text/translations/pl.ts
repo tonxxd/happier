@@ -8219,6 +8219,10 @@ export const pl: TranslationStructure = {
       androidFileActionsUnavailable: "Operacje na plikach Android nie są dostępne w tej wersji aplikacji. Zaktualizuj Happier i spróbuj ponownie.",
       fileSharingUnavailable: "Udostępnianie plików nie jest dostępne na tym urządzeniu.",
       fileCleanupFailed: "Nie można usunąć pliku tymczasowego",
+      largeDownloadTitle: 'Duży plik',
+      largeDownloadBody: ({ name, size }: { name: string; size: string }) => `${name} ma ${size}. Pobrać?`,
+      downloadSavedTitle: 'Zapisano w folderze Pobrane',
+      downloadShowInFolder: 'Pokaż w folderze',
       fileTooLargeToPreview: "Plik jest zbyt duży, aby go wyświetlić",
       fileWriteFailed: "Nie udało się zapisać pliku",
       fileEditor: {

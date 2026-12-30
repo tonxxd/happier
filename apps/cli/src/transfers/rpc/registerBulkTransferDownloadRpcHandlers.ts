@@ -15,7 +15,15 @@ type BulkTransferDownloadInitRequest = Readonly<{
 }>;
 
 type BulkTransferDownloadInitResponse =
-  | Readonly<{ success: true; downloadId: string; chunkSizeBytes: number; sizeBytes: number; name: string }>
+  | Readonly<{
+      success: true;
+      downloadId: string;
+      chunkSizeBytes: number;
+      sizeBytes: number;
+      name: string;
+      /** Chunks can be requested in any order with `randomAccess: true`. */
+      supportsRandomAccess: true;
+    }>
   | Readonly<{ success: false; error: string }>;
 
 export function registerBulkTransferDownloadRpcHandlers(
@@ -100,6 +108,7 @@ export function registerBulkTransferDownloadRpcHandlers(
       chunkSizeBytes: session.chunkSizeBytes,
       sizeBytes: source.sizeBytes,
       name: source.name,
+      supportsRandomAccess: true,
     }),
     buildInitErrorResponse: (error) => ({ success: false, error: error instanceof Error ? error.message : 'Download init failed' }),
   });

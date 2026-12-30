@@ -133,7 +133,7 @@ describe('file transfers (download)', () => {
       if (!init) throw new Error('expected download init handler');
       const recipientKeyPair = createTransferRecipientKeyPair();
 
-      const zipDir = join(tmpdir(), 'happier', 'file-zips');
+      const zipDir = join(localConfiguration.happyHomeDir, 'tmp', 'file-zips');
       mkdirSync(zipDir, { recursive: true });
       const beforeEntries = new Set(readdirSync(zipDir));
 
@@ -265,6 +265,36 @@ describe('file transfers (download)', () => {
       success: false,
       error: SESSION_RPC_FILE_TRANSFER_SIZE_LIMIT_ERROR,
     });
+  });
+
+  it('serves chunks in any order to a player that seeks, without moving a sequential download', async () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'happier-files-download-'));
+    const size = configuration.filesTransferChunkBytes;
+    writeFileSync(join(workspace, 'film.mp4'), Buffer.concat([Buffer.alloc(size, 'a'), Buffer.alloc(size, 'b'), Buffer.from('end')]));
+
+    const store = new TransferSessionStore({ ttlMs: 1000 });
+    const mgr = createRpcHandlerManager();
+    registerBulkTransferDownloadRpcHandlers(mgr as unknown as RpcHandlerManager, { workingDirectory: workspace, store });
+    const init = mgr.handlers.get(RPC_METHODS.DAEMON_BULK_TRANSFER_DOWNLOAD_INIT)!;
+    const chunk = mgr.handlers.get(RPC_METHODS.DAEMON_BULK_TRANSFER_DOWNLOAD_CHUNK)!;
+    const keys = createTransferRecipientKeyPair();
+    const opened = await init({ t: 'session_file_download_v1', path: 'film.mp4', recipientPublicKeyBase64: keys.recipientPublicKeyBase64 });
+    expect(opened).toMatchObject({ success: true, supportsRandomAccess: true });
+    const read = async (index: number, randomAccess?: true) => {
+      const res = await chunk({ downloadId: opened.downloadId, index, ...(randomAccess ? { randomAccess } : {}) });
+      if (!res.success) return res.error as string;
+      const bytes = decryptEncryptedTransferChunkEnvelope({
+        transferId: opened.downloadId, sequence: index, payloadBase64: res.payloadBase64,
+        encryptedDataKeyEnvelopeBase64: res.encryptedDataKeyEnvelopeBase64, recipientSecretKeySeed: keys.recipientSecretKeySeed,
+      });
+      return `${bytes.length}${bytes.subarray(0, 1).toString()}${res.isLast ? ' last' : ''}`;
+    };
+
+    expect(await Promise.all([read(2, true), read(0, true), read(1, true)])).toEqual(['3e last', `${size}a`, `${size}b`]);
+    expect(await read(1)).toBe('Unexpected chunk index');
+    expect(await read(0)).toBe(`${size}a`);
+    expect(await read(1)).toBe(`${size}b`);
+    await store.dispose();
   });
 
   it('allows downloads from additional allowed read dirs', async () => {
