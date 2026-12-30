@@ -5,6 +5,8 @@ import type {
   McpValueRefV1,
 } from '@happier-dev/protocol';
 
+import type { TransportHandler } from '@/agent/transport/TransportHandler';
+
 import { readAcpCatalogSettingsFromAccountSettings } from '../readAcpCatalogSettingsFromAccountSettings';
 
 export type ResolvedConfiguredAcpBackend = Readonly<{
@@ -20,6 +22,8 @@ export type ResolvedConfiguredAcpBackend = Readonly<{
   capabilities: AcpBackendCapabilitiesV1;
   defaultMode?: string;
   defaultModel?: string;
+  /** Set when another program than the configured one runs. Replaces `transportProfile`. */
+  createTransport?: () => TransportHandler;
 }>;
 
 export function resolveConfiguredAcpBackendFromAccountSettings(

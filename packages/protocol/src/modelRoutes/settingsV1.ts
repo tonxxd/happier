@@ -15,6 +15,14 @@ export const DEFAULT_MODEL_ROUTE_REPLY_TIMEOUT_MS = 12_000;
 export const MODEL_ROUTE_URL_ENV_KEY = 'HAPPIER_MODEL_ROUTE_URL';
 export const MODEL_ROUTE_TOKEN_ENV_KEY = 'HAPPIER_MODEL_ROUTE_TOKEN';
 
+/** `agent`: the custom agent's own program. The others are started by Happier with the same route. */
+export const MODEL_ROUTE_HARNESSES = ['agent', 'opencode'] as const;
+export type ModelRouteHarnessV1 = (typeof MODEL_ROUTE_HARNESSES)[number];
+/** The choice for a single chat travels as this start option. No agent knows it. */
+export const MODEL_ROUTE_HARNESS_OPTION_ID = 'happier_run_with';
+/** Safe for most models. An agent that believes in more room than there is fails late in a chat. */
+export const DEFAULT_MODEL_ROUTE_CONTEXT_WINDOW = 128_000;
+
 function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -42,6 +50,10 @@ export const ModelRouteV1Schema = lazySchema(() => z.object({
   backendId: z.string().min(1),
   /** Tried in this order. */
   providers: z.array(ModelRouteProviderV1Schema).default([]),
+  /** What new chats run with. A choice from a newer version falls back to the agent's own program. */
+  harness: z.enum(MODEL_ROUTE_HARNESSES).optional().catch(undefined),
+  /** Tokens the model can read. The agent's own program has its own setting for this. */
+  contextWindow: z.number().int().positive().optional().catch(undefined),
 }));
 export type ModelRouteV1 = z.infer<typeof ModelRouteV1Schema>;
 

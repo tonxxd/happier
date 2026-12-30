@@ -3,6 +3,11 @@ import type { BackendTargetRefV1 } from '@happier-dev/protocol';
 import type { AgentBackend } from '@/agent/core';
 import type { AcpPermissionHandler } from '@/agent/acp/AcpBackend';
 import { createConfiguredAcpBackend } from '@/agent/acp/catalog/configured/createConfiguredAcpBackend';
+import {
+  applyModelRouteHarness,
+  buildModelRouteHarnessOption,
+  readModelRouteHarnessSettings,
+} from '@/agent/acp/catalog/configured/modelRouteHarness';
 import { prepareConfiguredAcpLaunch } from '@/agent/acp/catalog/configured/prepareConfiguredAcpLaunch';
 import { resolveConfiguredAcpBackendFromAccountSettings } from '@/agent/acp/catalog/configured/resolveConfiguredAcpBackendFromAccountSettings';
 import type { CatalogAgentId } from '@/backends/types';
@@ -42,12 +47,27 @@ export async function createConfiguredAcpProbeBackend(params: Readonly<{
     handleToolCall: async () => ({ decision: 'abort' }),
   };
 
-  return createConfiguredAcpBackend({
+  const modelRoute = readModelRouteHarnessSettings(params.accountSettings, backend.backendId);
+  const probe = createConfiguredAcpBackend({
     cwd: params.cwd,
-    backend,
-    launchEnv: { ...selectedEnvironmentOverlay, ...launch.env },
+    ...applyModelRouteHarness({
+      harness: modelRoute?.harness ?? 'agent',
+      backend,
+      launchEnv: { ...selectedEnvironmentOverlay, ...launch.env },
+      contextWindow: modelRoute?.contextWindow ?? 0,
+      processEnv: params.processEnv,
+    }),
     mcpServers: {},
     permissionHandler,
     onDisposed: launch.close,
   });
+  if (modelRoute) {
+    const readOptions = probe.getSessionConfigOptionsState.bind(probe);
+    // Offered next to the agent's own options, so a new chat can choose for itself.
+    probe.getSessionConfigOptionsState = () => {
+      const options = readOptions();
+      return options ? [...options, buildModelRouteHarnessOption(backend, modelRoute)] : null;
+    };
+  }
+  return probe;
 }

@@ -2971,12 +2971,13 @@ export function createAcpRuntime(params: {
       if (!sessionId) return;
 
       const b = await ensureBackend();
-      const resolvedUpdate = params.resolveSessionConfigOptionUpdate?.({
+      const providerResolvedUpdate = params.resolveSessionConfigOptionUpdate?.({
         configId: normalizedConfigId,
         value: normalizedValue,
         configOptions: b.getSessionConfigOptionsState?.() ?? null,
-      }) ?? { configId: normalizedConfigId, value: normalizedValue };
-      if (resolvedUpdate === null) return;
+      });
+      if (providerResolvedUpdate === null) return;
+      const resolvedUpdate = providerResolvedUpdate ?? { configId: normalizedConfigId, value: normalizedValue };
       if ('modelId' in resolvedUpdate) {
         await applySessionModelControl(resolvedUpdate.modelId);
         return;

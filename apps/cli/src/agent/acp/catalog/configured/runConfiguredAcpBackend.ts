@@ -6,6 +6,7 @@ import { formatProviderPromptErrorMessage } from '@/agent/runtime/formatProvider
 import { createModelRouteSwitchNotes } from '@/agent/modelRoutes/describeModelRouteSwitch';
 import { runStandardAcpProvider, type StandardAcpProviderRunOptions } from '@/agent/runtime/runStandardAcpProvider';
 
+import { readModelRouteHarnessSettings } from './modelRouteHarness';
 import { prepareConfiguredAcpLaunch } from './prepareConfiguredAcpLaunch';
 import { resolveConfiguredAcpBackendFromAccountSettings } from './resolveConfiguredAcpBackendFromAccountSettings';
 import { resolveConfiguredAcpBackendStartupOverrides } from './resolveConfiguredAcpBackendStartupOverrides';
@@ -81,6 +82,8 @@ export async function runConfiguredAcpBackend(
         mcpServers,
         permissionHandler,
         launchEnv: launch.env,
+        modelRoute: readModelRouteHarnessSettings(accountSettings, backend.backendId),
+        reopensConversation: Boolean(opts.resume?.trim()),
         processEnv,
         onThinkingChange: setThinking,
         getPermissionMode,

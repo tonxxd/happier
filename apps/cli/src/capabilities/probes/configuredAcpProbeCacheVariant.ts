@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { BackendTargetRefV1 } from '@happier-dev/protocol';
 
+import { readModelRouteHarnessSettings } from '@/agent/acp/catalog/configured/modelRouteHarness';
 import { resolveConfiguredAcpBackendFromAccountSettings } from '@/agent/acp/catalog/configured/resolveConfiguredAcpBackendFromAccountSettings';
 import type { CatalogAgentId } from '@/backends/types';
 
@@ -50,6 +51,8 @@ export function resolveConfiguredAcpProbeCacheVariant(params: Readonly<{
     capabilities: backend.capabilities,
     defaultMode: backend.defaultMode,
     defaultModel: backend.defaultModel,
+    title: backend.title,
+    modelRoute: readModelRouteHarnessSettings(params.accountSettings, backendId),
   });
 
   // Cache variants must not leak raw env/auth material (may contain secrets). Use a stable digest so

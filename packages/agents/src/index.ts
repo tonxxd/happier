@@ -420,6 +420,7 @@ export {
   buildCustomAcpSessionControlV1,
   readCustomAcpSessionControlV1,
   resolveCustomAcpNativeForkKind,
+  type CustomAcpHarness,
   type CustomAcpNativeForkKind,
   type CustomAcpSessionControlV1,
 } from './sessionControls/customAcpSessionControl.js';

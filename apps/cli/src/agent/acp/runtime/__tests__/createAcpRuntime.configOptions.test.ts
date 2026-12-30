@@ -295,6 +295,32 @@ describe('createAcpRuntime (configOptions)', () => {
     });
   });
 
+  it('does not forward a config option that the provider hook drops', async () => {
+    const forwarded: string[] = [];
+    const backend = createFakeAcpRuntimeBackend({
+      async setSessionConfigOption(_sessionId: string, configId: string) {
+        forwarded.push(configId);
+      },
+    });
+    const runtime = createAcpRuntime({
+      provider: 'codex',
+      directory: '/tmp',
+      session: createBasicSessionClient(),
+      messageBuffer: new MessageBuffer(),
+      mcpServers: {},
+      permissionHandler: createApprovedPermissionHandler(),
+      onThinkingChange: () => {},
+      ensureBackend: async () => backend,
+      resolveSessionConfigOptionUpdate: ({ configId, value }) => (configId === 'virtual' ? null : { configId, value }),
+    });
+
+    await runtime.startOrLoad({ resumeId: null });
+    await runtime.setSessionConfigOption('virtual', 'x');
+    await runtime.setSessionConfigOption('real', 'x');
+
+    expect(forwarded).toEqual(['real']);
+  });
+
   it('preserves exact nonblank config identifiers and values before delegating setSessionConfigOption', async () => {
     let lastSet: { sessionId: string; configId: string; value: unknown } | null = null;
     const backend = createFakeAcpRuntimeBackend({

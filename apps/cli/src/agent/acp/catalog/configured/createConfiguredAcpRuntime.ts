@@ -1,3 +1,4 @@
+import type { ModelRouteHarnessV1 } from '@happier-dev/protocol';
 import { buildCustomAcpSessionControlV1, resolveCustomAcpNativeForkKind } from '@happier-dev/agents';
 
 import type { AcpBackend, AcpPermissionHandler } from '@/agent/acp/AcpBackend';
@@ -10,6 +11,13 @@ import { logger } from '@/ui/logger';
 import type { SessionProviderInputConsumer } from '@/agent/runtime/sessionInput/types';
 
 import { createConfiguredAcpBackend } from './createConfiguredAcpBackend';
+import {
+  acceptsHarnessModel,
+  acceptsHarnessOption,
+  applyModelRouteHarness,
+  resolveSessionModelRouteHarness,
+  type ModelRouteHarnessSettings,
+} from './modelRouteHarness';
 import type { ResolvedConfiguredAcpBackend } from './resolveConfiguredAcpBackendFromAccountSettings';
 
 type CreateConfiguredAcpRuntimeParams = Readonly<{
@@ -21,6 +29,10 @@ type CreateConfiguredAcpRuntimeParams = Readonly<{
   mcpServers: Record<string, McpServerConfig>;
   permissionHandler: AcpPermissionHandler;
   launchEnv: Readonly<Record<string, string>>;
+  /** Null or absent for an agent without a model route. */
+  modelRoute?: ModelRouteHarnessSettings | null;
+  /** This run continues a conversation instead of starting one. */
+  reopensConversation?: boolean;
   processEnv?: NodeJS.ProcessEnv;
   onThinkingChange: (thinking: boolean) => void;
   getPermissionMode?: () => PermissionMode | null | undefined;
@@ -31,6 +43,24 @@ type CreateConfiguredAcpRuntimeParams = Readonly<{
 
 export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimeParams) {
   let activeBackend: AcpBackend | null = null;
+  // Decided once, when the agent first starts: a restart must find the conversation where it left it.
+  let decidedHarness: ModelRouteHarnessV1 | null = null;
+  const harness = (): ModelRouteHarnessV1 => decidedHarness ??= resolveSessionModelRouteHarness({
+    metadata: params.session.getMetadataSnapshot(),
+    reopens: params.reopensConversation === true,
+    settings: params.modelRoute ?? null,
+  });
+  const resolveLaunch = () => {
+    const permissionMode = params.getPermissionMode?.() ?? undefined;
+    return applyModelRouteHarness({
+      harness: harness(),
+      backend: params.backend,
+      launchEnv: params.launchEnv,
+      contextWindow: params.modelRoute?.contextWindow ?? 0,
+      permissionMode,
+      processEnv: params.processEnv,
+    });
+  };
 
   return createAcpRuntime({
     provider: `acp:${params.backend.backendId}`,
@@ -47,7 +77,8 @@ export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimePar
       persistBound: async (event) => {
         if (!activeBackend) return;
         const resume = activeBackend.getNegotiatedSessionResumeSupport();
-        const load = params.backend.capabilities.supportsLoadSession && activeBackend.getNegotiatedSessionLoadSupport() === true;
+        const runsWith = harness();
+        const load = (runsWith !== 'agent' || params.backend.capabilities.supportsLoadSession) && activeBackend.getNegotiatedSessionLoadSupport() === true;
         const nativeFork = resolveCustomAcpNativeForkKind(activeBackend.getNegotiatedAgentName());
         const reopenable = load || resume;
         if (!reopenable && !params.session.getMetadataSnapshot()?.customAcpFreshStartV1) return;
@@ -56,14 +87,22 @@ export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimePar
           return reopenable ? {
             ...current,
             customAcpSessionId: event.vendorSessionId,
-            ...(resume || nativeFork ? {
-              customAcpSessionControlV1: buildCustomAcpSessionControlV1({ sessionId: event.vendorSessionId, resume, nativeFork }),
+            ...(resume || nativeFork || runsWith !== 'agent' ? {
+              customAcpSessionControlV1: buildCustomAcpSessionControlV1({
+                sessionId: event.vendorSessionId, resume, nativeFork, harness: runsWith === 'agent' ? null : runsWith,
+              }),
             } : {}),
           } : current;
         }));
       },
     },
     memoryRecallGuidance: params.memoryRecallGuidance,
+    resolveSessionModelConfigUpdate: ({ modelId, configOptions }) => (
+      acceptsHarnessModel(harness(), modelId, configOptions) ? { modelId } : null
+    ),
+    resolveSessionConfigOptionUpdate: ({ configId, value, configOptions }) => (
+      acceptsHarnessOption(harness(), configId, value, configOptions) ? { configId, value } : null
+    ),
     pendingQueue: {
       drainAfterStartOrLoad: true,
       // Exact pending actions such as send-now/interrupt must be claimable while a turn is in
@@ -75,8 +114,7 @@ export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimePar
       const permissionMode = params.getPermissionMode?.() ?? undefined;
       const backend = createConfiguredAcpBackend({
         cwd: params.directory,
-        backend: params.backend,
-        launchEnv: params.launchEnv,
+        ...resolveLaunch(),
         env: params.processEnv,
         happierSessionId: params.session.sessionId,
         mcpServers: params.mcpServers,
@@ -90,8 +128,7 @@ export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimePar
     createReplayBackend: async () => {
       return createConfiguredAcpBackend({
         cwd: params.directory,
-        backend: params.backend,
-        launchEnv: params.launchEnv,
+        ...resolveLaunch(),
         env: params.processEnv,
         happierSessionId: params.session.sessionId,
         mcpServers: params.mcpServers,

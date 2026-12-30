@@ -161,6 +161,37 @@ describe('ModelRouteEditorScreen', () => {
         expect(state.alert).toHaveBeenCalledTimes(1);
     });
 
+    it('saves the program for new chats and its context size, and keeps them when the providers change', async () => {
+        const { screen } = await openEditor();
+        expect(screen.findByTestId('settings.modelRoute.contextWindow')).toBeNull();
+        await screen.pressByTestIdAsync('settings.modelRoute.runWith.opencode');
+        await act(async () => screen.changeTextByTestId('settings.modelRoute.contextWindow', '200000'));
+        await screen.pressByTestIdAsync('settings.modelRoute.save');
+        const saved = state.save.mock.lastCall?.[0];
+        if (!saved) throw new Error('nothing was saved');
+        expect(saved.routes[0]).toEqual({
+            backendId: 'agent-a', providers: [provider('a'), provider('b')], harness: 'opencode', contextWindow: 200_000,
+        });
+        expect(saved.routes[1]).toEqual({ backendId: 'agent-b', providers: [provider('c')] });
+
+        state.routes = saved;
+        const reopened = await openEditor();
+        await reopened.runAction('a', 'remove');
+        await reopened.screen.pressByTestIdAsync('settings.modelRoute.save');
+        expect(state.save.mock.lastCall?.[0].routes[0]).toEqual({
+            backendId: 'agent-a', providers: [provider('b')], harness: 'opencode', contextWindow: 200_000,
+        });
+    });
+
+    it('does not save a context size that is not a number', async () => {
+        const { screen } = await openEditor();
+        await screen.pressByTestIdAsync('settings.modelRoute.runWith.opencode');
+        await act(async () => screen.changeTextByTestId('settings.modelRoute.contextWindow', 'big'));
+        await screen.pressByTestIdAsync('settings.modelRoute.save');
+        expect(state.save).not.toHaveBeenCalled();
+        expect(state.alert).toHaveBeenCalledTimes(1);
+    });
+
     it('says when the agent is gone', async () => {
         state.backendId = 'deleted';
         const { screen } = await openEditor();
