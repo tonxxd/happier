@@ -75,6 +75,7 @@ const ALLOW_SAME_STRING_VALUES = new Set<string>([
     'Windows Terminal',
     'Happier Voice',
     'Happier Lite',
+    'SkyDive',
     'happier',
     // Technical ids that should remain unchanged across locales.
     'Xenova/all-MiniLM-L6-v2',
