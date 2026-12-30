@@ -360,7 +360,7 @@ interface AgentInputProps {
     agentPickerOptions?: ReadonlyArray<AgentInputChipPickerOption>;
     /**
      * Extends the composer's own current-Agent rows with more of the Agent catalog,
-     * for surfaces that can arm another Agent. Used while one is armed. It receives
+     * for surfaces that offer other Agents alongside the running one. It receives
      * the rows this composer built and returns the complete list. `agentPickerOptions`
      * still replaces the list outright when a caller owns the whole projection.
      */
@@ -2363,9 +2363,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
             return props.agentPickerOptions ?? [];
         }
         const composeAgentPickerOptions = props.composeAgentPickerOptions;
-        // A chat picks from one plain list: the running Agent's models. Other Agents join it only
-        // while one is armed, which a synced draft can bring in, so that choice can be undone here.
-        if (!composeAgentPickerOptions || !props.agentPickerSelectedOptionId) {
+        if (!composeAgentPickerOptions) {
             return internalAgentPickerOptions;
         }
         // With nothing of its own to configure, the running Agent is still worth naming —
@@ -2384,7 +2382,6 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         currentAgentPickerRow,
         internalAgentPickerOptions,
         props.agentPickerOptions,
-        props.agentPickerSelectedOptionId,
         props.composeAgentPickerOptions,
     ]);
 
