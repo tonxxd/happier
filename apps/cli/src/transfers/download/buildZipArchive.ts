@@ -54,7 +54,11 @@ export async function buildZipArchive(input: Readonly<{
     if (entryCount > input.maxEntryCount) {
       throw new Error('Zip exceeds entry count limit');
     }
-    archive.file(filePath, { name: entryPath, store: STORED_EXTENSIONS.has(extname(filePath).toLowerCase()) });
+    const entry: archiver.ZipEntryData = {
+      name: entryPath,
+      store: STORED_EXTENSIONS.has(extname(filePath).toLowerCase()),
+    };
+    archive.file(filePath, entry);
   };
 
   const walkDir = async (dirPath: string, relPrefix: string): Promise<void> => {
