@@ -14,10 +14,9 @@ const mocks = vi.hoisted(() => ({
     reveal: vi.fn(async () => {}),
 }));
 
-installSessionFilesHookCommonModuleMocks();
+installSessionFilesHookCommonModuleMocks({ modal: () => ({ Modal: { confirm: mocks.confirm } }) });
 vi.mock('@/sync/domains/transfers/runtime/bulkTransferPipeline', () => ({ downloadDaemonSessionFileToDestination: mocks.download }));
 vi.mock('@/sync/ops', () => ({ sessionStatFile: vi.fn() }));
-vi.mock('@/modal', () => ({ Modal: { confirm: mocks.confirm } }));
 vi.mock('@/utils/platform/tauri', () => ({ isTauriDesktop: () => true }));
 vi.mock('@/utils/platform/desktopFileSave', () => ({ beginDesktopFileSave: mocks.begin, revealDesktopSavedFile: mocks.reveal }));
 
