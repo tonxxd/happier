@@ -3,7 +3,7 @@ import type { BackendTargetRefV1 } from '@happier-dev/protocol';
 import type { AgentBackend } from '@/agent/core';
 import type { AcpPermissionHandler } from '@/agent/acp/AcpBackend';
 import { createConfiguredAcpBackend } from '@/agent/acp/catalog/configured/createConfiguredAcpBackend';
-import { materializeConfiguredAcpEnvironment } from '@/agent/acp/catalog/configured/materializeConfiguredAcpEnvironment';
+import { prepareConfiguredAcpLaunch } from '@/agent/acp/catalog/configured/prepareConfiguredAcpLaunch';
 import { resolveConfiguredAcpBackendFromAccountSettings } from '@/agent/acp/catalog/configured/resolveConfiguredAcpBackendFromAccountSettings';
 import type { CatalogAgentId } from '@/backends/types';
 import type { Credentials } from '@/persistence';
@@ -31,15 +31,12 @@ export async function createConfiguredAcpProbeBackend(params: Readonly<{
       (entry): entry is [string, string] => typeof entry[1] === 'string' && process.env[entry[0]] !== entry[1],
     ),
   );
-  const launchEnv = {
-    ...selectedEnvironmentOverlay,
-    ...materializeConfiguredAcpEnvironment({
-      backend,
-      accountSettings: params.accountSettings,
-      credentials: params.credentials,
-      processEnv: params.processEnv,
-    }),
-  };
+  const launch = await prepareConfiguredAcpLaunch({
+    backend,
+    accountSettings: params.accountSettings,
+    credentials: params.credentials,
+    processEnv: params.processEnv,
+  });
 
   const permissionHandler: AcpPermissionHandler = {
     handleToolCall: async () => ({ decision: 'abort' }),
@@ -48,8 +45,9 @@ export async function createConfiguredAcpProbeBackend(params: Readonly<{
   return createConfiguredAcpBackend({
     cwd: params.cwd,
     backend,
-    launchEnv,
+    launchEnv: { ...selectedEnvironmentOverlay, ...launch.env },
     mcpServers: {},
     permissionHandler,
+    onDisposed: launch.close,
   });
 }

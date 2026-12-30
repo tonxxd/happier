@@ -7,7 +7,7 @@ import type { AcpConfigOptionOverridesV1, BackendTargetRefV1 } from '@happier-de
 
 import { sendAgentPromptPayload, sendAgentSteerPromptPayload } from '@/agent/core/AgentPromptPayload';
 import { createConfiguredAcpBackend } from '@/agent/acp/catalog/configured/createConfiguredAcpBackend';
-import { materializeConfiguredAcpEnvironment } from '@/agent/acp/catalog/configured/materializeConfiguredAcpEnvironment';
+import { prepareConfiguredAcpLaunch } from '@/agent/acp/catalog/configured/prepareConfiguredAcpLaunch';
 import { resolveConfiguredAcpBackendFromAccountSettings } from '@/agent/acp/catalog/configured/resolveConfiguredAcpBackendFromAccountSettings';
 import { createExecutionRunPermissionHandler } from '@/agent/executionRuns/policy/executionRunPermissionDecision';
 import { getExecutionRunBackendDescriptor } from '@/agent/executionRuns/registry/executionRunBackendRegistry';
@@ -147,18 +147,19 @@ function createLazyConfiguredAcpExecutionRunBackend(opts: Readonly<{
       }
       resolvedSessionModelId = selectedModelId ?? normalizeNonEmptyString(backendDefinition.defaultModel);
 
-      const launchEnv = materializeConfiguredAcpEnvironment({
+      const resolvedMcpServers = await opts.resolveMcpServers({ credentials, accountSettings: settings });
+      const launch = await prepareConfiguredAcpLaunch({
         backend: backendDefinition,
         accountSettings: settings,
         credentials,
       });
-      const resolvedMcpServers = await opts.resolveMcpServers({ credentials, accountSettings: settings });
       const backend = createConfiguredAcpBackend({
         cwd: opts.cwd,
         backend: backendDefinition,
-        launchEnv,
+        launchEnv: launch.env,
         mcpServers: resolvedMcpServers,
         permissionHandler,
+        onDisposed: launch.close,
       });
       for (const handler of handlers) {
         if (!registeredHandlers.has(handler)) {
