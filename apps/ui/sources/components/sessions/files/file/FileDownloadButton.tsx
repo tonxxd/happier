@@ -8,6 +8,7 @@ import { useWorkspaceFileTransfers, type WorkspaceFileDownloadAction } from '@/h
 import { Icon } from '@/components/ui/icons/Icon';
 import { DropdownMenu } from '@/components/ui/forms/dropdown/DropdownMenu';
 import { Modal } from '@/modal';
+import { Text } from '@/components/ui/text/Text';
 
 export const FileDownloadButton = React.memo((props: Readonly<{
     sessionId: string;
@@ -24,6 +25,9 @@ export const FileDownloadButton = React.memo((props: Readonly<{
 
     const busy = transfers.downloadState.status === 'downloading';
     const disabled = busy;
+    const percent = transfers.downloadState.status === 'downloading' && transfers.downloadState.totalBytes > 0
+        ? Math.min(100, Math.floor(100 * transfers.downloadState.downloadedBytes / transfers.downloadState.totalBytes))
+        : 0;
     const android = Platform.OS === 'android';
 
     const download = async (action?: WorkspaceFileDownloadAction) => {
@@ -53,7 +57,9 @@ export const FileDownloadButton = React.memo((props: Readonly<{
                 opacity: disabled ? 0.55 : pressed ? 0.78 : 1,
             })}
         >
-            {busy ? (
+            {busy && percent > 0 ? (
+                <Text numberOfLines={1} style={{ fontSize: 9, color: theme.colors.text.secondary }}>{`${percent}%`}</Text>
+            ) : busy ? (
                 <ActivitySpinner size="small" color={theme.colors.text.secondary} />
             ) : (
                 <Icon name="download" size={14} color={theme.colors.text.secondary} />

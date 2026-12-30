@@ -1,7 +1,13 @@
 import archiver from 'archiver';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readdir, stat, lstat } from 'fs/promises';
-import { basename, dirname, join } from 'path';
+import { basename, dirname, extname, join } from 'path';
+
+// Already compressed: deflating these again costs time and saves nothing.
+const STORED_EXTENSIONS = new Set([
+  '.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi', '.mp3', '.m4a', '.aac', '.ogg', '.opus', '.flac',
+  '.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.heic', '.zip', '.gz', '.tgz', '.zst', '.xz', '.7z', '.rar',
+]);
 
 function toZipEntryPath(parts: string[]): string {
   return parts.filter(Boolean).join('/').replace(/\\/g, '/');
@@ -17,7 +23,7 @@ export async function buildZipArchive(input: Readonly<{
 }>): Promise<void> {
   await mkdir(dirname(input.zipPath), { recursive: true });
 
-  const archive = archiver('zip', { zlib: { level: 9 } });
+  const archive = archiver('zip', { zlib: { level: 6 } });
   const output = createWriteStream(input.zipPath);
 
   const closePromise = new Promise<void>((resolvePromise, rejectPromise) => {
@@ -48,7 +54,7 @@ export async function buildZipArchive(input: Readonly<{
     if (entryCount > input.maxEntryCount) {
       throw new Error('Zip exceeds entry count limit');
     }
-    archive.file(filePath, { name: entryPath });
+    archive.file(filePath, { name: entryPath, store: STORED_EXTENSIONS.has(extname(filePath).toLowerCase()) });
   };
 
   const walkDir = async (dirPath: string, relPrefix: string): Promise<void> => {

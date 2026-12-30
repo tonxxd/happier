@@ -7739,6 +7739,10 @@ export const fr: TranslationStructure = {
             androidFileActionsUnavailable: "Les actions de fichiers Android ne sont pas disponibles dans cette version de l’application. Mettez Happier à jour et réessayez.",
             fileSharingUnavailable: "Le partage de fichiers n’est pas disponible sur cet appareil.",
             fileCleanupFailed: "Impossible de supprimer le fichier temporaire",
+            largeDownloadTitle: 'Fichier volumineux',
+            largeDownloadBody: ({ name, size }: { name: string; size: string }) => `${name} fait ${size}. Le télécharger ?`,
+            downloadSavedTitle: 'Enregistré dans Téléchargements',
+            downloadShowInFolder: 'Afficher dans le dossier',
             fileTooLargeToPreview: 'Fichier trop volumineux pour être prévisualisé',
             fileWriteFailed: 'Échec de l’écriture du fichier',
                 fileEditor: {

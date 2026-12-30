@@ -51,6 +51,15 @@
     "allow-desktop-show-main-window",
     "allow-desktop-start-window-dragging",
     "allow-desktop-finish-shutdown",
+    "allow-desktop-media-stream-open",
+    "allow-desktop-media-stream-respond",
+    "allow-desktop-media-stream-fail",
+    "allow-desktop-media-stream-close",
+    "allow-desktop-file-save-begin",
+    "allow-desktop-file-save-write",
+    "allow-desktop-file-save-finish",
+    "allow-desktop-file-save-abort",
+    "allow-desktop-file-save-reveal",
     {
       "identifier": "http:default",
       "allow": [

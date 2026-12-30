@@ -1,6 +1,5 @@
 import { randomUUID } from 'crypto';
 import { rm, stat } from 'fs/promises';
-import { tmpdir } from 'os';
 import { basename, join } from 'path';
 
 import { configuration } from '@/configuration';
@@ -21,7 +20,8 @@ type WorkspaceFileDownloadSourceResult =
     | Readonly<{ success: false; error: string }>;
 
 function createTempDownloadZipPath(): string {
-    return join(tmpdir(), 'happier', 'file-zips', `${randomUUID()}.zip`);
+    // The system temp folder is often small and held in memory; archives can be large.
+    return join(configuration.happyHomeDir, 'tmp', 'file-zips', `${randomUUID()}.zip`);
 }
 
 export async function resolveWorkspaceFileDownloadSource(input: Readonly<{

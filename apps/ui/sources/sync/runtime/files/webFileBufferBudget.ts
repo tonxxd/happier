@@ -7,6 +7,7 @@ function parseOptionalPositiveInt(value: unknown): number | undefined {
     return normalized > 0 ? normalized : undefined;
 }
 
+/** Unlimited unless a build sets one: a large download asks first instead of being refused. */
 export function resolveWebFileBufferMaxBytes(): number {
     return (
         parseOptionalPositiveInt(process.env.EXPO_PUBLIC_HAPPIER_FILES_DOWNLOAD_MAX_BYTES)
@@ -15,7 +16,6 @@ export function resolveWebFileBufferMaxBytes(): number {
         ?? parseOptionalPositiveInt(process.env.EXPO_PUBLIC_HAPPIER_FILES_PREVIEW_MAX_BYTES)
         ?? parseOptionalPositiveInt(process.env.EXPO_PUBLIC_HAPPY_FILES_PREVIEW_MAX_BYTES)
         ?? parseOptionalPositiveInt(process.env.EXPO_PUBLIC_FILES_PREVIEW_MAX_BYTES)
-        // Conservative default to prevent unbounded buffering on web.
-        ?? 50_000_000
+        ?? Number.MAX_SAFE_INTEGER
     );
 }

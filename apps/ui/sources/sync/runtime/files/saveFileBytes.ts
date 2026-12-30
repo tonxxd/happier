@@ -1,6 +1,9 @@
 import { Platform } from 'react-native';
 
 import { t } from '@/text';
+import { beginDesktopFileSave } from '@/utils/platform/desktopFileSave';
+import { isTauriDesktop } from '@/utils/platform/tauri';
+import { announceDesktopSave } from './announceDesktopSave';
 import { createNativeCacheFileSink, shareNativeCacheFile } from './nativeCacheFileSink';
 
 type SaveFileParameters = Readonly<{
@@ -11,6 +14,19 @@ type SaveFileParameters = Readonly<{
 }>;
 
 export async function saveFileStream<T>(input: SaveFileParameters, write: (sink: (bytes: Uint8Array) => Promise<void>) => Promise<T>): Promise<T> {
+    if (Platform.OS === 'web' && isTauriDesktop()) {
+        const save = await beginDesktopFileSave(input.name);
+        try {
+            const output = await write(save.writeBytes);
+            const path = await save.finish();
+            void announceDesktopSave(path);
+            return output;
+        } catch (error) {
+            await save.abort().catch(() => undefined);
+            throw error;
+        }
+    }
+
     if (Platform.OS === 'web') {
         const chunks: Array<Uint8Array<ArrayBuffer>> = [];
         const output = await write(async (bytes) => { chunks.push(new Uint8Array(bytes)); });

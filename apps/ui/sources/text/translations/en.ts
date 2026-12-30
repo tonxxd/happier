@@ -7783,6 +7783,10 @@ export const en = {
             androidFileActionsUnavailable: "Android file actions are unavailable in this app build. Update Happier and try again.",
             fileSharingUnavailable: "File sharing is unavailable on this device.",
             fileCleanupFailed: "Could not remove the temporary file",
+            largeDownloadTitle: 'Large file',
+            largeDownloadBody: ({ name, size }: { name: string; size: string }) => `${name} is ${size}. Download it?`,
+            downloadSavedTitle: 'Saved to Downloads',
+            downloadShowInFolder: 'Show in folder',
             fileTooLargeToPreview: 'File is too large to preview',
             fileWriteFailed: 'Failed to write file',
                 fileEditor: {

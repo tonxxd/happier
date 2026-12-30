@@ -8,7 +8,7 @@ import type { DownloadTransferSource } from '../targets/downloadTransferSource';
 
 type DownloadSessionHandle = NonNullable<ReturnType<TransferSessionStore['getDownloadSession']>>;
 
-type DownloadChunkRequest = Readonly<{ downloadId: string; index: number }>;
+type DownloadChunkRequest = Readonly<{ downloadId: string; index: number; randomAccess?: boolean }>;
 
 type DownloadChunkResponse =
   | Readonly<{ success: true; contentBase64: string; isLast: boolean }>
@@ -20,6 +20,17 @@ type DownloadFinalizeResponse = Readonly<{ success: true } | { success: false; e
 
 type DownloadAbortRequest = Readonly<{ downloadId: string }>;
 type DownloadAbortResponse = Readonly<{ success: true } | { success: false; error: string }>;
+
+async function readFully(file: DownloadSessionHandle['file'], length: number, position: number): Promise<Buffer> {
+  const buffer = Buffer.alloc(length);
+  let filled = 0;
+  while (filled < length) {
+    const { bytesRead } = await file.read(buffer, filled, length - filled, position + filled);
+    if (bytesRead === 0) break;
+    filled += bytesRead;
+  }
+  return filled === length ? buffer : buffer.subarray(0, filled);
+}
 
 type ResolvedDownloadInit<TInitResponse> =
   | Readonly<{ kind: 'rejected'; response: TInitResponse }>
@@ -89,9 +100,14 @@ export function registerDownloadTransferLifecycleHandlers<TInitResponse>(params:
 
     const session = params.store.getDownloadSession(downloadId);
     if (!session) return { success: false, error: 'Download session not found' };
-    if (index !== session.nextIndex) return { success: false, error: 'Unexpected chunk index' };
+    // Players seek and downloads read ahead, so those callers name the chunk instead of taking the next one.
+    const randomAccess = data?.randomAccess === true;
+    if (randomAccess ? !Number.isSafeInteger(index) : index !== session.nextIndex) {
+      return { success: false, error: 'Unexpected chunk index' };
+    }
 
-    const remaining = session.sizeBytes - session.offset;
+    const offset = randomAccess ? index * session.chunkSizeBytes : session.offset;
+    const remaining = session.sizeBytes - offset;
     const readSize = Math.max(0, Math.min(session.chunkSizeBytes, remaining));
     if (readSize === 0) {
       if (!session.recipientPublicKeyBase64) {
@@ -111,15 +127,13 @@ export function registerDownloadTransferLifecycleHandlers<TInitResponse>(params:
       };
     }
 
-    const buffer = Buffer.alloc(readSize);
-    const readResult = await session.file.read(buffer, 0, readSize, session.offset);
-    const bytesRead = readResult.bytesRead ?? 0;
-    const slice = bytesRead === buffer.length ? buffer : buffer.subarray(0, bytesRead);
-
-    session.offset += bytesRead;
-    session.nextIndex += 1;
+    const slice = await readFully(session.file, readSize, offset);
+    if (!randomAccess) {
+      session.offset += slice.length;
+      session.nextIndex += 1;
+    }
     params.store.refreshDownloadExpiry(downloadId);
-    const isLast = session.offset >= session.sizeBytes;
+    const isLast = offset + slice.length >= session.sizeBytes;
     if (!session.recipientPublicKeyBase64) {
       return { success: true, contentBase64: slice.toString('base64'), isLast };
     }

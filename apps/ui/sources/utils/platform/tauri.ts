@@ -69,6 +69,21 @@ export async function invokeTauri<T>(command: string, args?: Record<string, unkn
     return mod.invoke<T>(command, args);
 }
 
+/** Sends file bytes as the request body, which skips their conversion to JSON. */
+export async function invokeTauriWithBytes<T>(
+    command: string,
+    bytes: Uint8Array,
+    headers: Record<string, string>,
+): Promise<T> {
+    const invoke = readTauriInvoke();
+    if (typeof invoke === 'function') {
+        return invoke(command, bytes, { headers }) as T;
+    }
+
+    const mod = await import('@tauri-apps/api/core');
+    return mod.invoke<T>(command, bytes, { headers });
+}
+
 export async function listenTauriEvent<T>(
     event: string,
     handler: (payload: T) => void,

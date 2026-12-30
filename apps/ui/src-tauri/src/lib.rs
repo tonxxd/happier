@@ -8,6 +8,15 @@ mod background_command;
 mod app_icon;
 
 #[cfg(desktop)]
+mod file_save;
+
+#[cfg(desktop)]
+mod media_stream;
+
+#[cfg(desktop)]
+mod raw_ipc;
+
+#[cfg(desktop)]
 mod menu;
 
 #[cfg(desktop)]
@@ -136,6 +145,12 @@ pub fn run() {
             .manage(shutdown::DesktopShutdownState::default())
             .manage(desktop_notification::PendingNotificationData::default())
             .manage(menu_bar::MenuBarState::default())
+            .manage(media_stream::MediaStreams::default())
+            .manage(file_save::FileSaves::default())
+            .register_asynchronous_uri_scheme_protocol(
+                media_stream::SCHEME,
+                media_stream::handle_request,
+            )
             .invoke_handler(tauri::generate_handler![
                 app_updates::desktop_fetch_update,
                 app_updates::desktop_download_update,
@@ -172,7 +187,16 @@ pub fn run() {
                 window_chrome::desktop_start_window_dragging,
                 shutdown::desktop_finish_shutdown,
                 app_icon::desktop_get_app_icon,
-                app_icon::desktop_set_app_icon
+                app_icon::desktop_set_app_icon,
+                media_stream::desktop_media_stream_open,
+                media_stream::desktop_media_stream_respond,
+                media_stream::desktop_media_stream_fail,
+                media_stream::desktop_media_stream_close,
+                file_save::desktop_file_save_begin,
+                file_save::desktop_file_save_write,
+                file_save::desktop_file_save_finish,
+                file_save::desktop_file_save_abort,
+                file_save::desktop_file_save_reveal
             ]);
     }
 
