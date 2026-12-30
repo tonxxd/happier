@@ -101,6 +101,7 @@ describe('buildClaudeRemoteOutgoingMessageMetaExtras', () => {
       CLAUDE_UNIFIED_TERMINAL_WORKSPACE_TRUST_POLICIES,
     );
     expect(CLAUDE_REMOTE_PROVIDER_SETTINGS_DEFAULTS.claudeUnifiedTerminalWorkspaceTrust).toBe('ask_every_time');
+    expect(CLAUDE_REMOTE_PROVIDER_SETTINGS_DEFAULTS.claudeCodeSystemPromptPatchEnabled).toBe(true);
   });
 
   it('uses canonical provider defaults when the persisted settings object omits fields', () => {

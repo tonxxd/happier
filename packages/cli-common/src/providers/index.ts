@@ -13,6 +13,15 @@ export {
   promoteManagedInstallCandidate,
   resolvePlatformFromNodePlatform,
 } from './install.js';
+export {
+  CLAUDE_SYSTEM_PROMPT_PATCH_SENTENCE,
+  patchClaudeNativeBinary,
+  patchClaudeNativeBinaryAt,
+  restoreClaudeNativeBinary,
+  applyClaudeSystemPromptPatch,
+  resolveNativeClaudeBinaryCandidates,
+} from './claudeBinaryPatch.js';
+export type { ClaudeBinaryPatchResult, ClaudeBinaryPatchStatus } from './claudeBinaryPatch.js';
 export type { ProviderCliLatestVersionFacts, ProviderCliUpdateFacts } from './update.js';
 export { classifyProviderCliInstall, fetchProviderCliLatestVersion } from './update.js';
 export type {

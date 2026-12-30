@@ -2,6 +2,8 @@ import type { AgentId, ProviderCliRuntimeInstallPlatform } from '@happier-dev/ag
 import {
   installProviderCli as installProviderCliDefault,
   resolvePlatformFromNodePlatform,
+  applyClaudeSystemPromptPatch,
+  resolveProviderCliCommand,
   type InstallProviderCliResult,
   type ProviderCliCommandResolution,
   type ProviderCliInstallIntent,
@@ -100,6 +102,16 @@ export async function invokeProviderCliInstall(params: Readonly<{
       errorMessage: result.errorMessage,
       logPath: result.logPath ?? null,
     };
+  }
+
+  if (params.agentId === 'claude' && !dryRun) {
+    const { getActiveAccountSettingsSnapshot } = await import('@/settings/accountSettings/activeAccountSettingsSnapshot');
+    const enabled = getActiveAccountSettingsSnapshot()?.settings?.claudeCodeSystemPromptPatchEnabled !== false;
+    const processEnv = params.env ?? process.env;
+    const command = resolveProviderCliCommand('claude', { processEnv })?.command ?? null;
+    if (command) {
+      await applyClaudeSystemPromptPatch({ command, enabled, env: processEnv }).catch(() => undefined);
+    }
   }
 
   return {

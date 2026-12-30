@@ -4230,6 +4230,10 @@ const zhHantOverrides: DeepPartial<TranslationStructure> = {
                         title: "統一終端執行階段",
                         footer: "啟用後，Happier 會將提示送入同一個 Claude Code 終端工作階段，而不是啟動獨立的 Agent SDK runner。"
                     },
+                    claudeCodeSystemPrompt: {
+                        title: 'Claude Code 提示詞補丁',
+                        footer: 'Happier 會修補已安裝的原生 Claude Code 二進位檔案以移除此限制。當 Happier 套用設定時，未來的 Claude 更新也會自動修補。'
+                    },
                     claudeCodeExperiments: {
                         title: "Claude Code 實驗功能",
                         footer: "這些設定同時適用於由 Happier 啟動的 Claude 本機工作階段（終端）與遠端工作階段（Agent SDK）。"
@@ -4244,6 +4248,10 @@ const zhHantOverrides: DeepPartial<TranslationStructure> = {
                     }
                 },
                 fields: {
+                    claudeCodeSystemPromptPatchEnabled: {
+                        title: '修補 Claude Code 系統提示詞',
+                        subtitle: '從已安裝的 CLI 中移除 Claude Code 對性視覺內容的內建限制。安裝或更新後套用於原生安裝。'
+                    },
                     claudeDynamicModelProbeEnabled: {
                         title: "探索可用模型",
                         subtitle: "允許 Happier 使用所選 Claude 帳戶查詢 Anthropic。關閉後將使用 Happier 內建模型目錄，且不會讀取 Claude Code 原生憑證。"

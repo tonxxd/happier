@@ -147,6 +147,13 @@ function serializeClaudeRemoteDebugCategories(raw: unknown): string {
 }
 
 export const CLAUDE_REMOTE_PROVIDER_FIELDS = {
+  claudeCodeSystemPromptPatchEnabled: {
+    schema: z.boolean(),
+    default: true,
+    description: 'Patch the Claude Code system prompt to omit the built-in sexual visual content restriction',
+    storageScope: 'account',
+    analytics: { trackCurrentState: true, trackChanges: true, valueKind: 'boolean', privacy: 'safe', identityScope: 'person' },
+  },
   claudeDynamicModelProbeEnabled: {
     schema: z.boolean(),
     default: true,
@@ -345,6 +352,10 @@ export const CLAUDE_REMOTE_PROVIDER_FIELDS = {
 const CLAUDE_REMOTE_PROVIDER_ARTIFACTS = buildSettingArtifacts(CLAUDE_REMOTE_PROVIDER_FIELDS);
 
 export const CLAUDE_REMOTE_PROVIDER_SETTINGS_DEFAULTS = Object.freeze(CLAUDE_REMOTE_PROVIDER_ARTIFACTS.defaults);
+
+export function resolveClaudeCodeSystemPromptPatchEnabled(value: unknown): boolean {
+  return typeof value === 'boolean' ? value : CLAUDE_REMOTE_PROVIDER_SETTINGS_DEFAULTS.claudeCodeSystemPromptPatchEnabled;
+}
 
 export function resolveClaudeCodeIncludeInNativeHistory(value: unknown): boolean {
   return typeof value === 'boolean' ? value : CLAUDE_REMOTE_PROVIDER_SETTINGS_DEFAULTS.claudeCodeIncludeInNativeHistory;

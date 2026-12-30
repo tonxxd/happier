@@ -187,6 +187,7 @@ describe('getProviderSettingsPlugin', () => {
         const resumeChoiceField = visibleFields.find((field) => field.key === 'claudeUnifiedTerminalResumeChoice');
 
         expect(visibleFieldKeys.has('claudeDynamicModelProbeEnabled')).toBe(true);
+        expect(visibleFieldKeys.has('claudeCodeSystemPromptPatchEnabled')).toBe(true);
         expect(visibleFieldKeys.has('claudeUnifiedTerminalEnabled')).toBe(true);
         expect(visibleFieldKeys.has('claudeUnifiedTerminalHost')).toBe(true);
         expect(visibleFieldKeys.has('claudeUnifiedTerminalResumeChoice')).toBe(true);

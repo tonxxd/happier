@@ -74,5 +74,6 @@ export {
   isValidClaudeRemoteAdvancedOptionsJson,
   normalizeClaudeRemoteAdvancedOptionsJson,
   resolveClaudeCodeIncludeInNativeHistory,
+  resolveClaudeCodeSystemPromptPatchEnabled,
   resolveClaudeUnifiedTerminalResponseLocations,
 } from './definitions/claudeRemote.js';

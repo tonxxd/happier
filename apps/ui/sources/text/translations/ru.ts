@@ -4505,6 +4505,10 @@ export const ru: TranslationStructure = {
                         title: "Единый терминальный runtime",
                         footer: "Когда включено, Happier отправляет промпты в ту же терминальную сессию Claude Code, а не запускает отдельный Agent SDK runner."
                     },
+                    claudeCodeSystemPrompt: {
+                        title: 'Патч промпта Claude Code',
+                        footer: 'Happier патчит установленные нативные бинарники Claude Code, чтобы убрать это ограничение. Будущие обновления Claude будут автоматически патчиться, когда Happier применяет настройки.'
+                    },
                     claudeCodeExperiments: {
                         title: "Эксперименты Claude Code",
                         footer: "Эти настройки применяются как к локальным сессиям Claude (терминал), так и к удаленным сессиям Claude (Agent SDK), запущенным из Happier."
@@ -4519,6 +4523,10 @@ export const ru: TranslationStructure = {
                     }
                 },
                 fields: {
+                    claudeCodeSystemPromptPatchEnabled: {
+                        title: 'Патч системного промпта Claude Code',
+                        subtitle: 'Удаляет встроенное ограничение Claude Code на сексуальный визуальный контент из установленной CLI. Применяется к нативным установкам после установки или обновления.'
+                    },
                     claudeDynamicModelProbeEnabled: {
                         title: "Обнаруживать доступные модели",
                         subtitle: "Разрешает Happier обращаться к Anthropic с выбранной учетной записью Claude. Отключите, чтобы использовать встроенный каталог Happier без чтения собственных учетных данных Claude Code."

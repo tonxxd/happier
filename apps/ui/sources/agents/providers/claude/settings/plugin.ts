@@ -169,6 +169,19 @@ export const CLAUDE_PROVIDER_SETTINGS_PLUGIN: ProviderSettingsPlugin = {
             ],
         },
         {
+            id: 'claudeCodeSystemPrompt',
+            title: { key: 'settingsProviders.plugins.claude.sections.claudeCodeSystemPrompt.title' },
+            footer: { key: 'settingsProviders.plugins.claude.sections.claudeCodeSystemPrompt.footer' },
+            fields: [
+                {
+                    key: 'claudeCodeSystemPromptPatchEnabled',
+                    kind: 'boolean',
+                    title: { key: 'settingsProviders.plugins.claude.fields.claudeCodeSystemPromptPatchEnabled.title' },
+                    subtitle: { key: 'settingsProviders.plugins.claude.fields.claudeCodeSystemPromptPatchEnabled.subtitle' },
+                },
+            ],
+        },
+        {
             id: 'claudeCodeExperiments',
             title: { key: 'settingsProviders.plugins.claude.sections.claudeCodeExperiments.title' },
             footer: { key: 'settingsProviders.plugins.claude.sections.claudeCodeExperiments.footer' },
